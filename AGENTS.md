@@ -3,8 +3,8 @@
 ## Scope and architecture
 
 This repository is a local Texas Hold'em study application built with Next.js
-16, React 19, TypeScript, Tailwind CSS, Zustand, and Vitest. It has four
-user-facing areas:
+16, React 19, TypeScript, Tailwind CSS, Zustand, and Vitest. Its user-facing
+areas include:
 
 - `app/preflop/`: bundled heads-up, 6-max, and 9-max preflop charts.
 - `app/practice/`: heads-up cash hands and configurable decision drills.
@@ -18,6 +18,16 @@ Keep computation and UI concerns separated. `lib/` contains poker-domain code,
 state, worker clients, and integrations; `components/` contains reusable UI;
 `data/preflop/` holds chart data; `wasm/` is the Rust source for the solver.
 Use the `@/` TypeScript path alias for repository-root imports.
+
+## Documentation routing
+
+- Before solver refactoring, read `docs/solver/general-postflop-implementation-plan.md`;
+  it is the single forward roadmap, not a claim that the new solver exists.
+- For current callers, model qualification or deployment constraints, read
+  `docs/solver/architecture.md`. For accepted artifacts, use
+  `docs/solver/accepted-solutions.md` and the saved-study/format references it links.
+- Use `docs/README.md` to find operational references and recover superseded
+  narratives from Git. Historical experiment instructions are not active tasks.
 
 ## Important implementation boundaries
 

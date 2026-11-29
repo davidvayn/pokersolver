@@ -2,10 +2,10 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **planning only; implementation has not started**. The current request
-authorizes writing, committing and pushing this plan, not executing its phases.
-Wait for a separate instruction before changing code, running solver experiments,
-removing documentation or migrating user-facing behavior.
+Status: **solver implementation has not started**. The plan was published on
+2026-11-26. On 2026-11-29 the user reviewed and approved the completed
+documentation cleanup for commit/push. That subset of M7 is complete;
+M0-M6 and implementation-path retirement still require a separate instruction.
 
 This is the forward plan for the newly agreed general study tool. Older neural,
 rake and experiment plans are historical context, not parallel work queues.
@@ -281,23 +281,26 @@ misses and their causes. A quality failure is never converted into a speed pass.
 
 ### M7. Consolidate documentation and retire obsolete paths
 
-- [ ] Classify documentation as current guidance, accepted-result provenance,
+- [x] Classify documentation as current guidance, accepted-result provenance,
       active protocol input, superseded narrative or unrelated work.
-- [ ] Maintain a concise README/setup guide, domain/architecture reference, this
+- [x] Maintain a concise README/setup guide, domain/architecture reference, this
       current plan, and a compact accepted-results ledger/runbook.
-- [ ] Extract useful findings, exact definitions, acceptance evidence, hashes,
+- [x] Extract useful findings, exact definitions, acceptance evidence, hashes,
       reproduction commands and current limitations before deleting old reports.
-- [ ] Remove superseded experiment diaries/plans from the working tree; use Git
+- [x] Remove superseded experiment diaries/plans from the working tree; use Git
       history rather than a new giant archive or concatenated document.
-- [ ] Keep machine-consumed protocol JSON, hash chains, fixtures and active model
+- [x] Keep machine-consumed protocol JSON, hash chains, fixtures and active model
       dependencies unless their callers are deliberately retired and verified.
 - [ ] Remove unused implementation paths only after caller/usage checks and
       regression tests. Experimental does not mean unused: old Practice remains.
-- [ ] Check links and reproduction references after consolidation.
+- [x] Check links and reproduction references after consolidation.
 
 Exit: one discoverable current direction, retained provenance and no broken
-runtime/test dependencies. This cleanup is future implementation, not part of
-the present plan-only commit.
+runtime/test dependencies. Documentation is consolidated in [the map](../README.md),
+[current architecture](architecture.md), [accepted ledger](accepted-solutions.md)
+and [research findings](research-findings.md). Existing source and serving bytes
+are untouched. Code-path retirement is deliberately deferred. The user approved
+the documentation cleanup for commit/push on 2026-11-29.
 
 ## 5. Verification matrix
 
@@ -410,6 +413,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: **do not begin M0 or any later milestone until the user
-explicitly asks to start implementation.** This document and its push are the
-only deliverables authorized for the current turn.
+Resume instruction: **do not start solver implementation or retire code until
+the user separately asks.** The documentation portion of M7 was explicitly
+brought forward, completed and approved for commit/push; other milestone
+checkboxes remain unstarted.

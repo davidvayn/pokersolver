@@ -1,0 +1,117 @@
+# Current architecture and runtime
+
+Last reconciled with the checked-in code: 2026-11-29. This describes what exists;
+the [general postflop plan](general-postflop-implementation-plan.md) describes
+future work. The browser-local general solver is not implemented yet.
+
+## Three distinct strategy paths
+
+| Path | Callers | Execution and scope |
+| --- | --- | --- |
+| Live policy/resolver | `/solver`, full-hand `/practice` | Pinned experimental 20bb policy; native Rust child process behind Next.js |
+| Accepted saved studies | `/practice/spots` | Complete conditional games solved offline; browser loads immutable policy data |
+| Legacy one-street solver | Retained worker/WASM modules and tests | Current-street betting with all-in-equity leaves; not the live `/solver` route |
+
+Sharing hand rules does not make these strategies equivalent. Library expansion
+does not improve the live policy, and accepting a 100bb conditional study does
+not activate a general 100bb full-hand model.
+
+## Live Solver and full-hand Practice
+
+```text
+SolverStudyWorkspace / useSolverStudy       Practice page
+                  \                         /
+                   shared rules and actions
+                  PracticePolicyClient
+                  /api/practice/resolve
+                  practice-solver-process
+                  native PracticePolicyEngine
+```
+
+- Rules: `lib/practice-engine.ts`; modeled actions: `neuralLegalActions` in
+  `lib/neural-policy.ts`; public study replay: `lib/solver/study-engine.ts`.
+- The study starts at standard equal-stack blinds and replays modeled public
+  actions. Users choose board cards and available depth; it is not an arbitrary
+  starting-range/pot/stack solver. Native replay checks the transported state.
+- Changing board cards retains the editable action trajectory. Missing board
+  cards pause replay; explicit branch changes, Back and Reset rewind the line.
+  Range review never invents an unknown private showdown winner.
+- `lib/practice-policy-client.ts` handles the pinned model; the server wrapper is
+  `lib/server/practice-solver-process.ts`. Native inference/resolving lives in
+  `preflop-solver/src/blueprint/neural.rs` and its supporting modules.
+- Public study currently adapts to dealt-hand transport and legacy `NodeStrategy`
+  types. Those couplings are refactor targets, not a reason to revive the old
+  one-street game. TypeScript and Rust still have separately implemented rules;
+  parity checks are necessary when either changes.
+
+### Pinned experimental model
+
+The authority is [the activation manifest](../../data/practice/full-hand-manifests.json),
+not a dated training report. Its current version is
+`hu-20bb-v102-consensus-continual-resolver-experimental`, active only at 20bb.
+
+- The native runtime loads four losslessly compressed, hash-pinned components:
+  v57 networks, v102 range policy, v104 preflop values, and a v91 continuation
+  value network. The manifest contains exact filenames, decoded hashes, feature
+  schemas, sizing grid and DCFR settings.
+- Each postflop street uses two updates and resolves **BB/actor 1 only**. BTN/
+  actor 0 uses the learned policy. Safe river resolving is not enabled. An
+  internal bilateral solver score would describe a different served policy.
+- Full-game exploitability is explicitly deferred, not passed. Cross-seed
+  agreement is reproducibility evidence, not equilibrium proof.
+- Canonical preflop sampling-error coverage is 95.239% at 0.02bb standard error.
+  That does not calibrate learned postflop continuation error; those EVs remain
+  approximate and low-confidence. Missing values remain unavailable.
+- The recorded losslessly compressed component footprint is 42,853,624 bytes.
+  These are embedded files, not millions of database documents.
+- The historical [v102](../validation/20bb-v102-cross-seed-consensus.md) and
+  [v103](../validation/20bb-v103-action-ev-variance.md) reports record earlier
+  checkpoints. Their then-inactive status is superseded by today's manifest;
+  their historical measurements have not been relabeled as current validation.
+
+Preserve component identities and fail-closed behavior. Do not turn an absent
+model/shard into uniform play, fabricated EVs or a graded interrupted decision.
+
+### Runtime and deployment constraints
+
+`npm run dev`/`npm run build` compile the native binary. The live resolver needs
+a Node host permitting child processes and local read-only model files; it is
+not browser-only or an Edge-runtime solver. Build tracing must retain those
+files, and `practice:verify-resolver-artifacts` / `practice:verify-resolver-build`
+check the respective identities. No permanent AWS credentials belong in the
+browser. DynamoDB is optional infrastructure for a different static shard path.
+
+The production process wrapper bounds workers, queues and caches. Limits are
+operational safeguards, not evidence of ten-second solving or a 2GB total-process
+guarantee. Current React study caches are not resumable training sessions.
+
+## Accepted saved studies
+
+Source definitions and catalogs live in `data/solved-spots/`; immutable output
+lives in `public/models/solved-spots/`. The native saved-game solver uses exact
+private cards, declared ranges and a complete joint continuation policy. Small
+river/turn games are JSON; flops use lazy binary shards with a bounded cache.
+
+See [the playback/verification contract](solved-spot-library.md),
+[binary format](flop-shards.md), and [acceptance ledger](accepted-solutions.md).
+There is no online solve, neural leaf or database lookup during this playback.
+
+## Legacy and adjacent modules
+
+- `lib/solver/client.ts`, `worker.ts`, and `wasm/src/lib.rs` retain the old
+  one-street game. Committed generated JS/WASM remains source-generated, not
+  hand-edited. COOP/COEP headers remain required for the relevant worker setup.
+- `lib/cards.ts` defines shared card/range identity; `lib/evaluator.ts` and
+  `lib/equity/` are independent poker-domain checks and computations.
+- Curated preflop charts and the separate push/fold corpus are not full-hand
+  policies. [Push/fold provenance](../../preflop-solver/artifacts/README.md)
+  documents the sampled-equity limitation.
+- `lib/practice-history.ts` stores local IndexedDB history. AI analysis is a
+  separate Edge route; browser-supplied keys are forwarded for that request only.
+
+## Migration rule
+
+The new `GameSpec -> SolveSession -> StrategySnapshot` flow must coexist with
+these paths until its own checks pass. Keep accepted artifacts and old full-hand
+Practice usable. Introduce browser-local mathematics incrementally; do not
+silently replace one game, EV convention or qualification claim with another.

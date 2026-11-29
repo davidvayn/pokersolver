@@ -2,6 +2,10 @@
 
 Date: 2026-08-14
 
+Historical checkpoint report. Its failed precision/inactive status and cost
+projections describe that stage, not today's manifest. See
+[current runtime](../solver/architecture.md) for the later retained state.
+
 ## Result
 
 The action-EV precision gate remains failed and the full-hand manifest remains

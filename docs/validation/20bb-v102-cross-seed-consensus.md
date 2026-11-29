@@ -2,6 +2,10 @@
 
 Date: 2026-08-14
 
+Historical checkpoint report. Later activation and preflop-value work supersede
+the then-inactive status below; see [current runtime](../solver/architecture.md)
+and the checked-in manifest for today's state. Original measurements are retained.
+
 ## Result
 
 The paired 20bb range-conditioned policies now pass every declared exact
