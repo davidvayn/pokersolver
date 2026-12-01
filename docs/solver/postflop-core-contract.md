@@ -1,0 +1,110 @@
+# Portable postflop contract (v1)
+
+M0 frozen specification, 2026-11-30. Implementation status belongs in the
+[plan](general-postflop-implementation-plan.md). This contract does not activate
+a new policy or claim a solve time. The existing callers remain mapped in
+[current architecture](architecture.md).
+
+## Game identity and amounts
+
+`schemaVersion: 1`; seats are **0=OOP, 1=IP**, unlike the old model's BTN-first
+indexing. An adapter must map OOP to BB and IP to BTN explicitly.
+Cards and triangular combo keys retain `lib/cards.ts` representation.
+
+All chip fields are nonnegative JSON-safe integers, with explicit `unitsPerBb`.
+The minimum opening bet is `betting.minBet`; bb is a display/quality unit, not
+an implicit rounding step. Money totals must fit JavaScript's safe-integer range.
+
+- `potBeforeStreet` excludes both current `streetBets`.
+- `stacks` are chips behind, excluding current wagers.
+- The starting pot for the NashConv target is `potBeforeStreet + sum(streetBets)`.
+- Root-incremental payoffs are final stack minus the supplied stack behind.
+  Their sum in a rake-free game is the **starting pot**, a constant-sum game;
+  they need not individually sum to zero. A symmetric baseline shift can make
+  them zero-sum without changing regret or NashConv. Do not confuse this basis
+  with old artifacts' net-from-original-hand values.
+
+`board` contains 3/4/5 unique public cards. Flop order is canonicalized within its
+first three cards, but turn and river arrival order stays distinct. `ranges`
+contain exact `{comboKey, weight}` entries per seat. Weights are finite and
+nonnegative; duplicate keys are invalid. Remove blockers/zero support, sort and
+normalize. Reject empty support or no compatible private deal. The joint prior
+is the product of normalized seat priors conditioned on private compatibility.
+No 32-combination limit carries into the new contract.
+
+Canonical identity includes normalized ranges, public root state, unit/rounding
+conventions, betting and payoff configuration. It excludes job IDs, requested
+time/resource budgets and requested accuracy. Equivalent input ordering is
+canonicalized; arbitrary floating-point rescalings are not promised bit-identical.
+
+## Root betting and transitions
+
+`toAct`, `acted`, `lastFullRaise`, and `raises` describe a valid current street,
+not a synthesized preflop history. `acted` means acted since the last full bet/
+raise; a full aggression reopens the other seat. `raises` counts raises after
+the opening wager, and resets on a new street. Invalid/already-closed roots fail.
+
+The street grid has separate `bets` and `raises` for OOP/IP on flop/turn/river.
+Sizes are either `{kind:"pot", basisPoints:N}` or `{kind:"to", chips:N}`.
+One basis point is 1/10,000. An opening fraction uses the current total pot;
+a raise fraction adds that fraction of the **pot after calling** to the current
+highest street wager. Fixed sizes are always street-local raise-to targets.
+Round fraction amounts to nearest chip, half upward, using integer arithmetic.
+
+Generate check or fold/call, then ascending distinct legal wager targets.
+Explicit all-in adds the effective cap; overlarge configured sizes clip to that
+cap. Suppress under-minimum wagers unless they are an effective all-in. Calls
+may be short; return uncalled excess before advancing a called betting round.
+No player raises against an opponent with no chips to match. `maxRaises` is an
+optional configured restriction, not a fixed one-raise implementation limit.
+
+Action IDs are `check`, `fold`, `call`, or `wager:<integer target>` and are stable
+across adapters. Invalid or off-tree IDs fail without mutating the previous state.
+Two matched actions close a street. The rules then request one public card at a
+time, reset street wagers/raise state and give OOP first action. All-ins run out
+without more betting. A fold terminates immediately; river closure requests a
+showdown. Only a separately validated compatible private deal can settle it.
+Public rules never read private/future cards to choose an action.
+
+The only supported initial payoff configuration is `{kind:"rake-free"}`.
+Unknown payoff kinds fail explicitly. Payoffs are separate from betting/traversal
+so later rake cannot be implemented as a cosmetic deduction from zero-sum EVs.
+
+## M0 fixtures and future measurements
+
+- [Reference games](../../data/postflop/reference-v1.json): six tiny independent
+  existing-engine traces plus an analytic unequal-stack/effective-all-in case.
+  They test rules/payoffs, not strategic convergence. Winner fixtures hold aces
+  against kings on a board where the aces make a wheel.
+- [Reference host](../../data/postflop/reference-host-v1.json): actual Mac/compiler/
+  browser versions, one deterministic reference thread, no performance results.
+- [Timing matrix](../../data/postflop/benchmark-v1.json): 24 prespecified cases,
+  eight per street. Cover board textures, 20/50/100/200bb-derived stacks, narrow/
+  broad/full/suit-weighted ranges, multiple raises and explicit hard cases.
+
+Expand class profiles through the repository's existing exact-combo parser. For
+the suit-weighted profile, a combo's weight is the product of its cards' specified
+suit weights. For all profiles, remove board blockers and normalize per seat.
+Full means every board-legal combo, not a small sampled subset. Matrix amounts
+are bb converted to integer chips; `potBb` excludes optional `streetBetsBb`.
+Facing-bet cases start with the other seat acted and the outstanding full raise
+recorded; zero-bet cases start with neither seat acted.
+
+Correctness checks require exact chip outcomes, probability residual <=1e-6,
+reference action-EV discrepancy <=0.0001bb, and strict matching of identity and
+schema. M1 must compare native and actual WASM output, not a mock JS adapter.
+Later complete-policy response checks use the plan's 0.5%-of-starting-pot target.
+An incomplete strategy or an unmeasured benchmark never passes by default.
+
+Timing qualification remains later work: 30 fresh-result repeats per case,
+Mac-specific per-case p90/fraction <=10s, separate cold/warm/cached groups,
+measured peak memory and quality, and no dropping inconvenient cases. A bounded
+preflight may refuse an oversized tree, but must record that failure explicitly.
+
+## Preservation seam
+
+M0/M1 introduce no callers from Practice or saved playback to the new module.
+The active manifest, four embedded model identities, two saved catalogs and all
+immutable serving bytes remain unchanged. Reuse the native card/evaluator source
+through one pure crate with compatibility re-exports, not copied divergent math.
+Existing generated one-street WASM is a separate artifact and stays untouched.

@@ -1,0 +1,20 @@
+{
+  "schema": "postflop-reference-host-v1",
+  "recordedAt": "2026-11-30",
+  "sourceCommit": "a21f2a10728b4ad166dd0c302851c40f631c825a",
+  "cpu": "Apple M5",
+  "architecture": "arm64",
+  "physicalCores": 10,
+  "logicalCores": 10,
+  "memoryBytes": 17179869184,
+  "os": "macOS 26.5.1",
+  "osBuild": "25F80",
+  "browser": "Google Chrome 158.0.8127.37",
+  "rust": "1.97.1 (8bab26f4f 2026-07-14)",
+  "cargo": "1.97.1 (c980f4866 2026-06-30)",
+  "node": "26.3.0",
+  "wasmPack": "0.13.1",
+  "referenceThreads": 1,
+  "performanceThreads": "record per run; bounded and identical between compared arms",
+  "timingsCollected": false
+}

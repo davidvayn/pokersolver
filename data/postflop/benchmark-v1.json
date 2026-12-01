@@ -1,0 +1,818 @@
+{
+  "schema": "postflop-benchmark-v1",
+  "status": "prespecified-not-measured",
+  "latencyGoalMs": 10000,
+  "minimumWithinGoalFraction": 0.9,
+  "qualificationRepeatsPerCase": 30,
+  "quality": {
+    "metric": "nashconv",
+    "startingPotFraction": 0.005
+  },
+  "memoryGoalBytes": 2000000000,
+  "profiles": {
+    "narrow": {
+      "kind": "classes",
+      "classes": [
+        "AA",
+        "KK",
+        "QQ",
+        "AKs"
+      ]
+    },
+    "broad": {
+      "kind": "classes",
+      "classes": [
+        "22",
+        "33",
+        "44",
+        "55",
+        "66",
+        "77",
+        "88",
+        "99",
+        "TT",
+        "JJ",
+        "QQ",
+        "KK",
+        "AA",
+        "A2s",
+        "A5s",
+        "ATs",
+        "AJs",
+        "AQs",
+        "AKs",
+        "KQs",
+        "QJs",
+        "JTs",
+        "T9s",
+        "98s",
+        "87s",
+        "76s",
+        "65s",
+        "54s",
+        "AJo",
+        "AQo",
+        "AKo",
+        "KQo"
+      ]
+    },
+    "full": {
+      "kind": "all-combos"
+    },
+    "asymmetric": {
+      "kind": "suit-weighted",
+      "classes": [
+        "AA",
+        "KK",
+        "QQ",
+        "JJ",
+        "TT",
+        "99",
+        "AKs",
+        "AQs",
+        "AJs",
+        "ATs",
+        "KQs",
+        "KJs",
+        "QJs",
+        "JTs",
+        "T9s",
+        "98s",
+        "AKo",
+        "AQo",
+        "KQo"
+      ],
+      "suitWeights": [
+        1,
+        0.75,
+        0.5,
+        0.25
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "flop-rainbow",
+      "board": [
+        51,
+        29,
+        0
+      ],
+      "potBb": 4,
+      "stacksBb": [
+        18,
+        18
+      ],
+      "rangeProfiles": [
+        "narrow",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-two-tone",
+      "board": [
+        43,
+        39,
+        0
+      ],
+      "potBb": 12,
+      "stacksBb": [
+        44,
+        44
+      ],
+      "rangeProfiles": [
+        "broad",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-paired",
+      "board": [
+        32,
+        33,
+        14
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        85,
+        85
+      ],
+      "rangeProfiles": [
+        "full",
+        "asymmetric"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-monotone",
+      "board": [
+        50,
+        38,
+        22
+      ],
+      "potBb": 10,
+      "stacksBb": [
+        195,
+        195
+      ],
+      "rangeProfiles": [
+        "asymmetric",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-connected",
+      "board": [
+        24,
+        21,
+        18
+      ],
+      "potBb": 50,
+      "stacksBb": [
+        25,
+        25
+      ],
+      "rangeProfiles": [
+        "full",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-trips",
+      "board": [
+        40,
+        41,
+        42
+      ],
+      "potBb": 80,
+      "stacksBb": [
+        60,
+        60
+      ],
+      "rangeProfiles": [
+        "broad",
+        "narrow"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-rainbow",
+      "board": [
+        51,
+        29,
+        0,
+        18
+      ],
+      "potBb": 4,
+      "stacksBb": [
+        18,
+        18
+      ],
+      "rangeProfiles": [
+        "narrow",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-two-tone",
+      "board": [
+        43,
+        39,
+        0,
+        18
+      ],
+      "potBb": 12,
+      "stacksBb": [
+        44,
+        44
+      ],
+      "rangeProfiles": [
+        "broad",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-paired",
+      "board": [
+        32,
+        33,
+        14,
+        47
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        85,
+        85
+      ],
+      "rangeProfiles": [
+        "full",
+        "asymmetric"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-monotone",
+      "board": [
+        50,
+        38,
+        22,
+        1
+      ],
+      "potBb": 10,
+      "stacksBb": [
+        195,
+        195
+      ],
+      "rangeProfiles": [
+        "asymmetric",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-connected",
+      "board": [
+        24,
+        21,
+        18,
+        41
+      ],
+      "potBb": 50,
+      "stacksBb": [
+        25,
+        25
+      ],
+      "rangeProfiles": [
+        "full",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-trips",
+      "board": [
+        40,
+        41,
+        42,
+        15
+      ],
+      "potBb": 80,
+      "stacksBb": [
+        60,
+        60
+      ],
+      "rangeProfiles": [
+        "broad",
+        "narrow"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-rainbow",
+      "board": [
+        51,
+        29,
+        0,
+        18,
+        36
+      ],
+      "potBb": 4,
+      "stacksBb": [
+        18,
+        18
+      ],
+      "rangeProfiles": [
+        "narrow",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-two-tone",
+      "board": [
+        43,
+        39,
+        0,
+        18,
+        30
+      ],
+      "potBb": 12,
+      "stacksBb": [
+        44,
+        44
+      ],
+      "rangeProfiles": [
+        "broad",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-paired",
+      "board": [
+        32,
+        33,
+        14,
+        47,
+        5
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        85,
+        85
+      ],
+      "rangeProfiles": [
+        "full",
+        "asymmetric"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-monotone",
+      "board": [
+        50,
+        38,
+        22,
+        1,
+        35
+      ],
+      "potBb": 10,
+      "stacksBb": [
+        195,
+        195
+      ],
+      "rangeProfiles": [
+        "asymmetric",
+        "full"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-connected",
+      "board": [
+        24,
+        21,
+        18,
+        41,
+        3
+      ],
+      "potBb": 50,
+      "stacksBb": [
+        25,
+        25
+      ],
+      "rangeProfiles": [
+        "full",
+        "broad"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-trips",
+      "board": [
+        40,
+        41,
+        42,
+        15,
+        2
+      ],
+      "potBb": 80,
+      "stacksBb": [
+        60,
+        60
+      ],
+      "rangeProfiles": [
+        "broad",
+        "narrow"
+      ],
+      "regularBetBps": [
+        3300,
+        7500,
+        12500
+      ],
+      "raiseBps": [
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "flop-stress-facing-short",
+      "board": [
+        51,
+        29,
+        0
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        5,
+        20
+      ],
+      "streetBetsBb": [
+        10,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        5000,
+        10000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 1
+    },
+    {
+      "id": "flop-stress-deep-full",
+      "board": [
+        43,
+        37,
+        0
+      ],
+      "potBb": 5,
+      "stacksBb": [
+        197.5,
+        197.5
+      ],
+      "streetBetsBb": [
+        0,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        2500,
+        7500,
+        15000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 3,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "turn-stress-facing-short",
+      "board": [
+        51,
+        29,
+        0,
+        18
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        5,
+        20
+      ],
+      "streetBetsBb": [
+        10,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        5000,
+        10000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 1
+    },
+    {
+      "id": "turn-stress-deep-full",
+      "board": [
+        43,
+        37,
+        0,
+        18
+      ],
+      "potBb": 5,
+      "stacksBb": [
+        197.5,
+        197.5
+      ],
+      "streetBetsBb": [
+        0,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        2500,
+        7500,
+        15000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 3,
+      "includeAllIn": true,
+      "initialActor": 0
+    },
+    {
+      "id": "river-stress-facing-short",
+      "board": [
+        51,
+        29,
+        0,
+        18,
+        36
+      ],
+      "potBb": 30,
+      "stacksBb": [
+        5,
+        20
+      ],
+      "streetBetsBb": [
+        10,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        5000,
+        10000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 2,
+      "includeAllIn": true,
+      "initialActor": 1
+    },
+    {
+      "id": "river-stress-deep-full",
+      "board": [
+        43,
+        37,
+        0,
+        18,
+        30
+      ],
+      "potBb": 5,
+      "stacksBb": [
+        197.5,
+        197.5
+      ],
+      "streetBetsBb": [
+        0,
+        0
+      ],
+      "rangeProfiles": [
+        "full",
+        "full"
+      ],
+      "regularBetBps": [
+        2500,
+        7500,
+        15000
+      ],
+      "raiseBps": [
+        5000,
+        10000
+      ],
+      "maxRaises": 3,
+      "includeAllIn": true,
+      "initialActor": 0
+    }
+  ]
+}

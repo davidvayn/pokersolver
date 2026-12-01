@@ -2,10 +2,11 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **solver implementation has not started**. The plan was published on
-2026-11-26. On 2026-11-29 the user reviewed and approved the completed
-documentation cleanup for commit/push. That subset of M7 is complete;
-M0-M6 and implementation-path retirement still require a separate instruction.
+Status: **M0 complete; M1 authorized and next**. On 2026-11-30 the user authorized
+M0/M1 implementation and major milestone pushes while preserving Practice and
+saved studies. Documentation cleanup was approved on 2026-11-29. See the
+[frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
+facts, betting/EV conventions and the unmeasured 24-case timing matrix.
 
 This is the forward plan for the newly agreed general study tool. Older neural,
 rake and experiment plans are historical context, not parallel work queues.
@@ -184,21 +185,26 @@ mandate for a large generic framework.
 
 ## 4. Sequential implementation milestones
 
-Every task remains unchecked. A successful milestone means its stated behavior
-and evidence exist; a compile alone is not acceptance.
+A checked task means its stated behavior and evidence exist; a compile alone
+is not acceptance. M0 records reference outcomes, not new strategy qualification.
 
 ### M0. Freeze the contract and reference workload
 
-- [ ] Record the current Mac CPU, RAM, OS, browser, build and thread settings.
-- [ ] Map live callers, active model dependencies, accepted artifact readers and
+- [x] Record the current Mac CPU, RAM, OS, browser, build and thread settings.
+- [x] Map live callers, active model dependencies, accepted artifact readers and
       generated files before moving or deleting anything.
-- [ ] Commit versioned fixture specifications, canonical inputs, expected rule
+- [x] Commit versioned fixture specifications, canonical inputs, expected rule
       outcomes, numerical tolerances and the prespecified timing matrix.
-- [ ] Separate fast exhaustive correctness fixtures from performance/stress jobs.
-- [ ] Record small existing reference outputs without rerunning the cancelled
+- [x] Separate fast exhaustive correctness fixtures from performance/stress jobs.
+- [x] Record small existing reference outputs without rerunning the cancelled
       full-flop live-policy benchmark or starting another neural campaign.
 
 Exit: reproducible contracts and fixtures; no user-facing behavior changes.
+
+M0 evidence: `data/postflop/*-v1.json`, independent legacy-engine traces and
+registry SHA-256 guards in `lib/postflop/reference.test.ts`; eight focused cases
+and standalone TypeScript checking pass. The full regression suite is run again
+at the M1 checkpoint. No latency/convergence result is claimed from these traces.
 
 ### M1. Extract the game specification and portable module
 
@@ -413,7 +419,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: **do not start solver implementation or retire code until
-the user separately asks.** The documentation portion of M7 was explicitly
-brought forward, completed and approved for commit/push; other milestone
-checkboxes remain unstarted.
+Resume instruction: M0/M1 implementation and verified milestone pushes are
+authorized as of 2026-11-30. Preserve the existing runtime and artifact identities;
+do not start M2's policy solver/worker UI, training or code retirement under this
+M0/M1 request. Later milestones remain unstarted.

@@ -1,0 +1,18 @@
+{
+  "schema": "postflop-legacy-pins-v1",
+  "sourceCommit": "a21f2a10728b4ad166dd0c302851c40f631c825a",
+  "files": [
+    {
+      "path": "data/practice/full-hand-manifests.json",
+      "sha256": "92ddbb6ca5c7d2541bb278da4cc2f420e4833043d2e22b4dc39e93170a7b73f6"
+    },
+    {
+      "path": "data/solved-spots/catalog.json",
+      "sha256": "c0b5b3fe053971ce8741e13bbb242e069754734a04a595a59fa3d632ad466a8b"
+    },
+    {
+      "path": "data/solved-spots/flop-catalog.json",
+      "sha256": "455315a2ebc9e5e80c611d995e1f7df02ab007323de8a08b0b6249c617bbed80"
+    }
+  ]
+}
