@@ -18,8 +18,10 @@ experimental full-hand play and independently checked saved postflop studies.
 
 The [documentation map](docs/README.md) separates current behavior, evidence and
 the [approved general postflop plan](docs/solver/general-postflop-implementation-plan.md).
-The general browser-local solver has not been implemented. Existing full-hand
-Practice and accepted saved studies remain available during its future migration.
+The portable postflop game/rules foundation is implemented in
+[postflop-core](postflop-core/README.md), with native/WASM parity. It does not yet
+compute policies or replace the live Solver. Existing full-hand Practice and
+accepted saved studies remain available during the incremental migration.
 
 ## Run locally
 

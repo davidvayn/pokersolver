@@ -166,11 +166,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "postflop-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "preflop-solver"
 version = "0.3.0"
 dependencies = [
  "flate2",
  "matrixmultiply",
+ "postflop-core",
  "rayon",
  "rmp-serde",
  "serde",

@@ -11,6 +11,8 @@
     "predev": "npm run build:solver",
     "build": "npm run build:solver && npm run practice:verify-resolver-artifacts && npm run spots:verify && next build --webpack",
     "build:solver": "PATH=\"$HOME/.cargo/bin:$PATH\" cargo build --release --manifest-path preflop-solver/Cargo.toml",
+    "build:postflop-core": "node scripts/postflop/build.mjs",
+    "test:postflop-core": "node scripts/postflop/test.mjs",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

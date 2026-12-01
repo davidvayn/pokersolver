@@ -1,0 +1,82 @@
+{
+  "schema": "postflop-core-build-v1",
+  "target": "web",
+  "features": [
+    "wasm",
+    "allocation-tracking"
+  ],
+  "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+  "wasmPack": "wasm-pack 0.13.1",
+  "sources": [
+    {
+      "path": "postflop-core/Cargo.lock",
+      "sha256": "657b422915d144d14ab197d5e755af6c6ce83796a3af64667fe5c62d289549f0"
+    },
+    {
+      "path": "postflop-core/Cargo.toml",
+      "sha256": "008995fca8ffd3efe6ed2153faf8341e47859848e05b2643810c2f21d768bf27"
+    },
+    {
+      "path": "postflop-core/src/allocation.rs",
+      "sha256": "531d8f80b6871f179e7208f01cb5677eb76240d2b78606fc2fd35f1fe55852fd"
+    },
+    {
+      "path": "postflop-core/src/bin/postflop-core.rs",
+      "sha256": "cf3f8bc2f5daeb5eefb298736505cdff491601d8c22a4fc500b2fa1d664d47ce"
+    },
+    {
+      "path": "postflop-core/src/cards.rs",
+      "sha256": "450509ac3cd6d77a259a077dea680fc7b0e069a8e89535eb6fad9619bf013730"
+    },
+    {
+      "path": "postflop-core/src/evaluator.rs",
+      "sha256": "b58669026c14b3cd36648f2286c2149706c732cfa625e4f31033dace5baf8948"
+    },
+    {
+      "path": "postflop-core/src/game.rs",
+      "sha256": "2c2b0b4743e24d0f3b327eb5da276fdcc2ff5ef69837307b939719585346db49"
+    },
+    {
+      "path": "postflop-core/src/lib.rs",
+      "sha256": "cf60f699c19cd08c6490bb757659ccc59ef516fcc43ca363db283befdeee98f1"
+    },
+    {
+      "path": "postflop-core/src/memory.rs",
+      "sha256": "4d73750f8618452799ab536e3b17a89308b390d77512f9c1f1f8c66b1efa80f7"
+    },
+    {
+      "path": "postflop-core/src/payoff.rs",
+      "sha256": "fdf0ab6ba729ca94d9121261100dca159900199fa21c50b0389692f8eb130191"
+    },
+    {
+      "path": "postflop-core/src/protocol.rs",
+      "sha256": "1c78313ac6e9c5476fdd3493cba8fa4ff788e899408080bd89526df1f89a2802"
+    },
+    {
+      "path": "postflop-core/src/rules.rs",
+      "sha256": "5887a2f7a51540d20a37acefdfae3ce1c4132c0e2b7fbef3a05856fb3426f9ef"
+    },
+    {
+      "path": "scripts/postflop/build.mjs",
+      "sha256": "f65e7c16b707dbfa9ef0fa7edf8a25ec46bb475be9028221c42c20167152f261"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "lib/postflop/pkg/postflop_core.js",
+      "sha256": "0879c5b8e0cc5c7f17f25feeea8f8e8325566a4baf1fc05c3b28d8d431a1b4fb"
+    },
+    {
+      "path": "lib/postflop/pkg/postflop_core.d.ts",
+      "sha256": "5d636c6979aefe064d83da69a3c236747fc7b837fe05731cf12bda0c8cea95e7"
+    },
+    {
+      "path": "lib/postflop/pkg/postflop_core_bg.wasm",
+      "sha256": "45be45cf780aec62450be3007355a0dd0a2d21de32d01d4cb2375e9b9ee85399"
+    },
+    {
+      "path": "lib/postflop/pkg/postflop_core_bg.wasm.d.ts",
+      "sha256": "0e772f21db187d7f9bcc09cbf45dc0ffbfe0cc3467112c30a99e983742d1e336"
+    }
+  ]
+}

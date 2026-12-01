@@ -45,6 +45,14 @@ jobs:
       - name: Test Rust release solver
         run: cargo test --release --manifest-path preflop-solver/Cargo.toml
 
+      - name: Test portable postflop foundation
+        run: cargo test --release --locked --manifest-path postflop-core/Cargo.toml
+
+      - name: Check native and committed WebAssembly parity
+        run: |
+          cargo build --release --locked --manifest-path postflop-core/Cargo.toml --features allocation-tracking
+          POSTFLOP_CORE_PARITY=1 npx vitest run lib/postflop
+
       - name: Test independent native policy audit
         run: node --test preflop-solver/neural/audit_native_flop_response.test.mjs
 

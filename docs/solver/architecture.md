@@ -1,8 +1,9 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-11-29. This describes what exists;
+Last reconciled with the checked-in code: 2026-11-30. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
-future work. The browser-local general solver is not implemented yet.
+future work. The portable game foundation exists; the browser-local policy
+solver and its UI migration are not implemented yet.
 
 ## Three distinct strategy paths
 
@@ -110,6 +111,18 @@ There is no online solve, neural leaf or database lookup during this playback.
   separate Edge route; browser-supplied keys are forwarded for that request only.
 
 ## Migration rule
+
+M1's [`postflop-core`](../../postflop-core/README.md) is a model-free Rust crate
+for arbitrary postflop roots, weighted exact ranges, configurable betting,
+integer-chip transitions, rake-free settlement and bounded memory preflight.
+Its native and web-WASM adapters share versioned TS schemas and parity fixtures;
+they return no strategy. The new module has no user-facing call sites yet.
+
+Native `cards` and `evaluator` now live in that pure crate. `preflop-solver`
+re-exports their existing module APIs without changing the mathematics. The
+independent TypeScript evaluator/rules, old generated WASM, active model
+components and immutable saved-study bytes are unchanged. New generated assets
+live separately in `lib/postflop/pkg/`, with source/output SHA-256 provenance.
 
 The new `GameSpec -> SolveSession -> StrategySnapshot` flow must coexist with
 these paths until its own checks pass. Keep accepted artifacts and old full-hand

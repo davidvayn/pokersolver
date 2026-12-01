@@ -6,6 +6,7 @@ description = "Offline validation and heads-up push/fold solver for Poker Lab"
 license = "MIT"
 
 [dependencies]
+postflop-core = { path = "../postflop-core" }
 flate2 = "1"
 matrixmultiply = "0.3"
 rayon = "1.12"

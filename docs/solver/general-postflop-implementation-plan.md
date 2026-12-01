@@ -2,7 +2,7 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0 complete; M1 authorized and next**. On 2026-11-30 the user authorized
+Status: **M0 and M1 complete; M2 not started**. On 2026-11-30 the user authorized
 M0/M1 implementation and major milestone pushes while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
 [frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
@@ -57,7 +57,8 @@ For the **frozen strategy of the configured conditional game**, calculate:
   in each result. Do not lower either silently to meet a timer.
 - Report NashConv in bb per configured spot and as a percentage of starting pot,
   together with both individual response gains.
-- For rake-free two-player zero-sum games, report **exploitability = NashConv / 2**
+- For rake-free two-player constant-sum games (zero-sum after a baseline shift),
+  report **exploitability = NashConv / 2**
   as a secondary readout, not a second independent acceptance gate.
 - Once rake is supported, evaluate each player's actual payoff and retain the
   unhalved NashConv definition. Do not assume zero-sum CFR guarantees or the
@@ -208,15 +209,30 @@ at the M1 checkpoint. No latency/convergence result is claimed from these traces
 
 ### M1. Extract the game specification and portable module
 
-- [ ] Implement and validate independent root state, exact weighted ranges,
+- [x] Implement and validate independent root state, exact weighted ranges,
       canonical identities, betting configuration and rake-free payoff rules.
-- [ ] Separate reusable native mathematics from blueprint/training dependencies.
-- [ ] Establish native/WASM parity fixtures and shared message/result schemas.
-- [ ] Add memory estimation and allocation instrumentation before broad trees.
-- [ ] Keep the active old runtime and immutable corpus unchanged.
+- [x] Separate reusable native mathematics from blueprint/training dependencies.
+- [x] Establish native/WASM parity fixtures and shared message/result schemas.
+- [x] Add memory estimation and allocation instrumentation before broad trees.
+- [x] Keep the active old runtime and immutable corpus unchanged.
 
 Exit: one small rules/solving module runs identically through native and WASM
 adapters; invalid games fail explicitly rather than being repaired silently.
+
+M1 evidence: [`postflop-core`](../../postflop-core/README.md) implements validation,
+rules, settlement and bounded preflight, with versioned TS/native/web-WASM
+adapters. `npm run test:postflop-core` passes 16 Rust and 42 TypeScript checks,
+including all 24 workload preflights; repeated generated builds are byte-identical.
+The legacy native suite passes 510 tests (62 intentionally ignored); `npm test`
+passes 551 (53 skipped), with the additional generated-provenance test covered
+by the focused suite. Type checking, production build, all 37 artifact re-imports
+and four real resolver integration cases pass. Isolated headless Chrome checks
+preserve saved-hand and full-hand flows, responsive layouts and error-free requests.
+
+These are foundation/regression checks, not strategy qualification. Replies
+explicitly say `policyAvailable: false`; the memory census is a projection,
+not permission to allocate a tree or evidence of a sub-2GB solve. NashConv,
+complete-policy solving, worker sessions and ten-second qualification remain M2+.
 
 ### M2. Complete a river vertical slice in a worker
 
@@ -419,7 +435,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0/M1 implementation and verified milestone pushes are
-authorized as of 2026-11-30. Preserve the existing runtime and artifact identities;
-do not start M2's policy solver/worker UI, training or code retirement under this
-M0/M1 request. Later milestones remain unstarted.
+Resume instruction: M0/M1 are complete. The next implementation milestone is
+M2's river policy solver and worker session, using the portable core while
+preserving existing runtime/artifact identities. Later milestones, new training
+and code retirement remain unstarted.

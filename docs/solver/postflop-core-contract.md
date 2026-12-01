@@ -96,6 +96,29 @@ schema. M1 must compare native and actual WASM output, not a mock JS adapter.
 Later complete-policy response checks use the plan's 0.5%-of-starting-pot target.
 An incomplete strategy or an unmeasured benchmark never passes by default.
 
+## M1 implementation boundary
+
+[`postflop-core`](../../postflop-core/README.md) owns the pure rules/payoff code.
+Its versioned `inspect`/`replay` adapters return the canonical game, legal actions,
+public state, optional validated terminal settlement and memory preflight. Every
+reply declares `policyAvailable: false`; no old model is substituted. The TS
+schema is [`lib/postflop/types.ts`](../../lib/postflop/types.ts).
+
+`canonicalGameJson` supplies the exact UTF-8 bytes hashed for `gameKey`; consumers
+hash that string, not a re-serialized object. `nodeKey` includes the entire public
+event trajectory. Normalization rejects unrepresentable positive individual or
+compatible joint weights instead of silently dropping their mass.
+
+Input bounds are 1MiB, 16 sizes per grid and 256 replay events. The structural
+census stops at 100,000 histories/depth 128; incomplete estimates have null total
+bytes/fit status. It never authorizes CFR allocation. Allocator live/peak request
+counters, WASM linear memory and whole-process/browser memory are distinct metrics.
+
+`npm run build:postflop-core` regenerates the web binding/WASM and SHA-256 source/
+output manifest; `npm run test:postflop-core` checks native and actual WASM parity.
+The M0 matrix is preflighted without allocating policies. Its runtime is not a
+measured strategy-solve latency.
+
 Timing qualification remains later work: 30 fresh-result repeats per case,
 Mac-specific per-case p90/fraction <=10s, separate cold/warm/cached groups,
 measured peak memory and quality, and no dropping inconvenient cases. A bounded

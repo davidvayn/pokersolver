@@ -3,8 +3,10 @@
 ## Current work
 
 - **Next solver:** [general postflop implementation plan](solver/general-postflop-implementation-plan.md).
-  This is the single forward roadmap. Only documentation cleanup is complete;
-  mathematics, worker and UI migration remain unimplemented.
+  This is the single forward roadmap. M0 fixtures and M1 portable game/rules
+  foundation are complete; policy solving, workers and UI migration remain.
+- **Portable core:** [contract](solver/postflop-core-contract.md) and
+  [build/parity checks](../postflop-core/README.md). No strategy is exposed yet.
 - **What runs today:** [architecture and runtime](solver/architecture.md).
 - **Domain vocabulary:** [CONTEXT.md](../CONTEXT.md).
 - **Working conventions and verification:** [AGENTS.md](../AGENTS.md).

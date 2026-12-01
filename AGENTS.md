@@ -49,6 +49,10 @@ Use the `@/` TypeScript path alias for repository-root imports.
   from the pinned manifest via `neuralLegalActions`. Solver's public-range
   controller is `lib/solver/study-engine.ts`. Coordinate resolver payload
   changes across the client, API route, and `preflop-solver/src/blueprint/neural.rs`.
+- For portable general-postflop work, read `docs/solver/postflop-core-contract.md`.
+  `postflop-core/` owns the new model-free rules and shared native card/evaluator
+  math; `preflop-solver` keeps compatibility re-exports. It does not yet solve
+  policies or replace the active Practice/Solver runtime.
 - The legacy `lib/solver/client.ts` / `worker.ts` and `wasm/src/lib.rs` still
   implement a one-street all-in-equity abstraction. They are not the live
   Solver route. Their combo-triple/JSON interface remains covered by tests.
@@ -133,6 +137,9 @@ patched v3 LTS line until a separately verified styling migration.
 
 ## Generated and ignored files
 
+- Regenerate `lib/postflop/pkg/` with `npm run build:postflop-core`, including its
+  source/output SHA-256 manifest. Verify with `npm run test:postflop-core`; never
+  hand-edit these generated files. Keep `postflop-core/target/` and `pkg/` ignored.
 - Never edit `lib/solver/pkg/poker_solver_wasm.*` by hand. They are generated
   by `wasm-pack`, but are committed so JavaScript builds work without Rust.
   Regenerate and commit them with the Rust source whenever the WASM interface

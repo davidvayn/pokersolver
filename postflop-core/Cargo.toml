@@ -1,0 +1,25 @@
+[package]
+name = "postflop-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Portable exact-card postflop game and mathematical foundation"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+default = []
+wasm = ["dep:wasm-bindgen"]
+allocation-tracking = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
+wasm-bindgen = { version = "0.2", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

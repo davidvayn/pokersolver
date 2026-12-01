@@ -11,6 +11,8 @@ next-env.d.ts
 /wasm/pkg
 /wasm/pkg-node
 /preflop-solver/target
+/postflop-core/target
+/postflop-core/pkg
 /preflop-solver/.venv-neural
 /preflop-solver/neural/runs
 __pycache__/
