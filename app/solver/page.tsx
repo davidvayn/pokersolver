@@ -1,6 +1,6 @@
-import { SolverStudyWorkspace } from '@/components/solver/SolverStudyWorkspace';
+import { SolverModeWorkspace } from '@/components/solver/SolverModeWorkspace';
 
-/** Solver and Practice share the full-hand rules and pinned policy runtime. */
+/** New qualified river studies coexist with the preserved full-hand runtime. */
 export default function SolverPage() {
-  return <SolverStudyWorkspace />;
+  return <SolverModeWorkspace />;
 }

@@ -9,19 +9,19 @@ experimental full-hand play and independently checked saved postflop studies.
   validated heads-up push/fold corpus.
 - **Practice:** a full-hand table using the pinned experimental 20bb policy,
   and `/practice/spots` for complete accepted conditional river/turn/flop games.
-- **Solver:** public-range exploration of the same pinned live policy, with
-  modeled action cards and board navigation. It is not yet an arbitrary-input
-  general solver.
+- **Solver:** a browser-local general river solver with exact weighted ranges,
+  configurable betting and frozen-policy NashConv qualification. The existing
+  full-hand public-range study remains available as a separate mode.
 - **Stats:** local IndexedDB-backed EV-loss, confidence and weakness analysis.
 - **AI analysis:** optional provider-backed streaming analysis. Browser-stored
   credentials are forwarded for the request, not persisted on the server.
 
 The [documentation map](docs/README.md) separates current behavior, evidence and
 the [approved general postflop plan](docs/solver/general-postflop-implementation-plan.md).
-The portable postflop game/rules foundation is implemented in
-[postflop-core](postflop-core/README.md), with native/WASM parity. It does not yet
-compute policies or replace the live Solver. Existing full-hand Practice and
-accepted saved studies remain available during the incremental migration.
+The portable [postflop core](postflop-core/README.md) solves complete configured
+river games with native/WASM parity. Joint turn/flop solving remains later work;
+river quality does not certify the old full-hand policy. Existing Practice and
+accepted saved studies remain available and unchanged.
 
 ## Run locally
 
@@ -50,9 +50,10 @@ vulnerabilities and runs only for pull requests or manual dispatch, not each pus
 
 ## Runtime requirements and claims
 
-Live Solver/Practice compile and invoke a persistent native Rust process through
-Next.js. They need a Node host with child-process support and local read-only
-model files. They do not run the new solver in the browser yet.
+Existing full-hand Solver/Practice compile and invoke a persistent native Rust
+process through Next.js. They need a Node host with child-process support and
+local read-only model files. The new general river mode runs locally in a browser
+WASM worker and needs no online solve, model/database lookup or paid compute.
 
 Saved studies load immutable static data and require no online solve or database.
 Use Git-connected deployment for the large checked-in corpus. This is deployment

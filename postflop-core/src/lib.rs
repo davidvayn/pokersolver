@@ -6,6 +6,7 @@ pub mod game;
 pub mod memory;
 pub mod payoff;
 pub mod protocol;
+pub mod river;
 pub mod rules;
 
 pub use game::{GameSpec, ValidatedGame};
@@ -27,6 +28,45 @@ pub fn postflop_allocation_stats() -> String {
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub fn postflop_reset_allocation_peak() {
     allocation::reset_peak();
+}
+
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+pub struct RiverSession {
+    inner: river::RiverSolve,
+}
+#[cfg(feature = "wasm")]
+fn js_error(error: CoreError) -> JsValue {
+    JsValue::from_str(&error.to_string())
+}
+#[cfg(feature = "wasm")]
+#[wasm_bindgen]
+impl RiverSession {
+    #[wasm_bindgen(constructor)]
+    pub fn new(json: &str) -> Result<RiverSession, JsValue> {
+        Ok(Self {
+            inner: river::RiverSolve::from_json(json).map_err(js_error)?,
+        })
+    }
+    pub fn game_key(&self) -> String {
+        self.inner.game_key().into()
+    }
+    pub fn step(&mut self, count: u32) -> Result<(), JsValue> {
+        self.inner.step(count).map_err(js_error)
+    }
+    pub fn check(&mut self) -> Result<String, JsValue> {
+        serde_json::to_string(&self.inner.check().map_err(js_error)?)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+    pub fn view(&self, strategy_key: &str, path_json: &str) -> Result<String, JsValue> {
+        if path_json.len() > 32768 {
+            return Err(JsValue::from_str("path exceeds 32KiB"));
+        }
+        let path: Vec<String> =
+            serde_json::from_str(path_json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        serde_json::to_string(&self.inner.view(strategy_key, &path).map_err(js_error)?)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize)]

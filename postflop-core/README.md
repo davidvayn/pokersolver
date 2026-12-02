@@ -1,9 +1,10 @@
-# Portable postflop foundation
+# Portable postflop core
 
 M1 provides a validated exact-card game, configurable legal-action generation,
 integer-chip transitions, root-incremental payoff settlement and bounded memory
-preflight. **It does not compute a policy yet**; replies explicitly contain
-`policyAvailable: false`. M2 will add river solving and worker sessions.
+preflight. Its `inspect`/`replay` replies still contain `policyAvailable: false`.
+M2 adds complete river solving through `river::RiverSolve` and the `RiverSession`
+web-WASM adapter; turn/flop requests fail explicitly rather than using leaves.
 
 The crate has no model, filesystem, network, Node or browser dependency in its
 mathematics. `cards` and `evaluator` are the existing native implementations;
@@ -38,8 +39,9 @@ most 100,000 histories/depth 128. If incomplete, its total estimate/fit flag are
 null; it never claims an oversized game fits. These are explicit preflight/
 transport limits, not implicit strategic pruning or the UI's three-size default.
 
-The memory layout is a projection for future flat tables, not allocated CFR
-arrays or an RSS guarantee. Optional `allocation-tracking` measures live/peak
+M1 inspection's memory layout is a projection, not allocated CFR arrays or an
+RSS guarantee. River solving enforces its additional working-layout projection.
+Optional `allocation-tracking` measures live/peak
 allocator requests; WASM linear memory and whole-browser/JS memory are distinct.
 Only the standalone adapters enable it; legacy Practice does not. Native adapter
 `--allocation-stats` writes those diagnostics to stderr without changing JSON.
@@ -47,4 +49,41 @@ Only the standalone adapters enable it; legacy Practice does not. Native adapter
 Fixtures include constant-sum study payoffs, effective caps/returned wagers,
 ordered public arrivals, ties/odd chips, all-ins, malformed inputs and full
 ranges. The actual native/WASM parity suite covers the frozen 24-case workload
-without solving it. Its short runtime is not a ten-second strategy-solve result.
+without solving its flop/turn cases. River solving has separate exact audits and
+prespecified pilots; neither a preflight nor a single pilot is a p90 claim.
+
+## River sessions
+
+`RiverSession(JSON.stringify({game, options}))` accepts the same `GameSpec` with
+five public cards, `targetPotFraction` (default 0.005; stricter targets supported)
+and `memoryBudgetBytes` (default 512MiB). Options may be omitted as a whole.
+`step(1..64)` advances alternating full-tree DCFR; `check()` freezes/qualifies
+its reach-weighted average, returning both profile/response values and NashConv.
+`view(strategyKey, JSON.stringify(actionIds))` serves only a qualified frozen
+policy. A subsequent training step invalidates that snapshot. Views contain
+exact per-combo frequencies, posterior weights, conditional action EVs and
+terminal range values; zero-reach lines are marked and missing EVs stay null.
+Free the session explicitly after use. Regrets are never exported.
+
+`lib/postflop/client.ts` owns the browser-worker lifecycle. Cancel, replace and
+dispose terminate the worker, including during synchronous WASM work. Ten-second
+warnings do not cancel or relax quality. Worker batches yield through a
+MessageChannel without a nested-timer clamp. Navigation uses the same pinned
+policy, not another solve. The UI exposes this under `/solver` alongside the
+preserved existing full-hand study.
+
+The native `river` binary reads `{game, options?, iterations?, dump?, path?}` on
+stdin for deterministic audits. `dump` exports only the frozen policy, never
+regrets; it is an audit helper, not the browser serving format. Its JSON export
+overhead is separate from the bounded browser-view budget.
+
+```bash
+POSTFLOP_RIVER_BENCHMARK=1 npx vitest run lib/postflop/river.benchmark.test.ts --disableConsoleIntercept --reporter=verbose
+```
+
+This checks all eight frozen river cases through native and WASM, including
+full support and multiple raises. [M2 evidence](../data/postflop/river-m2-validation.json)
+records one fresh-policy pilot per case; it excludes browser delivery and is
+not final latency qualification. Independent pairwise TS checks verify every
+action EV/history on a bounded weighted fixture; a full-range Rust pairwise
+oracle checks the compact terminal kernel. No foreign solver code was imported.

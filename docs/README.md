@@ -3,10 +3,11 @@
 ## Current work
 
 - **Next solver:** [general postflop implementation plan](solver/general-postflop-implementation-plan.md).
-  This is the single forward roadmap. M0 fixtures and M1 portable game/rules
-  foundation are complete; policy solving, workers and UI migration remain.
+  This is the single forward roadmap. M0–M2 provide fixtures, portable rules and
+  complete browser-local river studies; joint turn/flop and the general workflow remain.
 - **Portable core:** [contract](solver/postflop-core-contract.md) and
-  [build/parity checks](../postflop-core/README.md). No strategy is exposed yet.
+  [build/parity checks](../postflop-core/README.md). River views are served only
+  after requested NashConv qualification; other streets are not substituted.
 - **What runs today:** [architecture and runtime](solver/architecture.md).
 - **Domain vocabulary:** [CONTEXT.md](../CONTEXT.md).
 - **Working conventions and verification:** [AGENTS.md](../AGENTS.md).

@@ -73,6 +73,11 @@ pub fn settle(
             return Ok(None);
         }
     };
+    Ok(Some(award(game, state, winner)))
+}
+
+/// Pure payout seam shared by exact terminal kernels and dealt-hand settlement.
+pub(crate) fn award(game: &ValidatedGame, state: &State, winner: Option<u8>) -> Settlement {
     let mut stacks = state.stacks;
     let matched = state.street_bets[0].min(state.street_bets[1]);
     let returned = state.street_bets.map(|v| v - matched);
@@ -89,11 +94,11 @@ pub fn settle(
     }
     let net_chips = std::array::from_fn(|p| stacks[p] as i64 - game.spec.stacks[p] as i64);
     debug_assert_eq!(net_chips.iter().sum::<i64>(), game.starting_pot() as i64);
-    Ok(Some(Settlement {
+    Settlement {
         stacks,
         net_chips,
         returned,
         awarded_pot: pot,
         winner,
-    }))
+    }
 }

@@ -2,8 +2,8 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0 and M1 complete; M2 not started**. On 2026-11-30 the user authorized
-M0/M1 implementation and major milestone pushes while preserving Practice and
+Status: **M0–M2 complete; M3 not started**. On 2026-12-01 the user authorized
+M2 implementation and commit/push. On 2026-11-30 they authorized M0/M1 while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
 [frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
 facts, betting/EV conventions and the unmeasured 24-case timing matrix.
@@ -204,7 +204,7 @@ Exit: reproducible contracts and fixtures; no user-facing behavior changes.
 
 M0 evidence: `data/postflop/*-v1.json`, independent legacy-engine traces and
 registry SHA-256 guards in `lib/postflop/reference.test.ts`; eight focused cases
-and standalone TypeScript checking pass. The full regression suite is run again
+and standalone TypeScript checking pass. The full regression suite was run again
 at the M1 checkpoint. No latency/convergence result is claimed from these traces.
 
 ### M1. Extract the game specification and portable module
@@ -229,21 +229,47 @@ by the focused suite. Type checking, production build, all 37 artifact re-import
 and four real resolver integration cases pass. Isolated headless Chrome checks
 preserve saved-hand and full-hand flows, responsive layouts and error-free requests.
 
-These are foundation/regression checks, not strategy qualification. Replies
+At M1 these were foundation/regression checks, not strategy qualification. Inspection replies
 explicitly say `policyAvailable: false`; the memory census is a projection,
 not permission to allocate a tree or evidence of a sub-2GB solve. NashConv,
-complete-policy solving, worker sessions and ten-second qualification remain M2+.
+complete-policy solving and worker sessions were added in M2 below. Complete
+turn/flop solving and repeated ten-second qualification remain later work.
 
 ### M2. Complete a river vertical slice in a worker
 
-- [ ] Solve both players' complete river betting game from user-supplied inputs.
-- [ ] Freeze the average policy and measure information-set-consistent NashConv.
-- [ ] Independently check terminal values, action EVs and every modeled branch.
-- [ ] Implement progress, explicit cancellation, job identity and overrun warnings.
-- [ ] Browse the qualified result action by action through the existing UI shell.
+- [x] Solve both players' complete river betting game from user-supplied inputs.
+- [x] Freeze the average policy and measure information-set-consistent NashConv.
+- [x] Independently check terminal values, action EVs and every modeled branch.
+- [x] Implement progress, explicit cancellation, job identity and overrun warnings.
+- [x] Browse the qualified result action by action through the existing UI shell.
 
 Exit: one end-to-end browser study, then broad weighted river ranges, passes
 correctness and numerical gates with measured memory and latency.
+
+M2 evidence (2026-12-01): [`river-m2-validation.json`](../../data/postflop/river-m2-validation.json)
+records all eight frozen river games passing the 0.5%-of-pot NashConv gate and
+exact native/WASM snapshot parity. The compact terminal kernel has a full-range
+pairwise oracle; an independent TS evaluator checks both responses, every action
+EV/history, posterior reach and terminal conservation on a bounded weighted game.
+The portable suite passes 18 Rust and 58 TypeScript tests including the eight
+pilots. Legacy Rust passes 510 tests (62 ignored), the four real resolver checks
+pass, and production compilation plus all 37 saved-artifact checks pass.
+
+The full `npm test` run had 557 passes and one pre-existing exhaustive flop EV
+case timing out under concurrent compilation/benchmarks. That exact case passed
+alone in 59.6s with the original 120s timeout/tolerances: all 558 cases passed
+across those runs; 63 opt-in cases were skipped. No numerical gates were loosened.
+Deterministic generated-asset rebuilds match. Headless Chrome exercised custom
+inputs, every river action type, retained legal lines after edits, combo/keyboard
+inspection, terminal review, true cancellation (worker count 1→0), mode cleanup,
+responsive light/dark/reduced-motion layouts, saved playback and full-hand Practice.
+A stricter full-range run warned at ten seconds and qualified automatically at
+17.63s without changing its 0.1%-of-pot target.
+
+Timing remains unqualified: one fresh-policy pilot per case, under contention,
+excludes browser startup/delivery. The final deep-full pilot took 12.1s; M6 must
+measure clean repeated browser results and whole-browser peak memory. M2 does
+not certify unrestricted actions, complete turn/flop games or full-hand play.
 
 ### M3. Extend to a joint turn-to-river game
 
@@ -435,7 +461,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0/M1 are complete. The next implementation milestone is
-M2's river policy solver and worker session, using the portable core while
+Resume instruction: M0–M2 are complete. The next implementation milestone is
+M3's joint turn-to-river policy, using the portable core and frozen session while
 preserving existing runtime/artifact identities. Later milestones, new training
 and code retirement remain unstarted.

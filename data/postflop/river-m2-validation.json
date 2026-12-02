@@ -1,0 +1,42 @@
+{
+  "schema": "postflop-river-m2-validation-v1",
+  "date": "2026-12-01",
+  "referenceHost": "reference-host-v1.json",
+  "workload": "benchmark-v1.json",
+  "algorithm": "exact-river-dcfr-1.5-0-2-f64-v1",
+  "wasmSha256": "5ebc81c3f57441767572f5a8d4c2732dea728c417d5a355da8f68e7e1ad9c41d",
+  "sourceManifestSha256": "1bd87f18799c7cf8c52b9ccaa070219ff73d939002b95262bd3f86e74282783b",
+  "method": "One fresh RiverSession per case in Node/V8 using actual web-target WASM; native frozen-policy identities and parsed snapshot values match at the same update count. No hand/action pruning. Checkpoints 8,32,64,128,256,512,1024,2048,4096,8192.",
+  "timingBoundary": "After shared WASM module initialization: JSON conversion, session preparation, DCFR, frozen-policy quality checks and first root view. Excludes browser worker/assets, delivery, JS UI and native comparison. Background native compilation and regression tests were active; these are pilots, not clean serial latency qualification.",
+  "repeatsPerCase": 1,
+  "p90Qualified": false,
+  "memoryCaveat": "Allocator requests and retained WASM linear memory are distinct from whole-process/browser peak RSS. Sessions are freed between cases; linear memory can retain its high water.",
+  "independentChecks": [
+    "Full-range Rust pairwise terminal oracle for every compatible private pair, including ties and blocker correction",
+    "Independent TypeScript evaluator/pairwise history traversal for profile values, both information-set best responses, every action EV, posterior reach and terminal values on a bounded weighted fixture",
+    "Native/WASM frozen snapshot equality on all eight prespecified river games"
+  ],
+  "cases": [
+    {"id":"river-rainbow","iterations":128,"nashConvBb":0.014158052962295331,"targetBb":0.02,"elapsedMs":61.237958,"allocatorPeakBytes":278123,"wasmMemoryBytes":1507328,"estimatedPeakBytes":17823488,"nodes":69,"comboActionCells":5576,"strategyKey":"695c0b4ba27917c43c1194cd4bb0c4572689bb26ce4318cf5a17743a1ec97273"},
+    {"id":"river-two-tone","iterations":128,"nashConvBb":0.04811483774097702,"targetBb":0.06,"elapsedMs":245.632792,"allocatorPeakBytes":1951445,"wasmMemoryBytes":3801088,"estimatedPeakBytes":24528256,"nodes":69,"comboActionCells":41922,"strategyKey":"c50cb493b8ff90370270cf8cd4addd048cd7d9988607ca6fdd746b42a6919f38"},
+    {"id":"river-paired","iterations":128,"nashConvBb":0.1392485398201666,"targetBb":0.15,"elapsedMs":148.672542,"allocatorPeakBytes":1889359,"wasmMemoryBytes":3801088,"estimatedPeakBytes":23680768,"nodes":57,"comboActionCells":32760,"strategyKey":"092695f0fe55065436e375b63f22f907ce28bc9cc5452e81888b1f2a869ac9fb"},
+    {"id":"river-monotone","iterations":512,"nashConvBb":0.024965067882286807,"targetBb":0.05,"elapsedMs":770.420875,"allocatorPeakBytes":2440257,"wasmMemoryBytes":3801088,"estimatedPeakBytes":25249536,"nodes":99,"comboActionCells":57232,"strategyKey":"2c7ab8dcf0867b5ea6dd80e474c5405ecb581378e0962d899c44d5d3089834f8"},
+    {"id":"river-connected","iterations":32,"nashConvBb":0.21789747265169268,"targetBb":0.25,"elapsedMs":18.437625,"allocatorPeakBytes":917831,"wasmMemoryBytes":3801088,"estimatedPeakBytes":22636288,"nodes":21,"comboActionCells":12360,"strategyKey":"d6a196f98b3f47e62ed233b960940e308c3c7148a0a868815a1d9e32d31d2fb2"},
+    {"id":"river-trips","iterations":64,"nashConvBb":0.07424652378992036,"targetBb":0.4,"elapsedMs":4.364375,"allocatorPeakBytes":156797,"wasmMemoryBytes":3801088,"estimatedPeakBytes":17535616,"nodes":21,"comboActionCells":1590,"strategyKey":"ec86a4602a71f210620eca2f96959efbe8f6fc1f83349a80a67f6010641deedb"},
+    {"id":"river-stress-facing-short","iterations":32,"nashConvBb":0.0126491400089499,"targetBb":0.2,"elapsedMs":14.767833,"allocatorPeakBytes":735721,"wasmMemoryBytes":3801088,"estimatedPeakBytes":25980224,"nodes":6,"comboActionCells":5405,"strategyKey":"52f95ca95457087bab7369ed013a39616df7ddfc1c6379c2e3985519aa9d9d35"},
+    {"id":"river-stress-deep-full","iterations":1024,"nashConvBb":0.010622725826359591,"targetBb":0.025,"elapsedMs":12123.30475,"allocatorPeakBytes":18181585,"wasmMemoryBytes":21954560,"estimatedPeakBytes":53270144,"nodes":399,"comboActionCells":430238,"strategyKey":"3c44faa5c786ff596508c56ba6b27718d3928991d907c8a70eddb6f3050c66a8"}
+  ],
+  "browserSmoke": {
+    "execution": "Isolated headless Chrome, desktop/mobile, light/dark, reduced motion; development build with concurrent regressions",
+    "fullSupportStrictGameKey": "91ef4f8157af5f15085bcc86c1c3efe5dccb573d1abcb27b6a6503b3e29275d8",
+    "targetPotFraction": 0.001,
+    "iterations": 1568,
+    "nashConvBbRounded": 0.00491,
+    "targetBb": 0.005,
+    "resultFrameSecondsRounded": 17.63,
+    "overrunWarningThenSuccess": true,
+    "workerCountBeforeCancel": 1,
+    "workerCountAfterCancelOrModeSwitch": 0,
+    "caveat": "Single functional QA observations, not a performance qualification; repeated clean per-case browser timings and whole-browser peak memory remain M6. The deep-full pilot exceeds the ten-second goal under contention."
+  }
+}

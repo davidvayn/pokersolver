@@ -1,6 +1,16 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export class RiverSession {
+    free(): void;
+    [Symbol.dispose](): void;
+    check(): string;
+    game_key(): string;
+    constructor(json: string);
+    step(count: number): void;
+    view(strategy_key: string, path_json: string): string;
+}
+
 export function postflop_allocation_stats(): string;
 
 export function postflop_request(json: string): string;
@@ -11,13 +21,20 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_riversession_free: (a: number, b: number) => void;
     readonly postflop_allocation_stats: () => [number, number];
     readonly postflop_request: (a: number, b: number) => [number, number];
     readonly postflop_reset_allocation_peak: () => void;
+    readonly riversession_check: (a: number) => [number, number, number, number];
+    readonly riversession_game_key: (a: number) => [number, number];
+    readonly riversession_new: (a: number, b: number) => [number, number, number];
+    readonly riversession_step: (a: number, b: number) => [number, number];
+    readonly riversession_view: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

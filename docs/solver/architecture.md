@@ -1,15 +1,16 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-11-30. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-01. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
-future work. The portable game foundation exists; the browser-local policy
-solver and its UI migration are not implemented yet.
+future work. The portable river solver is browser-local; complete turn/flop
+solving and the broader study-workflow migration remain later work.
 
-## Three distinct strategy paths
+## Distinct strategy paths
 
 | Path | Callers | Execution and scope |
 | --- | --- | --- |
-| Live policy/resolver | `/solver`, full-hand `/practice` | Pinned experimental 20bb policy; native Rust child process behind Next.js |
+| General river solver | `/solver` default study | User-supplied exact ranges/state/sizes; complete river DCFR and measured frozen-policy NashConv in a browser WASM worker |
+| Live policy/resolver | `/solver` existing full-hand study, full-hand `/practice` | Pinned experimental 20bb policy; native Rust child process behind Next.js |
 | Accepted saved studies | `/practice/spots` | Complete conditional games solved offline; browser loads immutable policy data |
 | Legacy one-street solver | Retained worker/WASM modules and tests | Current-street betting with all-in-equity leaves; not the live `/solver` route |
 
@@ -18,6 +19,10 @@ does not improve the live policy, and accepting a 100bb conditional study does
 not activate a general 100bb full-hand model.
 
 ## Live Solver and full-hand Practice
+
+This section describes the preserved **existing full-hand study**, not the
+default general river tab. River's independent inputs and worker never call
+the old resolver or reinterpret its qualification.
 
 ```text
 SolverStudyWorkspace / useSolverStudy       Practice page
@@ -110,13 +115,17 @@ There is no online solve, neural leaf or database lookup during this playback.
 - `lib/practice-history.ts` stores local IndexedDB history. AI analysis is a
   separate Edge route; browser-supplied keys are forwarded for that request only.
 
-## Migration rule
+## Portable river core and migration
 
-M1's [`postflop-core`](../../postflop-core/README.md) is a model-free Rust crate
+[`postflop-core`](../../postflop-core/README.md) is a model-free Rust crate
 for arbitrary postflop roots, weighted exact ranges, configurable betting,
 integer-chip transitions, rake-free settlement and bounded memory preflight.
-Its native and web-WASM adapters share versioned TS schemas and parity fixtures;
-they return no strategy. The new module has no user-facing call sites yet.
+Its native and web-WASM adapters share versioned TS schemas and parity fixtures.
+M1 inspection remains policy-free; M2's `river::RiverSolve` / `RiverSession`
+provide complete river policies, frozen qualification and views. The UI seam is
+`RiverWorkspace`; `lib/postflop/client.ts` / `worker.ts` own true cancellation,
+progress, identities and action-by-action navigation. The full general workflow
+and complete future-street games remain M3+.
 
 Native `cards` and `evaluator` now live in that pure crate. `preflop-solver`
 re-exports their existing module APIs without changing the mathematics. The

@@ -115,6 +115,23 @@ impl GameSpec {
         // Both cases are valid even when the caller's earlier check stays recorded.
         let effective_all_in =
             self.stacks[1 - p] == 0 || self.stacks[p] <= high - self.street_bets[p];
+        let low = self.street_bets[0].min(self.street_bets[1]);
+        let increment = high - low;
+        // In heads-up play an outstanding opening bet has no earlier live
+        // opposing wager. Otherwise the most recent raise is exactly high-low;
+        // a short effective all-in retains the preceding full-raise increment.
+        if high == 0 && self.raises != 0
+            || high > 0
+                && low == 0
+                && (self.raises != 0 || self.last_full_raise != high.max(self.betting.min_bet))
+            || low > 0
+                && (self.raises == 0
+                    || self.last_full_raise < increment
+                    || self.last_full_raise > increment
+                        && (!effective_all_in || self.last_full_raise > low))
+        {
+            return Err(invalid("root", "wagers, raise count and last full increment describe an inconsistent heads-up history"));
+        }
         if self.acted[p] && !effective_all_in {
             return Err(invalid("root", "an already-acted player can face a non-reopening wager only at an effective all-in"));
         }

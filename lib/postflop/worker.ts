@@ -1,0 +1,68 @@
+import init, { RiverSession, postflop_allocation_stats, postflop_reset_allocation_peak } from './pkg/postflop_core.js';
+import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView } from './types';
+
+// One session per task-owned worker. The client terminates the worker on cancel,
+// replacement or unmount, including during synchronous WASM preparation/checks.
+let session: RiverSession | null = null;
+let jobId = 0;
+let gameKey: string | null = null;
+let strategyKey: string | null = null;
+let started = 0;
+let memory: WebAssembly.Memory;
+let iteration = 0;
+const send = (message: RiverResponse) => self.postMessage(message);
+// MessageChannel yields without the nested-timer 4ms clamp, while allowing
+// worker messages and true main-thread cancellation between bounded updates.
+const channel = new MessageChannel();
+channel.port1.onmessage = advance;
+function runtime(): RiverRuntime {
+  return { elapsedMs: performance.now() - started, allocatorPeakBytes: JSON.parse(postflop_allocation_stats()).peakBytes,
+    wasmMemoryBytes: memory.buffer.byteLength };
+}
+function advance() {
+  try {
+    session!.step(1); iteration++;
+    // Short early checks, then bounded 32-update evaluation intervals. No wall
+    // clock deadline discards the solve or silently changes its target.
+    const checking = iteration === 1 || iteration === 8 || iteration % 32 === 0;
+    let snapshot: RiverSnapshot | null = null;
+    if (checking) snapshot = JSON.parse(session!.check());
+    if (snapshot?.quality.qualified) {
+      strategyKey = snapshot.strategyKey;
+      const view: RiverView = JSON.parse(session!.view(strategyKey, '[]'));
+      send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
+      return;
+    }
+    if (checking) send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
+    channel.port2.postMessage(null);
+  } catch (error) {
+    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error) });
+    session?.free(); session = null;
+  }
+}
+self.onmessage = async (event: MessageEvent<RiverRequest>) => {
+  const request = event.data;
+  if (request.schemaVersion !== 1) return;
+  if (request.kind === 'view') {
+    if (request.jobId !== jobId || !session || !strategyKey) return;
+    try {
+      const view: RiverView = JSON.parse(session.view(request.strategyKey, JSON.stringify(request.path)));
+      send({ schemaVersion: 1, kind: 'view', jobId, gameKey: gameKey!, requestId: request.requestId, view });
+    } catch (error) {
+      send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error), requestId: request.requestId });
+    }
+    return;
+  }
+  if (request.kind !== 'start' || session || jobId) return;
+  jobId = request.jobId; started = performance.now();
+  try {
+    const wasm = await init(); memory = wasm.memory; postflop_reset_allocation_peak();
+    session = new RiverSession(JSON.stringify({ game: request.game, options: request.options }));
+    gameKey = session.game_key();
+    send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });
+    channel.port2.postMessage(null);
+  } catch (error) {
+    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error) });
+    session?.free(); session = null;
+  }
+};

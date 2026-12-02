@@ -46,3 +46,29 @@ export interface CoreInspection {
 }
 export type CoreReply = { schemaVersion: 1; ok: true; result: CoreInspection }
   | { schemaVersion: 1; ok: false; error: { code: string; message: string } };
+
+export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: number }
+export interface RiverSnapshot {
+  schemaVersion: 1; algorithm: string; gameKey: string; strategyKey: string; iterations: number;
+  nodes: number; comboActionCells: number; estimatedPeakBytes: number; evBasis: 'incremental-from-study-root';
+  quality: {
+    profileValueBb: [number, number]; bestResponseValueBb: [number, number]; responseGainBb: [number, number];
+    nashConvBb: number; exploitabilityBb: number; startingPotBb: number;
+    requestedTargetBb: number; requestedPotFraction: number; attainedPotFraction: number;
+    probabilityResidual: number; conservationResidualBb: number; qualified: boolean;
+  };
+}
+export interface RiverView {
+  gameKey: string; strategyKey: string; path: string[]; nodeId: number; state: CoreState; actions: CoreAction[];
+  reachProbability: number; zeroReach: boolean; terminalValueBb: [number, number] | null;
+  rows: Array<{ comboKey: number; posteriorWeight: number; probabilities: number[]; actionEvBb: Array<number | null>; policyEvBb: number | null }>;
+}
+export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number }
+export type RiverRequest =
+  | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
+  | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[] };
+export type RiverResponse =
+  | { schemaVersion: 1; kind: 'progress'; jobId: number; gameKey: string; iterations: number; snapshot: RiverSnapshot | null; runtime: RiverRuntime }
+  | { schemaVersion: 1; kind: 'complete'; jobId: number; gameKey: string; snapshot: RiverSnapshot; view: RiverView; runtime: RiverRuntime }
+  | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView }
+  | { schemaVersion: 1; kind: 'error'; jobId: number; gameKey: string | null; message: string; requestId?: number };

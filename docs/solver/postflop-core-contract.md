@@ -131,3 +131,46 @@ The active manifest, four embedded model identities, two saved catalogs and all
 immutable serving bytes remain unchanged. Reuse the native card/evaluator source
 through one pure crate with compatibility re-exports, not copied divergent math.
 Existing generated one-street WASM is a separate artifact and stays untouched.
+
+## M2 river policy and browser session
+
+`RiverSolve` / `RiverSession` solve the entire configured **river** betting tree
+with alternating DCFR(1.5,0,2), exact private combos, f64 regret/average/policy
+arrays and full trajectory recall. Terminal kernels sweep hand strength with
+exact card-blocker marginals; no dense private-pair matrix is retained. Betting
+and payout rules remain the shared M1 seams. Turn/flop requests fail explicitly.
+
+The frozen average uses own realization reach, excluding opponent reach from
+averaging. Zero-average unreachable rows have a deterministic uniform convention
+and are included in evaluation, not an unverified lookup fallback. NashConv
+maximizes after integrating unknown opponent cards at each own-card/public-history
+information set. Both profile values, both response values/gains, conservation
+and probability residuals are measured on the actual served f64 representation.
+The strategy fingerprint includes the algorithm, game, update count and frozen
+policy bytes. It contains neither training regrets nor requested resource limits.
+
+Only snapshots passing the requested target (default 0.5% of starting pot) serve
+views. Training again invalidates the old key. Views preserve the full public
+line, report posterior reach and exact conditional action EVs under that frozen
+continuation, and expose terminal range values rather than invented hole cards.
+Zero-reach paths remain explorable; unavailable conditioned EVs stay null.
+
+`lib/postflop/types.ts` versions start/progress/completion/view/error messages.
+The client rejects stale jobs, changed game/strategy keys and out-of-order views.
+Cancel/replacement/unmount destroy the actual worker/WASM instance. The main-thread
+ten-second warning continues solving at unchanged quality; it is not a deadline.
+Construction, checks and each bounded update remain interruptible by termination.
+
+An explicit conservative working-memory projection is enforced before table
+allocation. Default is 512MiB, with typed refusal rather than game pruning. Actual
+allocator high-water and WASM linear-memory measurements remain separate from
+total browser memory. The UI times form submission through the first result frame,
+including input conversion, worker/assets, solving, qualification and view delivery;
+it also displays the worker-only timer separately.
+
+Independent TS pairwise traversal checks profile/response values and every
+action EV/history on bounded weighted games. Rust pairwise checks cover all legal
+river hand pairs for the terminal kernel. All eight prespecified river games
+pass native/WASM policy parity and NashConv in the [M2 pilot record](../../data/postflop/river-m2-validation.json).
+These are single fresh-policy pilots, not 30-repeat browser timing qualification,
+not unrestricted Hold'em guarantees, and not a full-hand model release.

@@ -304,6 +304,17 @@ fn every_river_branch_preserves_chips_and_only_legal_chance_is_accepted() {
         if s.phase != Phase::Decision {
             return 1;
         }
+        let mut root = g.spec.clone();
+        root.board = s.board.clone();
+        root.pot_before_street = s.pot_before_street;
+        root.stacks = s.stacks;
+        root.street_bets = s.street_bets;
+        root.to_act = s.to_act.unwrap();
+        root.acted = s.acted;
+        root.last_full_raise = s.last_full_raise;
+        root.raises = s.raises;
+        root.validate()
+            .expect("every generated decision must be a valid independent root");
         let actions = s.actions(&g.spec.betting);
         assert!(!actions.is_empty());
         actions
@@ -345,6 +356,21 @@ fn ties_pay_the_odd_chip_to_oop_and_impossible_root_histories_fail() {
     assert_eq!(r["result"]["settlement"]["netChips"], json!([5001, 5000]));
     let mut g = game();
     g["streetBets"] = json!([1000, 1000]);
+    assert_eq!(inspect(g)["ok"], false);
+    let mut g = game();
+    g["raises"] = json!(1);
+    assert_eq!(inspect(g)["ok"], false);
+    let mut g = game();
+    g["streetBets"] = json!([2000, 0]);
+    g["toAct"] = json!(1);
+    g["acted"] = json!([true, false]);
+    // An opening 2bb bet establishes a 2bb full increment, not 1bb.
+    assert_eq!(inspect(g)["ok"], false);
+    let mut g = game();
+    g["streetBets"] = json!([1000, 4000]);
+    g["acted"] = json!([false, true]);
+    g["raises"] = json!(1);
+    g["lastFullRaise"] = json!(2000);
     assert_eq!(inspect(g)["ok"], false);
     let mut g = game();
     g["toAct"] = json!(1);

@@ -9,8 +9,8 @@ areas include:
 - `app/preflop/`: bundled heads-up, 6-max, and 9-max preflop charts.
 - `app/practice/`: heads-up cash hands and configurable decision drills.
 - `app/stats/`: local practice-history analysis and weakness reporting.
-- `app/solver/`: public-range study using the same multi-street engine and
-  pinned native policy runtime as Practice.
+- `app/solver/`: browser-local general river solving plus preserved full-hand
+  public-range study using Practice's pinned native policy runtime.
 - `app/settings/` and `app/api/ai/analyze/`: client-side AI settings and the
   edge route that proxies streaming requests to Anthropic or OpenAI.
 
@@ -50,9 +50,10 @@ Use the `@/` TypeScript path alias for repository-root imports.
   controller is `lib/solver/study-engine.ts`. Coordinate resolver payload
   changes across the client, API route, and `preflop-solver/src/blueprint/neural.rs`.
 - For portable general-postflop work, read `docs/solver/postflop-core-contract.md`.
-  `postflop-core/` owns the new model-free rules and shared native card/evaluator
-  math; `preflop-solver` keeps compatibility re-exports. It does not yet solve
-  policies or replace the active Practice/Solver runtime.
+  `postflop-core/` owns model-free rules, shared native card/evaluator math and
+  complete river DCFR; `preflop-solver` keeps compatibility re-exports. River
+  workers live in `lib/postflop/`; preserve their identity/cancellation seam.
+  Practice and the existing full-hand study remain on their pinned runtime.
 - The legacy `lib/solver/client.ts` / `worker.ts` and `wasm/src/lib.rs` still
   implement a one-street all-in-equity abstraction. They are not the live
   Solver route. Their combo-triple/JSON interface remains covered by tests.
