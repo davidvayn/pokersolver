@@ -9,7 +9,7 @@ import { evaluate } from '@/lib/evaluator';
 import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView } from './types';
 
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
-interface AuditNode { id: number; state: CoreState; children: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
+interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
 interface Dump { game: PostflopGameSpec; snapshot: RiverSnapshot; nodes: AuditNode[] }
 function native(game: PostflopGameSpec, iterations: number, dump = false) {
   const result = spawnSync('postflop-core/target/release/river', [], { input: JSON.stringify({ game, iterations, dump }), encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 120_000 });
@@ -40,6 +40,8 @@ function audit(dump: Dump) {
   }
   function walk(id: number, p: number, own: number, opponents: Array<[number, number]>, best: boolean): number {
     const n = nodes[id];
+    if (cards(own).some(c => n.state.board.includes(c))) return 0;
+    if (n.state.phase === 'chance') return n.children.reduce((sum, child, i) => sum + walk(child, p, own, opponents.filter(([other]) => !cards(other).includes(n.cards[i])).map(([other, w]) => [other, w / 44]), best), 0);
     if (n.state.phase !== 'decision') return opponents.reduce((sum, [other, w]) => sum + w * utility(n, p, own, other), 0);
     const values = n.children.map((child, a) => walk(child, p, own, n.state.toAct === p ? opponents : opponents.map(([other, w]) => [other, w * n.rows.find(r => r.comboKey === other)!.probabilities[a]]), best));
     if (n.state.toAct !== p) return values.reduce((s, v) => s + v, 0);
@@ -60,11 +62,19 @@ function audit(dump: Dump) {
 
 describe.runIf(enabled)('complete river frozen-policy audit', () => {
   beforeAll(() => wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }));
-  it('matches native/WASM snapshots and an independent pairwise evaluator on every action/history', () => {
+  it.each([5, 4])('matches native/WASM and independent pairwise evaluation on every %i-card-root history', (street) => {
     const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
     game.board = [0, 5, 10, 23, 28]; game.stacks = [12000, 18000];
     game.ranges = [exactRange('AA:0.7,KK:0.3,AKs:0.4,65s:0.2,JTs:0.5'), exactRange('QQ:0.4,JJ:0.8,AQs:0.3,87s:0.5')];
+    if (street === 4) {
+      game.board.pop(); game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
+      game.betting.maxRaises = 1;
+      for (const grid of game.betting.streets) { grid.bets = [[{ kind: 'pot', basisPoints: 7500 }], [{ kind: 'pot', basisPoints: 5000 }]]; }
+    }
     const result = native(game, 1200, true), dump = result.dump!, oracle = audit(dump);
+    // Equal public amounts do not merge distinct trajectories/own memories.
+    expect(new Set(dump.nodes.flatMap(n => n.children)).size).toBe(dump.nodes.length - 1);
+    if (street === 4) expect(dump.nodes.some(n => n.state.toAct === 0 && n.children.some(c => dump.nodes[c].state.phase === 'chance' && dump.nodes[c].children.some(r => dump.nodes[r].state.toAct === 0)))).toBe(true);
     expect(result.snapshot.quality.qualified).toBe(true);
     const session = new wasm.RiverSession(JSON.stringify({ game }));
     try {
@@ -76,28 +86,43 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
         expect(snapshot.quality.bestResponseValueBb[p]).toBeCloseTo(oracle.response[p], 8);
       }
       expect(snapshot.quality.nashConvBb).toBeCloseTo(oracle.response[0] + oracle.response[1] - oracle.profile[0] - oracle.profile[1], 8);
-      function inspect(id: number, path: string[], reaches: Array<Map<number, number>>) {
+      function inspect(id: number, path: string[], reaches: Array<Map<number, number>>, chanceFactor = 1) {
         const node = dump.nodes[id], view: RiverView = JSON.parse(session.view(snapshot.strategyKey, JSON.stringify(path)));
         expect(view.nodeId).toBe(id); expect(view.actions.map(a => a.id)).toEqual(node.actions.map(a => a.id));
         const joint = [...reaches[0]].reduce((s, [key, w]) => s + w * [...reaches[1]].filter(([other]) => compatible(key, other)).reduce((m, [, v]) => m + v, 0), 0);
         const rootJoint = dump.game.ranges[0].reduce((s, row) => s + row.weight * dump.game.ranges[1].filter(r => compatible(row.comboKey, r.comboKey)).reduce((m, r) => m + r.weight, 0), 0);
-        expect(view.reachProbability).toBeCloseTo(joint / rootJoint, 10);
+        expect(view.reachProbability).toBeCloseTo(joint * chanceFactor / rootJoint, 10);
         if (view.terminalValueBb) expect(view.terminalValueBb[0] + view.terminalValueBb[1]).toBeCloseTo(snapshot.quality.startingPotBb, 8);
+        if (node.state.phase === 'chance') {
+          expect(view.chanceCards.map(c => c.card)).toEqual(node.cards);
+          expect(view.terminalValueBb).toBeNull();
+          if (joint > 0) expect(view.chanceCards.reduce((s, c) => s + c.probability!, 0)).toBeCloseTo(1, 10);
+          node.cards.forEach((card, a) => {
+            const next = reaches.map(r => new Map([...r].filter(([key]) => !cards(key).includes(card))));
+            const nextJoint = [...next[0]].reduce((s, [key, w]) => s + w * [...next[1]].filter(([other]) => compatible(key, other)).reduce((m, [,v]) => m + v, 0), 0);
+            if (joint > 0) expect(view.chanceCards[a].probability).toBeCloseTo(nextJoint / (44 * joint), 12);
+            else expect(view.chanceCards[a].probability).toBeNull();
+            inspect(node.children[a], [...path, `card:${card}`], next, chanceFactor / 44);
+          });
+          return;
+        }
         if (node.state.toAct === null) return;
         const p = node.state.toAct;
+        expect(view.rows.map(r => r.comboKey)).toEqual(node.rows.filter(r => !cards(r.comboKey).some(c => node.state.board.includes(c))).map(r => r.comboKey));
         expect(view.rows.reduce((sum, row) => sum + row.posteriorWeight, 0)).toBeCloseTo(joint > 0 ? 1 : 0, 9);
         for (const row of view.rows) {
           const opponents: Array<[number, number]> = [...reaches[1 - p]].filter(([key]) => compatible(row.comboKey, key));
           const mass = opponents.reduce((s, [, w]) => s + w, 0);
+          expect(row.posteriorWeight).toBeCloseTo(joint > 0 ? reaches[p].get(row.comboKey)! * mass / joint : 0, 10);
           node.children.forEach((child, a) => {
             if (mass === 0) expect(row.actionEvBb[a]).toBeNull();
-            else expect(row.actionEvBb[a]).toBeCloseTo(oracle.walk(child, p, row.comboKey, opponents, false) / mass, 8);
+            else expect(row.actionEvBb[a], JSON.stringify({ path, combo: row.comboKey, a, mass, opponents })).toBeCloseTo(oracle.walk(child, p, row.comboKey, opponents, false) / mass, 8);
           });
         }
         for (let a = 0; a < node.actions.length; a++) {
           const next = reaches.map(r => new Map(r));
-          for (const row of node.rows) next[p].set(row.comboKey, next[p].get(row.comboKey)! * row.probabilities[a]);
-          inspect(node.children[a], [...path, node.actions[a].id], next);
+          for (const row of node.rows) if (next[p].has(row.comboKey)) next[p].set(row.comboKey, next[p].get(row.comboKey)! * row.probabilities[a]);
+          inspect(node.children[a], [...path, node.actions[a].id], next, chanceFactor);
         }
       }
       inspect(0, [], dump.game.ranges.map(r => new Map(r.map(row => [row.comboKey, row.weight]))));
@@ -115,10 +140,50 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       expect(JSON.parse(a.check())).toEqual(JSON.parse(b.check()));
       expect(() => a.step(0)).toThrow(); expect(() => a.step(65)).toThrow();
     } finally { a.free(); b.free(); }
-    expect(() => new wasm.RiverSession(JSON.stringify({ game: benchmarkGame('turn-rainbow') }))).toThrow();
+    expect(() => new wasm.RiverSession(JSON.stringify({ game: benchmarkGame('flop-rainbow') }))).toThrow();
     expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.01, memoryBudgetBytes: 536870912 } }))).toThrow();
     expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.005, memoryBudgetBytes: 16777216 } }))).toThrow();
     const unfinished = new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 1e-15, memoryBudgetBytes: 536870912 } }));
     try { expect(() => unfinished.check()).toThrow(); unfinished.step(1); const s: RiverSnapshot = JSON.parse(unfinished.check()); expect(s.quality.qualified).toBe(false); expect(() => unfinished.view(s.strategyKey, '[]')).toThrow(); } finally { unfinished.free(); }
+  });
+
+  it.each([false, true])('normalizes all-in runouts without fake betting (full support: %s)', (full) => {
+    const game = benchmarkGame('turn-rainbow');
+    game.board = [0, 5, 10, 23];
+    game.ranges = full ? [exactRange('random'), exactRange('random')] : [exactRange('AsAh'), exactRange('KsKh')];
+    game.stacks = [5000, 0]; game.streetBets = [0, 5000]; game.toAct = 0; game.acted = [false, true]; game.lastFullRaise = 5000;
+    const session = new wasm.RiverSession(JSON.stringify({ game }));
+    try {
+      session.step(64); session.step(64);
+      const snapshot: RiverSnapshot = JSON.parse(session.check()); expect(snapshot.quality.qualified).toBe(true);
+      const chance: RiverView = JSON.parse(session.view(snapshot.strategyKey, '["call"]'));
+      expect(chance.state.phase).toBe('chance'); expect(chance.actions).toEqual([]); expect(chance.rows).toEqual([]);
+      expect(chance.chanceCards).toHaveLength(full ? 48 : 44);
+      expect(chance.chanceCards.reduce((s, c) => s + c.probability!, 0)).toBeCloseTo(1, 12);
+      for (const card of chance.chanceCards) {
+        // Calling conditions the full range: its river marginal need not stay
+        // uniform. A single fixed private deal always has 44 equal rivers.
+        if (!full) expect(card.probability).toBeCloseTo(1 / 44, 12);
+        const end: RiverView = JSON.parse(session.view(snapshot.strategyKey, JSON.stringify(['call', `card:${card.card}`])));
+        expect(end.state.phase).toBe('showdown'); expect(end.actions).toEqual([]); expect(end.chanceCards).toEqual([]);
+        expect(end.terminalValueBb![0] + end.terminalValueBb![1]).toBeCloseTo(snapshot.quality.startingPotBb, 8);
+      }
+      expect(() => session.view(snapshot.strategyKey, '["call","card:0"]')).toThrow();
+      expect(() => session.view(snapshot.strategyKey, '["card:12"]')).toThrow();
+      const fold: RiverView = JSON.parse(session.view(snapshot.strategyKey, '["fold"]')); expect(fold.state.phase).toBe('fold'); expect(fold.chanceCards).toEqual([]);
+    } finally { session.free(); }
+  }, 120_000);
+
+  it('gives 48 equally likely public rivers for unconditioned full ranges', () => {
+    const game = benchmarkGame('turn-rainbow'); game.ranges = [exactRange('random'), exactRange('random')];
+    game.betting.includeAllIn = false;
+    for (const grid of game.betting.streets) { grid.bets = [[], []]; grid.raises = [[], []]; }
+    const session = new wasm.RiverSession(JSON.stringify({ game }));
+    try {
+      session.step(1); const snapshot: RiverSnapshot = JSON.parse(session.check()); expect(snapshot.quality.nashConvBb).toBeCloseTo(0, 10);
+      const chance: RiverView = JSON.parse(session.view(snapshot.strategyKey, '["check","check"]'));
+      expect(chance.chanceCards).toHaveLength(48);
+      for (const card of chance.chanceCards) expect(card.probability).toBeCloseTo(1 / 48, 12);
+    } finally { session.free(); }
   });
 });

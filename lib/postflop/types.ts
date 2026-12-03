@@ -61,6 +61,8 @@ export interface RiverSnapshot {
 export interface RiverView {
   gameKey: string; strategyKey: string; path: string[]; nodeId: number; state: CoreState; actions: CoreAction[];
   reachProbability: number; zeroReach: boolean; terminalValueBb: [number, number] | null;
+  /** Empty at decision/terminal nodes. Paths use reserved card:<integer> events. */
+  chanceCards: Array<{ card: number; probability: number | null }>;
   rows: Array<{ comboKey: number; posteriorWeight: number; probabilities: number[]; actionEvBb: Array<number | null>; policyEvBb: number | null }>;
 }
 export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number }

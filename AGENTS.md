@@ -9,7 +9,7 @@ areas include:
 - `app/preflop/`: bundled heads-up, 6-max, and 9-max preflop charts.
 - `app/practice/`: heads-up cash hands and configurable decision drills.
 - `app/stats/`: local practice-history analysis and weakness reporting.
-- `app/solver/`: browser-local general river solving plus preserved full-hand
+- `app/solver/`: browser-local joint turn/river solving plus preserved full-hand
   public-range study using Practice's pinned native policy runtime.
 - `app/settings/` and `app/api/ai/analyze/`: client-side AI settings and the
   edge route that proxies streaming requests to Anthropic or OpenAI.
@@ -51,7 +51,7 @@ Use the `@/` TypeScript path alias for repository-root imports.
   changes across the client, API route, and `preflop-solver/src/blueprint/neural.rs`.
 - For portable general-postflop work, read `docs/solver/postflop-core-contract.md`.
   `postflop-core/` owns model-free rules, shared native card/evaluator math and
-  complete river DCFR; `preflop-solver` keeps compatibility re-exports. River
+  complete turn/river DCFR; `preflop-solver` keeps compatibility re-exports. Study
   workers live in `lib/postflop/`; preserve their identity/cancellation seam.
   Practice and the existing full-hand study remain on their pinned runtime.
 - The legacy `lib/solver/client.ts` / `worker.ts` and `wasm/src/lib.rs` still

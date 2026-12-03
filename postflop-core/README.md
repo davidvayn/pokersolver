@@ -3,8 +3,9 @@
 M1 provides a validated exact-card game, configurable legal-action generation,
 integer-chip transitions, root-incremental payoff settlement and bounded memory
 preflight. Its `inspect`/`replay` replies still contain `policyAvailable: false`.
-M2 adds complete river solving through `river::RiverSolve` and the `RiverSession`
-web-WASM adapter; turn/flop requests fail explicitly rather than using leaves.
+M2/M3 add complete river-only or joint turn/river solving through
+`river::RiverSolve` and the compatible `RiverSession` web-WASM adapter. Flop
+requests fail explicitly rather than using leaves.
 
 The crate has no model, filesystem, network, Node or browser dependency in its
 mathematics. `cards` and `evaluator` are the existing native implementations;
@@ -49,21 +50,30 @@ Only the standalone adapters enable it; legacy Practice does not. Native adapter
 Fixtures include constant-sum study payoffs, effective caps/returned wagers,
 ordered public arrivals, ties/odd chips, all-ins, malformed inputs and full
 ranges. The actual native/WASM parity suite covers the frozen 24-case workload
-without solving its flop/turn cases. River solving has separate exact audits and
+without solving its flop cases. Turn/river solving has separate exact audits and
 prespecified pilots; neither a preflight nor a single pilot is a p90 claim.
 
-## River sessions
+## Turn/river sessions
 
 `RiverSession(JSON.stringify({game, options}))` accepts the same `GameSpec` with
-five public cards, `targetPotFraction` (default 0.005; stricter targets supported)
+four or five public cards, `targetPotFraction` (default 0.005; stricter targets supported)
 and `memoryBudgetBytes` (default 512MiB). Options may be omitted as a whole.
 `step(1..64)` advances alternating full-tree DCFR; `check()` freezes/qualifies
 its reach-weighted average, returning both profile/response values and NashConv.
-`view(strategyKey, JSON.stringify(actionIds))` serves only a qualified frozen
+`view(strategyKey, JSON.stringify(path))` serves only a qualified frozen
 policy. A subsequent training step invalidates that snapshot. Views contain
 exact per-combo frequencies, posterior weights, conditional action EVs and
 terminal range values; zero-reach lines are marked and missing EVs stay null.
 Free the session explicitly after use. Regrets are never exported.
+
+Turn sessions train one policy across every legal river and future betting
+history. At chance nodes, select a `chanceCards` entry using the reserved path
+event `card:<integer>`, e.g. `["check","check","card:4"]`. Card probabilities
+condition on both ranges and the selected actions; they are not generally 1/48.
+Exact chance integration uses 1/44 per compatible private deal, masking both
+holdings once. River views use the same frozen key without training again.
+Private rows blocked by the new card are absent; zero-reach EVs remain null.
+Exact board kernels are shared across histories, but policy rows are not.
 
 `lib/postflop/client.ts` owns the browser-worker lifecycle. Cancel, replace and
 dispose terminate the worker, including during synchronous WASM work. Ten-second
@@ -87,3 +97,13 @@ records one fresh-policy pilot per case; it excludes browser delivery and is
 not final latency qualification. Independent pairwise TS checks verify every
 action EV/history on a bounded weighted fixture; a full-range Rust pairwise
 oracle checks the compact terminal kernel. No foreign solver code was imported.
+
+```bash
+POSTFLOP_TURN_BENCHMARK=1 npx vitest run lib/postflop/turn.benchmark.test.ts --disableConsoleIntercept --reporter=verbose
+# Add POSTFLOP_TURN_WIDE=1 for the five wider, unchanged prespecified turn pilots.
+```
+
+The bounded pilots explicitly declare their smaller betting grids; they are not
+the full latency matrix. The deep/full stress tree fails preflight, with no
+silent range/action reductions. See the forward plan for current qualification
+and remaining performance limits.

@@ -10,6 +10,7 @@ let strategyKey: string | null = null;
 let started = 0;
 let memory: WebAssembly.Memory;
 let iteration = 0;
+let lastProgress = 0;
 const send = (message: RiverResponse) => self.postMessage(message);
 // MessageChannel yields without the nested-timer 4ms clamp, while allowing
 // worker messages and true main-thread cancellation between bounded updates.
@@ -33,7 +34,10 @@ function advance() {
       send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
       return;
     }
-    if (checking) send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
+    if (checking || performance.now() - lastProgress >= 500) {
+      send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
+      lastProgress = performance.now();
+    }
     channel.port2.postMessage(null);
   } catch (error) {
     send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error) });

@@ -13,4 +13,13 @@ describe('river editor input preservation', () => {
     expect(game.betting.streets[2].bets[1]).toEqual([{ kind: 'pot', basisPoints: 7500 }]);
     for (const patch of [{ pot: '1.0001' }, { board: [0, 1, 2] }, { maxRaises: '-1' }, { oopRaise: '1,2,3,4' }]) expect(() => riverGame({ ...initialRiverDraft, ...patch })).toThrow();
   });
+  it('keeps independent turn/river grids and preserves root arrival order', () => {
+    const game = riverGame({ ...initialRiverDraft, board: [51,29,0,18], turnOopBet: '50%', turnIpBet: '125%', oopBet: '33%,75%', ipBet: '8bb' });
+    expect(game.board).toEqual([51,29,0,18]);
+    expect(game.betting.streets[1].bets).toEqual([[{ kind: 'pot', basisPoints: 5000 }], [{ kind: 'pot', basisPoints: 12500 }]]);
+    expect(game.betting.streets[2].bets[1]).toEqual([{ kind: 'to', chips: 8000 }]);
+    expect(game.betting.streets[1]).not.toBe(game.betting.streets[2]);
+    expect(() => riverGame({ ...initialRiverDraft, turnOopBet: 'invalid' })).not.toThrow();
+    expect(() => riverGame({ ...initialRiverDraft, board: [51,29,0,18], turnOopBet: 'invalid' })).toThrow();
+  });
 });

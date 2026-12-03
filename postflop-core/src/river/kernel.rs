@@ -8,6 +8,7 @@ use crate::{
 
 pub(super) struct Hands {
     pub combos: [Vec<Combo>; 2],
+    pub valid: [Vec<bool>; 2],
     ranks: [Vec<u32>; 2],
     sorted: [Vec<usize>; 2],
     same: [Vec<Option<usize>>; 2],
@@ -32,7 +33,7 @@ mod tests {
                 .collect();
         }
         let game = spec.validate().unwrap();
-        let hands = Hands::new(&game);
+        let hands = Hands::new(&game, &game.spec.board);
         for p in 0..2 {
             let reach: Vec<_> = (0..hands.combos[1 - p].len())
                 .map(|i| (i * 7 % 13) as f64 / 17.0)
@@ -84,7 +85,7 @@ impl Marginal {
     }
 }
 impl Hands {
-    pub fn new(game: &ValidatedGame) -> Self {
+    pub fn new(game: &ValidatedGame, board: &[u8]) -> Self {
         let all = all_combos();
         let combos: [Vec<Combo>; 2] = std::array::from_fn(|p| {
             game.spec.ranges[p]
@@ -92,18 +93,28 @@ impl Hands {
                 .map(|r| all[r.combo_key as usize])
                 .collect()
         });
+        let valid: [Vec<bool>; 2] = std::array::from_fn(|p| {
+            combos[p]
+                .iter()
+                .map(|c| !board.contains(&c.high) && !board.contains(&c.low))
+                .collect()
+        });
         let ranks: [Vec<u32>; 2] = std::array::from_fn(|p| {
             combos[p]
                 .iter()
-                .map(|c| {
-                    let mut cards = game.spec.board.clone();
+                .enumerate()
+                .map(|(i, c)| {
+                    if board.len() != 5 || !valid[p][i] {
+                        return 0;
+                    }
+                    let mut cards = board.to_vec();
                     cards.extend(c.cards());
                     evaluator::evaluate(&cards)
                 })
                 .collect()
         });
         let sorted = std::array::from_fn(|p| {
-            let mut v: Vec<_> = (0..combos[p].len()).collect();
+            let mut v: Vec<_> = (0..combos[p].len()).filter(|&i| valid[p][i]).collect();
             v.sort_by_key(|&i| ranks[p][i]);
             v
         });
@@ -116,6 +127,7 @@ impl Hands {
         });
         Self {
             combos,
+            valid,
             ranks,
             sorted,
             same,
@@ -123,13 +135,36 @@ impl Hands {
     }
     pub fn masses(&self, player: usize, reach: &[f64]) -> Vec<f64> {
         let mut total = Marginal::zero();
-        for (&c, &w) in self.combos[1 - player].iter().zip(reach) {
-            total.add(c, w);
+        for (i, (&c, &w)) in self.combos[1 - player].iter().zip(reach).enumerate() {
+            if self.valid[1 - player][i] {
+                total.add(c, w);
+            }
+        }
+        if total.total == 0.0 {
+            return vec![0.0; self.combos[player].len()];
         }
         self.combos[player]
             .iter()
             .enumerate()
-            .map(|(i, &c)| total.compatible(c, self.same[player][i].map_or(0.0, |j| reach[j])))
+            .map(|(i, &c)| {
+                if self.valid[player][i] {
+                    let mass = total.compatible(c, self.same[player][i].map_or(0.0, |j| reach[j]));
+                    // Near-total blocker cancellation must not create a phantom
+                    // posterior or amplify ulps into conditional action EVs.
+                    if mass <= total.total * 1e-4 {
+                        self.combos[1 - player]
+                            .iter()
+                            .enumerate()
+                            .filter(|(j, other)| self.valid[1 - player][*j] && !c.overlaps(**other))
+                            .map(|(j, _)| reach[j])
+                            .sum()
+                    } else {
+                        mass
+                    }
+                } else {
+                    0.0
+                }
+            })
             .collect()
     }
     /// Payoffs are [loss,tie,win], already in root-incremental bb.
@@ -141,10 +176,14 @@ impl Hands {
         showdown: bool,
     ) -> Vec<f64> {
         let masses = self.masses(player, reach);
+        if masses.iter().all(|m| *m == 0.0) {
+            return vec![0.0; masses.len()];
+        }
         if !showdown {
             return masses.into_iter().map(|m| m * payoffs[0]).collect();
         }
         let q = 1 - player;
+        let total: f64 = reach.iter().sum();
         let mut out = vec![0.0; self.combos[player].len()];
         let mut lower = Marginal::zero();
         let mut cursor = 0;
@@ -174,6 +213,23 @@ impl Hands {
                     + lower.compatible(c, 0.0) * (payoffs[2] - payoffs[0])
                     + tie.compatible(c, same) * (payoffs[1] - payoffs[0]);
                 k += 1;
+            }
+        }
+        for (i, c) in self.combos[player].iter().enumerate() {
+            if self.valid[player][i] && masses[i] > 0.0 && masses[i] <= total * 1e-4 {
+                out[i] = self.combos[q]
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, other)| self.valid[q][*j] && !c.overlaps(**other))
+                    .map(|(j, _)| {
+                        reach[j]
+                            * payoffs[match self.ranks[player][i].cmp(&self.ranks[q][j]) {
+                                std::cmp::Ordering::Less => 0,
+                                std::cmp::Ordering::Equal => 1,
+                                std::cmp::Ordering::Greater => 2,
+                            }]
+                    })
+                    .sum();
             }
         }
         out

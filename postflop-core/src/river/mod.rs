@@ -1,18 +1,20 @@
-//! Complete exact-card river DCFR. Each public history and private combo has its
+//! Complete exact-card turn/river DCFR. Each public history and private combo has its
 //! own row. The average policy is frozen before evaluating or serving it.
 mod kernel;
 mod view;
 use crate::{
-    game::{digest, GameSpec, ValidatedGame},
+    game::{GameSpec, ValidatedGame},
     invalid, payoff,
     rules::{Action, Phase, State},
     CoreError,
 };
 use kernel::Hands;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 pub use view::{RiverRow, RiverView};
 
 pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
+pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SolveOptions {
@@ -41,6 +43,8 @@ struct Node {
     children: Vec<usize>,
     offset: usize,
     payoffs: [[f64; 3]; 2],
+    context: usize,
+    cards: Vec<u8>,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,11 +79,10 @@ pub struct Snapshot {
 pub struct RiverSolve {
     pub(super) game: ValidatedGame,
     nodes: Vec<Node>,
-    hands: Hands,
+    hands: Vec<Hands>,
     regrets: Vec<f64>,
     average: Vec<f64>,
     policy: Vec<f64>,
-    pub(super) frozen: Vec<f64>,
     iterations: u32,
     estimate: u64,
     snapshot: Option<Snapshot>,
@@ -111,19 +114,27 @@ impl RiverSolve {
             ));
         }
         let game = spec.validate()?;
-        if game.spec.board.len() != 5 {
+        if !(4..=5).contains(&game.spec.board.len()) {
             return Err(invalid(
                 "street",
-                "M2 solves complete river games only; turn/flop are not substituted",
+                "complete turn/river games only; flop is not substituted",
             ));
         }
         let census = crate::memory::estimate(&game);
-        // Includes four flat f64 arrays, conservative recursive scratch, text
-        // serialization/view overlap and adapter allowance, before allocation.
+        // Three f64 arrays (current and frozen policy share storage). The census
+        // counts only board-legal rows; the flat layout retains blocked rows too,
+        // so round up by 48/46 for turn games. Include cached exact board kernels,
+        // recursive scratch and adapter/serialization allowance before allocation.
         let estimate = census
             .combo_action_cells
-            .checked_mul(64)
-            .and_then(|v| v.checked_add(census.metadata_bytes * 2))
+            .checked_mul(if game.spec.board.len() == 4 { 48 } else { 46 })
+            .and_then(|v| v.checked_add(45))
+            .map(|v| v / 46)
+            .and_then(|v| v.checked_mul(64))
+            // 1024 bytes/public node covers Vec capacity growth, full State,
+            // actions/edges and card storage even for one-combo ranges, where
+            // spare bytes per strategy cell cannot cover public-tree metadata.
+            .and_then(|v| v.checked_add(census.metadata_bytes * 8))
             .and_then(|v| {
                 v.checked_add(
                     16_777_216
@@ -141,12 +152,21 @@ impl RiverSolve {
         }
         let mut nodes = Vec::new();
         let mut cells = 0;
+        let mut boards: Vec<Vec<u8>> = Vec::new();
         fn build(
             g: &ValidatedGame,
             s: State,
             nodes: &mut Vec<Node>,
             cells: &mut usize,
+            boards: &mut Vec<Vec<u8>>,
         ) -> Result<usize, CoreError> {
+            let context = match boards.iter().position(|b| *b == s.board) {
+                Some(i) => i,
+                None => {
+                    boards.push(s.board.clone());
+                    boards.len() - 1
+                }
+            };
             let id = nodes.len();
             let actions = s.actions(&g.spec.betting);
             let offset = *cells;
@@ -154,7 +174,7 @@ impl RiverSolve {
                 *cells += actions.len() * g.spec.ranges[p as usize].len();
             }
             let mut payoffs = [[0.0; 3]; 2];
-            if s.phase != Phase::Decision {
+            if matches!(s.phase, Phase::Fold | Phase::Showdown) {
                 for (k, winner) in [Some(1), None, Some(0)].into_iter().enumerate() {
                     let actual = if s.phase == Phase::Fold {
                         s.winner
@@ -174,16 +194,37 @@ impl RiverSolve {
                 children: vec![],
                 offset,
                 payoffs,
+                context,
+                cards: vec![],
             });
             let mut children = Vec::new();
             for a in s.actions(&g.spec.betting) {
-                children.push(build(g, s.play(&a.id, &g.spec.betting)?, nodes, cells)?);
+                children.push(build(
+                    g,
+                    s.play(&a.id, &g.spec.betting)?,
+                    nodes,
+                    cells,
+                    boards,
+                )?);
+            }
+            if s.phase == Phase::Chance {
+                for card in 0..52u8 {
+                    if s.board.contains(&card) {
+                        continue;
+                    }
+                    let next = s.deal(card, &g.spec.betting)?;
+                    if !g.has_compatible_deal(&next.board) {
+                        continue;
+                    }
+                    nodes[id].cards.push(card);
+                    children.push(build(g, next, nodes, cells, boards)?);
+                }
             }
             nodes[id].children = children;
             Ok(id)
         }
-        build(&game, game.root(), &mut nodes, &mut cells)?;
-        let hands = Hands::new(&game);
+        build(&game, game.root(), &mut nodes, &mut cells, &mut boards)?;
+        let hands = boards.iter().map(|b| Hands::new(&game, b)).collect();
         let array = || -> Result<Vec<f64>, CoreError> {
             let mut v = Vec::new();
             v.try_reserve_exact(cells)
@@ -198,7 +239,6 @@ impl RiverSolve {
             regrets: array()?,
             average: array()?,
             policy: array()?,
-            frozen: array()?,
             iterations: 0,
             estimate,
             snapshot: None,
@@ -268,10 +308,43 @@ impl RiverSolve {
     }
     fn train(&mut self, id: usize, p: usize, own: &[f64], opponent: &[f64]) -> Vec<f64> {
         let n = &self.nodes[id];
+        if n.state.phase == Phase::Chance {
+            let mut value = vec![0.0; own.len()];
+            for a in 0..n.children.len() {
+                let child = self.nodes[id].children[a];
+                let kernel = &self.hands[self.nodes[child].context];
+                let next_own: Vec<_> = own
+                    .iter()
+                    .enumerate()
+                    .map(|(h, w)| if kernel.valid[p][h] { *w } else { 0.0 })
+                    .collect();
+                // For each compatible private deal there are exactly 44 rivers.
+                // Mask both holdings, but apply chance probability only once.
+                let next_other: Vec<_> = opponent
+                    .iter()
+                    .enumerate()
+                    .map(|(h, w)| {
+                        if kernel.valid[1 - p][h] {
+                            w / 44.0
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect();
+                let v = self.train(child, p, &next_own, &next_other);
+                for h in 0..value.len() {
+                    value[h] += v[h];
+                }
+            }
+            return value;
+        }
         if n.state.phase != Phase::Decision {
-            return self
-                .hands
-                .values(p, opponent, n.payoffs[p], n.state.phase == Phase::Showdown);
+            return self.hands[n.context].values(
+                p,
+                opponent,
+                n.payoffs[p],
+                n.state.phase == Phase::Showdown,
+            );
         }
         let actor = n.state.to_act.unwrap() as usize;
         let actions = n.children.len();
@@ -315,10 +388,35 @@ impl RiverSolve {
     }
     pub(super) fn evaluate(&self, id: usize, p: usize, opponent: &[f64], best: bool) -> Vec<f64> {
         let n = &self.nodes[id];
+        if n.state.phase == Phase::Chance {
+            let mut value = vec![0.0; self.game.spec.ranges[p].len()];
+            for &child in &n.children {
+                let kernel = &self.hands[self.nodes[child].context];
+                let reach: Vec<_> = opponent
+                    .iter()
+                    .enumerate()
+                    .map(|(h, w)| {
+                        if kernel.valid[1 - p][h] {
+                            w / 44.0
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect();
+                let v = self.evaluate(child, p, &reach, best);
+                for h in 0..value.len() {
+                    value[h] += v[h];
+                }
+            }
+            return value;
+        }
         if n.state.phase != Phase::Decision {
-            return self
-                .hands
-                .values(p, opponent, n.payoffs[p], n.state.phase == Phase::Showdown);
+            return self.hands[n.context].values(
+                p,
+                opponent,
+                n.payoffs[p],
+                n.state.phase == Phase::Showdown,
+            );
         }
         let actor = n.state.to_act.unwrap() as usize;
         let count = n.actions.len();
@@ -337,7 +435,7 @@ impl RiverSolve {
                 opponent
                     .iter()
                     .enumerate()
-                    .map(|(h, w)| w * self.frozen[n.offset + h * count + a])
+                    .map(|(h, w)| w * self.policy[n.offset + h * count + a])
                     .collect()
             };
             let v = self.evaluate(child, p, &reach, best);
@@ -347,7 +445,7 @@ impl RiverSolve {
                 } else {
                     value[h] += v[h]
                         * if actor == p {
-                            self.frozen[n.offset + h * count + a]
+                            self.policy[n.offset + h * count + a]
                         } else {
                             1.0
                         };
@@ -360,7 +458,7 @@ impl RiverSolve {
         if self.iterations == 0 {
             return Err(invalid("unfinished", "no trained average policy exists"));
         }
-        Self::normalize_nodes(&self.nodes, &self.game, &self.average, &mut self.frozen);
+        Self::normalize_nodes(&self.nodes, &self.game, &self.average, &mut self.policy);
         let mut profile = [0.0; 2];
         let mut br = [0.0; 2];
         let mut residual = 0.0f64;
@@ -379,7 +477,7 @@ impl RiverSolve {
             .iter()
             .filter(|n| n.state.phase == Phase::Decision)
         {
-            for row in self.frozen[n.offset
+            for row in self.policy[n.offset
                 ..n.offset
                     + n.actions.len()
                         * self.game.spec.ranges[n.state.to_act.unwrap() as usize].len()]
@@ -412,20 +510,26 @@ impl RiverSolve {
         let gains = gains.map(|v| v.max(0.0));
         let nash = gains.iter().sum::<f64>();
         let target = pot * self.options.target_pot_fraction;
-        let mut identity = self.game.key.as_bytes().to_vec();
-        identity.extend(ALGORITHM.as_bytes());
-        identity.extend(self.iterations.to_le_bytes());
-        for p in &self.frozen {
-            identity.extend(p.to_le_bytes());
+        let algorithm = if self.game.spec.board.len() == 4 {
+            TURN_ALGORITHM
+        } else {
+            ALGORITHM
+        };
+        let mut identity = Sha256::new();
+        identity.update(self.game.key.as_bytes());
+        identity.update(algorithm.as_bytes());
+        identity.update(self.iterations.to_le_bytes());
+        for p in &self.policy {
+            identity.update(p.to_le_bytes());
         }
         let snapshot = Snapshot {
             schema_version: 1,
-            algorithm: ALGORITHM,
+            algorithm,
             game_key: self.game.key.clone(),
-            strategy_key: digest(&identity),
+            strategy_key: format!("{:x}", identity.finalize()),
             iterations: self.iterations,
             nodes: self.nodes.len(),
-            combo_action_cells: self.frozen.len(),
+            combo_action_cells: self.policy.len(),
             estimated_peak_bytes: self.estimate,
             ev_basis: "incremental-from-study-root",
             quality: Quality {
@@ -457,8 +561,8 @@ impl RiverSolve {
             .ok_or_else(|| invalid("unfinished", "check the frozen average first"))?;
         Ok(
             serde_json::json!({"snapshot":s,"game":self.game.spec,"nodes":self.nodes.iter().enumerate().map(|(id,n)|{
-            let rows=if let Some(p)=n.state.to_act{(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":self.frozen[n.offset+h*n.actions.len()..n.offset+(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
-            serde_json::json!({"id":id,"state":n.state,"actions":n.actions,"children":n.children,"rows":rows})
+            let rows=if let Some(p)=n.state.to_act{(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":self.policy[n.offset+h*n.actions.len()..n.offset+(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
+            serde_json::json!({"id":id,"state":n.state,"actions":n.actions,"cards":n.cards,"children":n.children,"rows":rows})
         }).collect::<Vec<_>>()}),
         )
     }

@@ -1,7 +1,7 @@
 use super::{RiverSolve, Snapshot};
 use crate::{
     invalid,
-    rules::{Action, State},
+    rules::{Action, Phase, State},
     CoreError,
 };
 use serde::Serialize;
@@ -24,10 +24,17 @@ pub struct RiverView {
     pub node_id: usize,
     pub state: State,
     pub actions: Vec<Action>,
+    pub chance_cards: Vec<ChanceCard>,
     pub rows: Vec<RiverRow>,
     pub reach_probability: f64,
     pub zero_reach: bool,
     pub terminal_value_bb: Option<[f64; 2]>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChanceCard {
+    pub card: u8,
+    pub probability: Option<f64>,
 }
 impl RiverSolve {
     pub fn view(&self, strategy_key: &str, path: &[String]) -> Result<RiverView, CoreError> {
@@ -52,8 +59,27 @@ impl RiverSolve {
         }
         let mut reach = [self.priors(0), self.priors(1)];
         let mut id = 0;
+        let mut chance_factor = 1.0;
         for action in path {
             let n = &self.nodes[id];
+            if n.state.phase == Phase::Chance {
+                let a = n
+                    .cards
+                    .iter()
+                    .position(|c| *action == format!("card:{c}"))
+                    .ok_or_else(|| invalid("card", "card path is not in this frozen game"))?;
+                id = n.children[a];
+                let kernel = &self.hands[self.nodes[id].context];
+                for p in 0..2 {
+                    for (h, w) in reach[p].iter_mut().enumerate() {
+                        if !kernel.valid[p][h] {
+                            *w = 0.0;
+                        }
+                    }
+                }
+                chance_factor /= 44.0;
+                continue;
+            }
             let a = n
                 .actions
                 .iter()
@@ -61,25 +87,29 @@ impl RiverSolve {
                 .ok_or_else(|| invalid("action", "action path is not in this frozen game"))?;
             let p = n.state.to_act.unwrap() as usize;
             for (h, w) in reach[p].iter_mut().enumerate() {
-                *w *= self.frozen[n.offset + h * n.actions.len() + a];
+                *w *= self.policy[n.offset + h * n.actions.len() + a];
             }
             id = n.children[a];
         }
         let n = &self.nodes[id];
-        let mass = self.hands.masses(0, &reach[1]);
+        let kernel = &self.hands[n.context];
+        let mass = kernel.masses(0, &reach[1]);
         let joint: f64 = reach[0].iter().zip(&mass).map(|(a, b)| a * b).sum();
         let mut rows = Vec::new();
         let mut terminal = None;
         if let Some(p) = n.state.to_act {
             let p = p as usize;
-            let masses = self.hands.masses(p, &reach[1 - p]);
+            let masses = kernel.masses(p, &reach[1 - p]);
             let action_values: Vec<_> = n
                 .children
                 .iter()
                 .map(|&child| self.evaluate(child, p, &reach[1 - p], false))
                 .collect();
             for h in 0..reach[p].len() {
-                let probabilities = self.frozen
+                if !kernel.valid[p][h] {
+                    continue;
+                }
+                let probabilities = self.policy
                     [n.offset + h * n.actions.len()..n.offset + (h + 1) * n.actions.len()]
                     .to_vec();
                 let ev: Vec<_> = action_values
@@ -114,7 +144,7 @@ impl RiverSolve {
                     policy_ev_bb: value,
                 });
             }
-        } else if joint > 0.0 {
+        } else if joint > 0.0 && n.state.phase != Phase::Chance {
             terminal = Some(std::array::from_fn(|p| {
                 self.evaluate(id, p, &reach[1 - p], false)
                     .iter()
@@ -124,6 +154,29 @@ impl RiverSolve {
                     / joint
             }));
         }
+        let chance_cards = n
+            .cards
+            .iter()
+            .zip(&n.children)
+            .map(|(&card, &child)| {
+                let next = &self.hands[self.nodes[child].context];
+                let other: Vec<_> = reach[1]
+                    .iter()
+                    .enumerate()
+                    .map(|(h, w)| if next.valid[1][h] { *w } else { 0.0 })
+                    .collect();
+                let masses = next.masses(0, &other);
+                let compatible: f64 = reach[0].iter().zip(masses).map(|(a, b)| a * b).sum();
+                ChanceCard {
+                    card,
+                    probability: if joint > 0.0 {
+                        Some(compatible / (44.0 * joint))
+                    } else {
+                        None
+                    },
+                }
+            })
+            .collect();
         Ok(RiverView {
             game_key: self.game.key.clone(),
             strategy_key: snapshot.strategy_key.clone(),
@@ -131,8 +184,9 @@ impl RiverSolve {
             node_id: id,
             state: n.state.clone(),
             actions: n.state.actions(&self.game.spec.betting),
+            chance_cards,
             rows,
-            reach_probability: joint / self.game.compatible_mass,
+            reach_probability: joint * chance_factor / self.game.compatible_mass,
             zero_reach: joint == 0.0,
             terminal_value_bb: terminal,
         })

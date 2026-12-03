@@ -138,7 +138,8 @@ Existing generated one-street WASM is a separate artifact and stays untouched.
 with alternating DCFR(1.5,0,2), exact private combos, f64 regret/average/policy
 arrays and full trajectory recall. Terminal kernels sweep hand strength with
 exact card-blocker marginals; no dense private-pair matrix is retained. Betting
-and payout rules remain the shared M1 seams. Turn/flop requests fail explicitly.
+and payout rules remain the shared M1 seams. M3 extends this same implementation
+to turn roots; flop requests still fail explicitly.
 
 The frozen average uses own realization reach, excluding opponent reach from
 averaging. Zero-average unreachable rows have a deterministic uniform convention
@@ -174,3 +175,36 @@ river hand pairs for the terminal kernel. All eight prespecified river games
 pass native/WASM policy parity and NashConv in the [M2 pilot record](../../data/postflop/river-m2-validation.json).
 These are single fresh-policy pilots, not 30-repeat browser timing qualification,
 not unrestricted Hold'em guarantees, and not a full-hand model release.
+
+## M3 joint turn/river extension
+
+The existing `RiverSolve` / `RiverSession` names remain compatible; a four-card
+root uses algorithm `exact-turn-river-dcfr-1.5-0-2-f64-v1`. Its average policy
+covers every modeled turn history, every supported river and all river betting.
+It neither re-solves independent river games nor substitutes terminal equity.
+Distinct public trajectories retain distinct policy rows, even when amounts
+coincide. Only terminal strength/blocker kernels share exact board contexts.
+
+At a chance node, the traversal masks both holdings containing the arrival card
+and weights opponent counterfactual reach by **1/44**, once per private deal.
+The traverser's own realization reach is masked but not opponent-weighted.
+Turn best responses maximize after summing future arrivals; river responses may
+condition on the now-public card. All-in arrivals skip betting; folds stop early.
+
+The compatible view path is an array of action IDs with reserved `card:<integer>`
+events at chance nodes. `chanceCards: [{card, probability}]` lists globally
+possible arrivals. Probabilities condition on both ranges and the full action
+line, sum to one on positive reach, and are null on zero-reach lines. A selected
+river masks private support, updates posterior weights and actual path reach
+(including past chance probability), and preserves the same frozen strategy key.
+No extra solve runs on navigation. Invalid card/action events fail explicitly.
+
+Working storage uses three flat f64 arrays: regrets, averages and one policy
+buffer reused between training and freezing. Hashing streams frozen bytes.
+The allocation projection conservatively accounts for retained blocked rows,
+cached board kernels and scratch; it is distinct from M1's proposed-layout
+census. Near-total blocker cancellation uses direct compatible-hand summation
+to protect rare conditional EVs. Independent pairwise tests cover both profile
+and response values, every action EV/history, chance probabilities/posteriors,
+all-in runouts, both actors and exact native/WASM/batch parity. Wider pilot and
+browser evidence belongs in the plan, not a claim that all M6 timing gates pass.

@@ -1,0 +1,146 @@
+{
+  "schema": "postflop-turn-m3-validation-v1",
+  "date": "2026-12-02",
+  "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+  "wasmSha256": "ad42aca7cece5a703bd48a5eec88a94dd8d67f37bd7eacbc93a2622b5cbedb91",
+  "buildManifestSha256": "c3e37682229cd82cf67ea854e3bf8aad1b0e9af0ed9b140d9091b038c74464c3",
+  "targetStartingPotFraction": 0.005,
+  "scope": "Complete configured conditional turn/river games, not full-hand or unrestricted Holdem",
+  "method": "Exact information-set-consistent best responses to the frozen served f64 average. Every pilot snapshot identical in native and actual web-target WASM.",
+  "timingCaveats": "One fresh policy/session per case on the M0 reference Mac, with other local work. WASM module initialization and browser delivery excluded. Shared WASM instance retains earlier linear-memory high-water. Not cold-start, per-case p90 or whole-browser RSS qualification.",
+  "boundedOverrides": "For bounded rainbow/connected only: each seat bets 75% pot, one 100%-pot raise, maxRaises=1, plus effective all-in, on both streets. Original ranges/board/pot/stacks retained. Facing-short is unchanged. These explicit smaller games do not replace the prespecified latency matrix.",
+  "pilots": [
+    {
+      "case": "turn-rainbow",
+      "bounded": true,
+      "iterations": 128,
+      "nashConvBb": 0.019795286068906792,
+      "targetBb": 0.02,
+      "elapsedMs": 1782.821083,
+      "allocatorPeakBytes": 10110458,
+      "wasmMemoryBytes": 12845056,
+      "estimatedPeakBytes": 43795328,
+      "gameKey": "9f00054852be82ba811301f6490594811a903b19e747f64c5d5b9e1c411639a7",
+      "strategyKey": "dc8a46e8b5d82ecc0dd099b82080f3d819fde3a0816be58b012072874bcdb7e2"
+    },
+    {
+      "case": "turn-connected",
+      "bounded": true,
+      "iterations": 32,
+      "nashConvBb": 0.14786803723116293,
+      "targetBb": 0.25,
+      "elapsedMs": 764.093333,
+      "allocatorPeakBytes": 8139830,
+      "wasmMemoryBytes": 12845056,
+      "estimatedPeakBytes": 38757120,
+      "gameKey": "a76518f144b3109a954799d152d1ffbcea30733357af1c2705f2ca23bafff5eb",
+      "strategyKey": "31adf9e04570540784768e3cde578e508d49efd5ba361799e93033b301600a0f"
+    },
+    {
+      "case": "turn-stress-facing-short",
+      "bounded": false,
+      "iterations": 8,
+      "nashConvBb": 0.18875946075622174,
+      "targetBb": 0.2,
+      "elapsedMs": 382.5245,
+      "allocatorPeakBytes": 13649022,
+      "wasmMemoryBytes": 16384000,
+      "estimatedPeakBytes": 54613888,
+      "gameKey": "ee83b31155c19b08fb6c4af69853a4e5b94d07544b8f3444cb5b32b15c613e21",
+      "strategyKey": "cec6c77dce87a57c170410556b040dd3fb523f8d10bf70a6bc7c96c1fe8542f6"
+    },
+    {
+      "case": "turn-rainbow",
+      "bounded": false,
+      "iterations": 256,
+      "nashConvBb": 0.012904731186736296,
+      "targetBb": 0.02,
+      "elapsedMs": 21674.469916,
+      "allocatorPeakBytes": 45840966,
+      "wasmMemoryBytes": 55115776,
+      "estimatedPeakBytes": 140650944,
+      "gameKey": "344ea0c19ec33f44cf4f8ea5f4c48d7ed88b5c790bf898be1c5d318f4b513833",
+      "strategyKey": "2d7d42a086ff86385c1083b2ba0d206d5d65df8d1c427ae7ba0d6eb92a0bf184"
+    },
+    {
+      "case": "turn-two-tone",
+      "bounded": false,
+      "iterations": 128,
+      "nashConvBb": 0.05940912674417298,
+      "targetBb": 0.06,
+      "elapsedMs": 45076.794208,
+      "allocatorPeakBytes": 261184253,
+      "wasmMemoryBytes": 307953664,
+      "estimatedPeakBytes": 713949568,
+      "gameKey": "d81e997cf866a86ba914f28fff2851871cd804edf2a16c9c1480d7161ddd56c3",
+      "strategyKey": "85824812c6449bcf0db275f0f373ac295a89dfa8954e4011ddaf666fe78db527"
+    },
+    {
+      "case": "turn-paired",
+      "bounded": false,
+      "iterations": 256,
+      "nashConvBb": 0.08631600474803047,
+      "targetBb": 0.15,
+      "elapsedMs": 62475.158,
+      "allocatorPeakBytes": 191827360,
+      "wasmMemoryBytes": 307953664,
+      "estimatedPeakBytes": 531504512,
+      "gameKey": "01c40618c001b2a402182ced6ba3a1e64ef7e51da9557581e0e226aaebb11d9b",
+      "strategyKey": "c55a7d13a6da25eb35b1953c0bb1a59ae60dd59e124f71ce86d3c654c2774839"
+    },
+    {
+      "case": "turn-connected",
+      "bounded": false,
+      "iterations": 64,
+      "nashConvBb": 0.0789301000517959,
+      "targetBb": 0.25,
+      "elapsedMs": 2193.381916,
+      "allocatorPeakBytes": 30007026,
+      "wasmMemoryBytes": 307953664,
+      "estimatedPeakBytes": 96209280,
+      "gameKey": "f98d737beeac8b905882228bbbf21fcf5325f4d313db451cdf29894d2c1e40af",
+      "strategyKey": "fd06bcbcb3d7769da69b791a9c8f101d1ea48951e02bcab65be27a85d1125cbf"
+    },
+    {
+      "case": "turn-trips",
+      "bounded": false,
+      "iterations": 64,
+      "nashConvBb": 0.28290793312131157,
+      "targetBb": 0.4,
+      "elapsedMs": 266.499875,
+      "allocatorPeakBytes": 4543342,
+      "wasmMemoryBytes": 307953664,
+      "estimatedPeakBytes": 28702016,
+      "gameKey": "5032850cd65fd7cf421ecc8aefbf6271d1aa92670a35d506487d1f554d642c60",
+      "strategyKey": "694e1122c26418f9fd272db34cfe713d656c096faf150d423b3b4984ea635d6f"
+    }
+  ],
+  "unqualifiedMatrixCases": [
+    {
+      "case": "turn-monotone",
+      "reason": "M1 structural census measured; complete-policy solve not measured in M3. Conservative solve projection exceeds decimal 2GB budget. Not a latency/quality pass."
+    },
+    {
+      "case": "turn-stress-deep-full",
+      "reason": "Explicit 2GB-budget refusal before policy allocation; M1 proposed-layout census alone is 9684875008 bytes. No actions or hands removed. Not a performance pass."
+    }
+  ],
+  "browserDefaultTurnPilot": {
+    "iterations": 128,
+    "nashConvBb": 0.04850985497882787,
+    "targetBb": 0.05,
+    "workerElapsedMs": 3062.385,
+    "allocatorPeakBytes": 20454400,
+    "wasmMemoryBytes": 23855104
+  },
+  "browserStrictTurnPilot": {
+    "iterations": 1440,
+    "nashConvBb": 0.0009768346627803126,
+    "targetBb": 0.001,
+    "workerElapsedMs": 25705.52,
+    "allocatorPeakBytes": 20454400,
+    "wasmMemoryBytes": 23855104
+  },
+  "preserved": "Old full-hand runtime/model components, all 37 saved-study artifacts and legacy one-street WASM unchanged",
+  "remaining": "M4 full flop game; M5 full workflow; M6 repeated cold/warm browser timing and whole-browser memory qualification, heavy-tree optimization. No full-hand approximate-GTO release claim."
+}

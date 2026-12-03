@@ -5,6 +5,7 @@ import type { CoreAction, CoreSize, CoreState, PostflopGameSpec, RiverView } fro
 export interface RiverDraft {
   board: number[]; oopRange: string; ipRange: string; pot: string; oopStack: string; ipStack: string;
   oopBet: string; ipBet: string; oopRaise: string; ipRaise: string;
+  turnOopBet: string; turnIpBet: string; turnOopRaise: string; turnIpRaise: string;
   oopWager: string; ipWager: string; actor: '0' | '1'; oopActed: boolean; ipActed: boolean;
   lastFullRaise: string; raises: string; maxRaises: string; allIn: boolean;
 }
@@ -12,6 +13,7 @@ export const initialRiverDraft: RiverDraft = {
   board: [51, 29, 0, 18, 36], oopRange: '99+,ATs+,KQs,AQo+', ipRange: '77+,ATs+,KJs+,QJs,AJo+,KQo',
   pot: '10', oopStack: '45', ipStack: '45', oopBet: '33%,75%,125%', ipBet: '33%,75%,125%',
   oopRaise: '100%', ipRaise: '100%', oopWager: '0', ipWager: '0', actor: '0',
+  turnOopBet: '75%', turnIpBet: '75%', turnOopRaise: '100%', turnIpRaise: '100%',
   oopActed: false, ipActed: false, lastFullRaise: '1', raises: '0', maxRaises: '2', allIn: true,
 };
 function chips(text: string, name: string): number {
@@ -56,15 +58,18 @@ function sizes(text: string): CoreSize[] {
   });
 }
 export function riverGame(draft: RiverDraft): PostflopGameSpec {
-  if (draft.board.length !== 5 || new Set(draft.board).size !== 5) throw new Error('Select five unique river board cards');
+  if (![4, 5].includes(draft.board.length) || new Set(draft.board).size !== draft.board.length) throw new Error('Select four unique turn cards or five unique river cards');
   if (!/^\d+$/.test(draft.raises) || !/^\d+$/.test(draft.maxRaises) || Number(draft.maxRaises) > 65535) throw new Error('Raise counts must be nonnegative integers, at most 65535');
   const grid = () => ({ bets: [sizes(draft.oopBet), sizes(draft.ipBet)] as [CoreSize[], CoreSize[]], raises: [sizes(draft.oopRaise), sizes(draft.ipRaise)] as [CoreSize[], CoreSize[]] });
+  const turnGrid = () => ({ bets: [sizes(draft.turnOopBet), sizes(draft.turnIpBet)] as [CoreSize[], CoreSize[]], raises: [sizes(draft.turnOopRaise), sizes(draft.turnIpRaise)] as [CoreSize[], CoreSize[]] });
   return { schemaVersion: 1, unitsPerBb: 1000, board: draft.board, potBeforeStreet: chips(draft.pot, 'Pot'),
     stacks: [chips(draft.oopStack, 'OOP stack'), chips(draft.ipStack, 'IP stack')],
     streetBets: [chips(draft.oopWager, 'OOP wager'), chips(draft.ipWager, 'IP wager')],
     toAct: Number(draft.actor) as 0 | 1, acted: [draft.oopActed, draft.ipActed], lastFullRaise: chips(draft.lastFullRaise, 'Last full raise'),
     raises: Number(draft.raises), ranges: [exactRange(draft.oopRange), exactRange(draft.ipRange)],
-    betting: { minBet: 1000, maxRaises: Number(draft.maxRaises), includeAllIn: draft.allIn, streets: [grid(), grid(), grid()] }, payoff: { kind: 'rake-free' } };
+    // Hidden turn-editor errors cannot block a river-only game. Retain M2's
+    // unused-street defaults/identity for those river roots.
+    betting: { minBet: 1000, maxRaises: Number(draft.maxRaises), includeAllIn: draft.allIn, streets: [grid(), draft.board.length === 4 ? turnGrid() : grid(), grid()] }, payoff: { kind: 'rake-free' } };
 }
 export function actionLabel(action: CoreAction, units = 1000, state?: CoreState): string {
   const amount = (value: number) => (value / units).toLocaleString('en-US', { maximumFractionDigits: 3 });
@@ -93,5 +98,5 @@ export function riverStrategy(view: RiverView): NodeStrategy {
         ev: combos.every(c => c.actions[i].ev !== null) ? combos.reduce((s, c, j) => s + c.actions[i].ev! * weights[j], 0) : null })),
       ev: combos.every(c => c.ev !== null) ? combos.reduce((s, c, j) => s + c.ev! * weights[j], 0) : null };
   });
-  return { title: `${view.state.toAct === 0 ? 'OOP' : 'IP'} · River · frozen average`, actions: labels, rows };
+  return { title: `${view.state.toAct === 0 ? 'OOP' : 'IP'} · ${view.state.board.length === 4 ? 'Turn' : 'River'} · frozen average`, actions: labels, rows };
 }

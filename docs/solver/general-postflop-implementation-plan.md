@@ -2,7 +2,8 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0–M2 complete; M3 not started**. On 2026-12-01 the user authorized
+Status: **M0–M3 complete; M4 not started**. On
+2026-12-02 the user authorized M3. On 2026-12-01 the user authorized
 M2 implementation and commit/push. On 2026-11-30 they authorized M0/M1 while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
 [frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
@@ -273,18 +274,52 @@ not certify unrestricted actions, complete turn/flop games or full-hand play.
 
 ### M3. Extend to a joint turn-to-river game
 
-- [ ] Train and qualify one policy covering all modeled turn/river continuations.
-- [ ] Verify chance normalization, card removal, all-in runouts, posterior ranges
+- [x] Train and qualify one policy covering all modeled turn/river continuations.
+- [x] Verify chance normalization, card removal, all-in runouts, posterior ranges
       and both seats' actions, including consecutive actions across streets.
-- [ ] Reuse exact compact kernels and bounded workers without hidden leaf models.
-- [ ] Exercise narrow, broad and full legal range support; compare native/WASM.
+- [x] Reuse exact compact kernels and bounded workers without hidden leaf models.
+- [x] Exercise narrow, broad and full legal range support; compare native/WASM.
 
 Exit: accepted complete turn games, with every branch checked on bounded
 fixtures and no independent river-policy stitching.
 
+M3 evidence (2026-12-02): [`turn-m3-validation.json`](../../data/postflop/turn-m3-validation.json)
+pins the generated artifact and eight qualifying turn-game pilots, including
+six unchanged prespecified roots and two explicitly smaller betting grids.
+Every pilot has identical native/WASM frozen snapshots. The independent pairwise
+oracle checks every history/action EV, both responses, exact chance probabilities,
+posterior weights and conservation on a bounded weighted turn game. Additional
+tests cover full-support chance, fixed-deal 44-card runouts, all-ins without fake
+betting, folds without runouts, same-seat cross-street actions, trajectory recall,
+batch determinism and invalid events/identities. All eight river regressions
+still qualify. Focused validation passes 18 Rust and 73 portable TS checks across
+the core, river and turn runs; legacy native validation passes 510 (62 ignored).
+
+The UI exposes separate turn/river sizing grids and river selection within one
+pinned session, preserving the completed line and combo inspection. Isolated
+headless Chrome checks cover desktop/mobile light/dark and reduced motion,
+keyboard access, true cancellation, unchanged old study/Practice, saved playback,
+and continuation navigation without another solve. The default turn pilot takes
+3.06s inside the worker under other local work; a stricter 0.01%-pot run warns
+at ten seconds, continues unchanged and qualifies at 25.71s. Production build
+and all 37 immutable-artifact re-imports pass. Full `npm test -- --maxWorkers=1`
+passes 559 tests (77 intentional opt-in skips) in 24m 51s with original
+timeouts/tolerances; no saved-study failures or exclusions were introduced.
+
+Memory uses shared exact board kernels, three f64 tables and streamed policy
+hashing. The public-node allowance covers capacity growth even for narrow ranges;
+oversized games fail before allocation, without silent range/action pruning.
+Accepted turn pilots peak at 261,184,253 allocator-requested bytes, not total
+browser RSS. Timing remains unqualified: broader pilots exceed ten seconds,
+monotone has no complete-policy measurement in this milestone, and the unchanged
+deep/full stress tree is explicitly refused at 2GB. These remain visible M6
+failures/unmeasured cases, not dropped workloads or a full-hand release claim.
+
 ### M4. Extend to a joint flop-to-river game
 
-- [ ] Replace the dense per-board equity layout before attempting full ranges.
+- [ ] Keep M2/M3's compact terminal kernels; budget/compact the complete flop
+      public-policy layout before attempting full ranges. The new core already
+      avoids the legacy dense private-pair equity matrices.
 - [ ] Start with small exact fixtures, then widen ranges and tree complexity in
       short measured pilots. Do not use narrow support as the general release.
 - [ ] Preserve complete future decisions, exact removal and perfect recall.
@@ -461,7 +496,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0–M2 are complete. The next implementation milestone is
-M3's joint turn-to-river policy, using the portable core and frozen session while
-preserving existing runtime/artifact identities. Later milestones, new training
-and code retirement remain unstarted.
+Resume instruction: M0–M3 are complete. M4's joint flop-to-river game is next;
+later milestones, new training and code retirement remain unstarted. Keep the
+compact terminal kernels and measure the complete public-policy layout before
+broader flop pilots. Preserve existing runtime/artifact identities.
