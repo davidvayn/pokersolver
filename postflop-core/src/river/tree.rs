@@ -1,0 +1,128 @@
+//! Shared betting geometry, distinct perfect-recall policy nodes. Geometry is
+//! card-independent; its dummy board must never be used for values or views.
+use crate::{
+    game::ValidatedGame,
+    payoff,
+    rules::{Action, Phase, State},
+    CoreError,
+};
+use std::{collections::HashMap, ops::Deref, sync::Arc};
+
+pub(super) struct Shape {
+    pub state: State,
+    pub actions: Vec<Action>,
+    pub payoffs: [[f64; 3]; 2],
+    children: Vec<Arc<Shape>>,
+}
+pub(super) struct Node {
+    shape: Arc<Shape>,
+    pub children: Vec<usize>,
+    pub offset: usize,
+    pub context: usize,
+    pub cards: Vec<u8>,
+}
+impl Deref for Node {
+    type Target = Shape;
+    fn deref(&self) -> &Shape {
+        &self.shape
+    }
+}
+
+pub(super) fn build(g: &ValidatedGame) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize), CoreError> {
+    fn geometry(g: &ValidatedGame, s: State) -> Result<Arc<Shape>, CoreError> {
+        let actions = s.actions(&g.spec.betting);
+        let mut payoffs = [[0.0; 3]; 2];
+        if matches!(s.phase, Phase::Fold | Phase::Showdown) {
+            for (k, winner) in [Some(1), None, Some(0)].into_iter().enumerate() {
+                let actual = if s.phase == Phase::Fold {
+                    s.winner
+                } else {
+                    winner
+                };
+                let settled = payoff::award(g, &s, actual);
+                for p in 0..2 {
+                    payoffs[p][if p == 0 { k } else { 2 - k }] =
+                        settled.net_chips[p] as f64 / g.spec.units_per_bb as f64;
+                }
+            }
+        }
+        let mut children = Vec::new();
+        for a in &actions {
+            children.push(geometry(g, s.play(&a.id, &g.spec.betting)?)?);
+        }
+        if s.phase == Phase::Chance {
+            let card = (0..52u8)
+                .find(|c| !s.board.contains(c))
+                .expect("incomplete public board");
+            children.push(geometry(g, s.deal(card, &g.spec.betting)?)?);
+        }
+        Ok(Arc::new(Shape {
+            state: s,
+            actions,
+            payoffs,
+            children,
+        }))
+    }
+    struct Builder<'a> {
+        game: &'a ValidatedGame,
+        nodes: Vec<Node>,
+        boards: Vec<Vec<u8>>,
+        contexts: HashMap<Vec<u8>, usize>,
+        cells: usize,
+    }
+    impl Builder<'_> {
+        fn expand(&mut self, shape: Arc<Shape>, board: Vec<u8>) -> Result<usize, CoreError> {
+            let context = if let Some(&id) = self.contexts.get(&board) {
+                id
+            } else {
+                let id = self.boards.len();
+                self.boards.push(board.clone());
+                self.contexts.insert(board.clone(), id);
+                id
+            };
+            let id = self.nodes.len();
+            let offset = self.cells;
+            if let Some(p) = shape.state.to_act {
+                self.cells += shape.actions.len() * self.game.spec.ranges[p as usize].len();
+            }
+            self.nodes.push(Node {
+                shape: shape.clone(),
+                children: vec![],
+                offset,
+                context,
+                cards: vec![],
+            });
+            let mut children = Vec::new();
+            if shape.state.phase == Phase::Chance {
+                for card in 0..52u8 {
+                    if board.contains(&card) {
+                        continue;
+                    }
+                    let mut next = board.clone();
+                    next.push(card);
+                    if !self.game.has_compatible_deal(&next) {
+                        continue;
+                    }
+                    self.nodes[id].cards.push(card);
+                    children.push(self.expand(shape.children[0].clone(), next)?);
+                }
+            } else {
+                for child in &shape.children {
+                    children.push(self.expand(child.clone(), board.clone())?);
+                }
+            }
+            self.nodes[id].children = children;
+            Ok(id)
+        }
+    }
+    let root = geometry(g, g.root())?;
+    let mut b = Builder {
+        game: g,
+        nodes: vec![],
+        boards: vec![],
+        contexts: HashMap::new(),
+        cells: 0,
+    };
+    b.expand(root, g.spec.board.clone())?;
+    Ok((b.nodes, b.boards, b.cells))
+}

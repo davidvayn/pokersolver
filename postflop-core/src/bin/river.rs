@@ -2,6 +2,7 @@
 use postflop_core::{river::RiverSolve, CoreError};
 use serde_json::{json, Value};
 use std::io::{self, Read};
+use std::time::Instant;
 fn main() {
     let mut input = String::new();
     io::stdin()
@@ -45,25 +46,35 @@ fn main() {
             o.remove("dump");
             o.remove("path");
         }
+        let start = Instant::now();
         let mut solver = RiverSolve::from_json(&request.to_string())?;
+        let preparation_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let start = Instant::now();
         let mut left = iterations as u32;
         while left > 0 {
             let count = left.min(64);
             solver.step(count)?;
             left -= count;
         }
+        let training_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let start = Instant::now();
         let snapshot = solver.check()?;
+        let qualification_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let start = Instant::now();
         let view = if snapshot.quality.qualified {
             Some(solver.view(&snapshot.strategy_key, &path)?)
         } else {
             None
         };
+        let first_view_ms = start.elapsed().as_secs_f64() * 1000.0;
         let dump = if dump {
             Some(solver.policy_dump()?)
         } else {
             None
         };
-        Ok(json!({"snapshot":snapshot,"view":view,"dump":dump}))
+        Ok(
+            json!({"snapshot":snapshot,"view":view,"dump":dump,"phases":{"preparationMs":preparation_ms,"trainingMs":training_ms,"qualificationMs":qualification_ms,"firstViewMs":first_view_ms}}),
+        )
     })();
     match result {
         Ok(value) => println!("{}", json!({"ok":true,"result":value})),

@@ -2,8 +2,9 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0–M3 complete; M4 not started**. On
-2026-12-02 the user authorized M3. On 2026-12-01 the user authorized
+Status: **M0–M4 complete; M5 not started**. On
+2026-12-03 the user authorized M4. On 2026-12-02 the user authorized M3.
+On 2026-12-01 the user authorized
 M2 implementation and commit/push. On 2026-11-30 they authorized M0/M1 while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
 [frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
@@ -317,19 +318,61 @@ failures/unmeasured cases, not dropped workloads or a full-hand release claim.
 
 ### M4. Extend to a joint flop-to-river game
 
-- [ ] Keep M2/M3's compact terminal kernels; budget/compact the complete flop
+- [x] Keep M2/M3's compact terminal kernels; budget/compact the complete flop
       public-policy layout before attempting full ranges. The new core already
       avoids the legacy dense private-pair equity matrices.
-- [ ] Start with small exact fixtures, then widen ranges and tree complexity in
+- [x] Start with small exact fixtures, then widen ranges and tree complexity in
       short measured pilots. Do not use narrow support as the general release.
-- [ ] Preserve complete future decisions, exact removal and perfect recall.
-- [ ] Measure total peak memory, initialization, traversal and best-response costs
+- [x] Preserve complete future decisions, exact removal and perfect recall.
+- [x] Measure total peak memory, initialization, traversal and best-response costs
       separately; investigate structural bottlenecks before adding iterations.
-- [ ] Validate storage compression, exact caching and symmetry changes one at a
+- [x] Validate storage compression, exact caching and symmetry changes one at a
       time against the same frozen-policy and independent-check fixtures.
 
 Exit: broad-range complete flop studies pass the quality target. Publish any
 remaining speed/memory failures rather than removing hard cases from the suite.
+
+M4 evidence (2026-12-03): [`flop-m4-validation.json`](../../data/postflop/flop-m4-validation.json)
+pins three exact native/WASM-matched, qualified complete flop games. Explicit
+18-combo and 162-combo-per-seat open-tree pilots use one 50%-pot bet, one
+100%-pot raise, one raise maximum and all-in on each street, at 10bb pot/10bb
+stacks. Their NashConv is 0.01347bb and 0.02777bb against the unchanged 0.05bb
+target. The unchanged short-facing M0 case retains all 1,176 legal flop combos
+per seat and its original action grid: 0.09724bb against 0.20bb on a 40bb root
+pot. These are complete configured games, not unrestricted Hold'em or replacements
+for the frozen performance matrix.
+
+Independent pairwise traversal checks every action EV, information-set response,
+posterior and public history on a small weighted flop fixture, plus profile/
+response parity on an open three-street game with betting after non-all-in calls.
+Full-support forced checkdowns independently test the two-arrival normalization.
+Shared betting geometry preserves M3 policy fingerprints; a subsequent exact
+board-set cache preserves the flop fingerprint while reducing 2,402 ordered
+contexts to 1,226 terminal kernels. Ordered policy histories remain separate.
+The core retains f64 policies and introduces no symmetry approximation or foreign
+solver code. Worker/native phase diagnostics identify training as the dominant
+cost in the open flop pilots.
+
+The broad pilot takes 40.4s to first usable WASM view and peaks at 497,935,222
+allocator-requested bytes. The full-support short-facing pilot takes 7.1s with
+579,216,954 allocator bytes; a separate native measurement peaks at 607,518,720
+resident bytes. These distinguish native RSS from allocator requests and WASM
+linear memory, not whole-browser memory qualification. Six unchanged M0 flop
+cases refuse the explicit decimal 2GB solve budget; trips fits preflight but is
+not trained/qualified here. Every case stays in the evidence record. M6 must
+address the remaining resource failures and repeated ten-second target.
+
+The UI exposes separate flop/turn/river grids and an explicit example that keeps
+the selected accuracy. A headless-browser example qualified at 0.04031bb against
+0.05bb; the ten-second warning continued correctly. Betting, both card arrivals,
+showdown, undo/alternate river and retained terminal review used one frozen key.
+Cancellation released the worker. Layout was checked at 375/768/1024/1440px in
+both themes with reduced motion; old full-hand study and saved playback remain
+separate. Regression commands and final totals are recorded with the artifact.
+Validation passes 560 TypeScript tests (86 explicitly skipped), 60 core parity/
+domain tests, 18 core Rust tests, 510 legacy Rust tests (62 ignored), all eight
+river and three bounded turn regression pilots, typecheck and production build.
+All 37 saved studies re-import successfully; repeated core builds are byte-identical.
 
 ### M5. Finish the general study workflow
 
@@ -496,7 +539,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0–M3 are complete. M4's joint flop-to-river game is next;
-later milestones, new training and code retirement remain unstarted. Keep the
-compact terminal kernels and measure the complete public-policy layout before
-broader flop pilots. Preserve existing runtime/artifact identities.
+Resume instruction: M0–M4 are complete. M5's general study workflow is next;
+M6 performance qualification, new training and code retirement remain unstarted.
+Preserve the exact joint game, measured resource refusals and current runtime/
+artifact identities; do not interpret M4 pilots as passing the full timing matrix.

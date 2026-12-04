@@ -138,8 +138,8 @@ Existing generated one-street WASM is a separate artifact and stays untouched.
 with alternating DCFR(1.5,0,2), exact private combos, f64 regret/average/policy
 arrays and full trajectory recall. Terminal kernels sweep hand strength with
 exact card-blocker marginals; no dense private-pair matrix is retained. Betting
-and payout rules remain the shared M1 seams. M3 extends this same implementation
-to turn roots; flop requests still fail explicitly.
+and payout rules remain the shared M1 seams. M3/M4 extend this same implementation
+to turn and flop roots respectively, as described below.
 
 The frozen average uses own realization reach, excluding opponent reach from
 averaging. Zero-average unreachable rows have a deterministic uniform convention
@@ -208,3 +208,37 @@ to protect rare conditional EVs. Independent pairwise tests cover both profile
 and response values, every action EV/history, chance probabilities/posteriors,
 all-in runouts, both actors and exact native/WASM/batch parity. Wider pilot and
 browser evidence belongs in the plan, not a claim that all M6 timing gates pass.
+
+## M4 joint flop/turn/river extension
+
+A three-card root uses algorithm `exact-flop-turn-river-dcfr-1.5-0-2-f64-v1`.
+One average policy covers the complete configured game. Chance integration uses
+**1/45** for the turn and then **1/44** for the river per compatible private deal.
+Both private holdings are masked at each arrival. Future decisions stay below
+their public arrivals in the tree; earlier best responses integrate hidden
+future cards before maximizing. The existing `card:<integer>` path events and
+qualified-key/cancellation contracts are unchanged.
+
+Storage layout `shared-betting-geometry-distinct-history-f64-v1` shares immutable,
+card-independent betting geometry across board arrivals. Each ordered public
+trajectory retains a unique node and policy offset, including reversed turn/
+river orders ending on the same board set. Geometry's dummy board is used only
+to build legal betting shapes; values and served states use actual board contexts.
+Shared exact private support and session-local board-set strength/blocker kernels
+remove redundant storage/evaluation without changing the game. No suit symmetry,
+hand bucketing, f64 quantization or policy-state merging is applied.
+
+Preflight includes the two-arrival retained-row correction, shared geometry,
+public metadata, exact board kernels and scratch before allocating strategy
+arrays. Snapshot diagnostics distinguish `nodes`, `geometryNodes`, ordered
+`boardContexts` and cached `boardKernels`. Native/worker phase timers distinguish
+preparation, training, freeze/profile/response qualification and first view;
+timings remain outside deterministic policy identity. Native maximum RSS,
+allocator requests and retained WASM linear memory are different measurements.
+
+The [M4 record](../../data/postflop/flop-m4-validation.json) includes broad-range
+and full-support qualified conditional games, independent pairwise flop audits,
+exact-cache fingerprint preservation and all prespecified flop preflights.
+Several unchanged large trees still refuse 2GB and the broad accepted pilot
+exceeds ten seconds. M4 establishes complete-game correctness/quality for
+accepted configurations, not unrestricted trees, M6 performance or full-hand GTO.

@@ -1,5 +1,5 @@
 import init, { RiverSession, postflop_allocation_stats, postflop_reset_allocation_peak } from './pkg/postflop_core.js';
-import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
 // replacement or unmount, including during synchronous WASM preparation/checks.
@@ -11,6 +11,7 @@ let started = 0;
 let memory: WebAssembly.Memory;
 let iteration = 0;
 let lastProgress = 0;
+const phases: SolvePhases = { assetInitializationMs: 0, preparationMs: 0, trainingMs: 0, qualificationMs: 0, firstViewMs: 0 };
 const send = (message: RiverResponse) => self.postMessage(message);
 // MessageChannel yields without the nested-timer 4ms clamp, while allowing
 // worker messages and true main-thread cancellation between bounded updates.
@@ -18,19 +19,20 @@ const channel = new MessageChannel();
 channel.port1.onmessage = advance;
 function runtime(): RiverRuntime {
   return { elapsedMs: performance.now() - started, allocatorPeakBytes: JSON.parse(postflop_allocation_stats()).peakBytes,
-    wasmMemoryBytes: memory.buffer.byteLength };
+    wasmMemoryBytes: memory.buffer.byteLength, phases: { ...phases } };
 }
 function advance() {
   try {
-    session!.step(1); iteration++;
+    let mark = performance.now(); session!.step(1); iteration++;
+    phases.trainingMs += performance.now() - mark;
     // Short early checks, then bounded 32-update evaluation intervals. No wall
     // clock deadline discards the solve or silently changes its target.
     const checking = iteration === 1 || iteration === 8 || iteration % 32 === 0;
     let snapshot: RiverSnapshot | null = null;
-    if (checking) snapshot = JSON.parse(session!.check());
+    if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.check()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot?.quality.qualified) {
       strategyKey = snapshot.strategyKey;
-      const view: RiverView = JSON.parse(session!.view(strategyKey, '[]'));
+      mark = performance.now(); const view: RiverView = JSON.parse(session!.view(strategyKey, '[]')); phases.firstViewMs = performance.now() - mark;
       send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
       return;
     }
@@ -60,8 +62,10 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
   if (request.kind !== 'start' || session || jobId) return;
   jobId = request.jobId; started = performance.now();
   try {
-    const wasm = await init(); memory = wasm.memory; postflop_reset_allocation_peak();
+    let mark = performance.now(); const wasm = await init(); memory = wasm.memory; phases.assetInitializationMs = performance.now() - mark; postflop_reset_allocation_peak();
+    mark = performance.now();
     session = new RiverSession(JSON.stringify({ game: request.game, options: request.options }));
+    phases.preparationMs = performance.now() - mark;
     gameKey = session.game_key();
     send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });
     channel.port2.postMessage(null);

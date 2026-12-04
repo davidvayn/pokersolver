@@ -1,15 +1,15 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-02. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-03. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
-future work. The portable turn/river solver is browser-local; complete flop
-solving and the broader study-workflow migration remain later work.
+future work. The portable complete-postflop solver is browser-local; the broader
+study-workflow migration and heavy-tree performance qualification remain later work.
 
 ## Distinct strategy paths
 
 | Path | Callers | Execution and scope |
 | --- | --- | --- |
-| General postflop solver | `/solver` default study | User-supplied exact ranges/state/street-specific sizes; complete joint turn/river or river-only DCFR and measured frozen-policy NashConv in a browser WASM worker |
+| General postflop solver | `/solver` default study | User-supplied exact ranges/state/street-specific sizes; complete flop/turn/river, turn/river or river-only DCFR and measured frozen-policy NashConv in a browser WASM worker |
 | Live policy/resolver | `/solver` existing full-hand study, full-hand `/practice` | Pinned experimental 20bb policy; native Rust child process behind Next.js |
 | Accepted saved studies | `/practice/spots` | Complete conditional games solved offline; browser loads immutable policy data |
 | Legacy one-street solver | Retained worker/WASM modules and tests | Current-street betting with all-in-equity leaves; not the live `/solver` route |
@@ -121,13 +121,17 @@ There is no online solve, neural leaf or database lookup during this playback.
 for arbitrary postflop roots, weighted exact ranges, configurable betting,
 integer-chip transitions, rake-free settlement and bounded memory preflight.
 Its native and web-WASM adapters share versioned TS schemas and parity fixtures.
-M1 inspection remains policy-free; M2/M3's `river::RiverSolve` / `RiverSession`
-provide complete river-only or joint turn/river policies, frozen qualification
+M1 inspection remains policy-free; M2–M4's `river::RiverSolve` / `RiverSession`
+provide complete policies from any postflop street, frozen qualification
 and chance-aware views. The UI seam is
 `RiverWorkspace`; `lib/postflop/client.ts` / `worker.ts` own true cancellation,
-progress, identities and action/card navigation. See the contract's M3 section
-for exact chance weighting and memory layout. Complete flop games and the full
-general workflow remain M4/M5; repeated timing/memory qualification remains M6.
+progress, identities and action/card navigation. See the contract's M3/M4 sections
+for exact chance weighting and memory layout. Card-independent betting geometry
+and identical board-set terminal kernels are shared; ordered public histories
+and policy rows remain distinct. The explicit flop example changes inputs only
+when selected and preserves the accuracy target. Oversized configurations refuse
+the declared budget instead of pruning. Full workflow work remains M5; repeated
+timing/memory qualification and heavy-tree optimization remain M6.
 
 Native `cards` and `evaluator` now live in that pure crate. `preflop-solver`
 re-exports their existing module APIs without changing the mathematics. The

@@ -1,20 +1,24 @@
-//! Complete exact-card turn/river DCFR. Each public history and private combo has its
+//! Complete exact-card postflop DCFR. Each public history and private combo has its
 //! own row. The average policy is frozen before evaluating or serving it.
 mod kernel;
+mod tree;
 mod view;
 use crate::{
     game::{GameSpec, ValidatedGame},
-    invalid, payoff,
-    rules::{Action, Phase, State},
+    invalid,
+    rules::{Phase, State},
     CoreError,
 };
-use kernel::Hands;
+use kernel::{Hands, Support};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::{collections::HashMap, sync::Arc};
+use tree::Node;
 pub use view::{RiverRow, RiverView};
 
 pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
 pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
+pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SolveOptions {
@@ -37,15 +41,6 @@ pub struct SolveRequest {
     pub options: SolveOptions,
 }
 
-struct Node {
-    state: State,
-    actions: Vec<Action>,
-    children: Vec<usize>,
-    offset: usize,
-    payoffs: [[f64; 3]; 2],
-    context: usize,
-    cards: Vec<u8>,
-}
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Quality {
@@ -71,6 +66,10 @@ pub struct Snapshot {
     pub strategy_key: String,
     pub iterations: u32,
     pub nodes: usize,
+    pub geometry_nodes: u64,
+    pub board_contexts: usize,
+    pub board_kernels: usize,
+    pub layout: &'static str,
     pub combo_action_cells: usize,
     pub estimated_peak_bytes: u64,
     pub ev_basis: &'static str,
@@ -79,7 +78,9 @@ pub struct Snapshot {
 pub struct RiverSolve {
     pub(super) game: ValidatedGame,
     nodes: Vec<Node>,
+    boards: Vec<Vec<u8>>,
     hands: Vec<Hands>,
+    context_kernel: Vec<usize>,
     regrets: Vec<f64>,
     average: Vec<f64>,
     policy: Vec<f64>,
@@ -87,6 +88,7 @@ pub struct RiverSolve {
     estimate: u64,
     snapshot: Option<Snapshot>,
     options: SolveOptions,
+    geometry_nodes: u64,
 }
 impl RiverSolve {
     pub fn from_json(json: &str) -> Result<Self, CoreError> {
@@ -114,31 +116,42 @@ impl RiverSolve {
             ));
         }
         let game = spec.validate()?;
-        if !(4..=5).contains(&game.spec.board.len()) {
-            return Err(invalid(
-                "street",
-                "complete turn/river games only; flop is not substituted",
-            ));
-        }
         let census = crate::memory::estimate(&game);
         // Three f64 arrays (current and frozen policy share storage). The census
         // counts only board-legal rows; the flat layout retains blocked rows too,
-        // so round up by 48/46 for turn games. Include cached exact board kernels,
+        // so round up for one or two arrivals. Include cached exact board kernels,
         // recursive scratch and adapter/serialization allowance before allocation.
+        let flop = game.spec.board.len() == 3;
+        let (numerator, denominator) = if flop {
+            (49 * 48, 47 * 46)
+        } else if game.spec.board.len() == 4 {
+            (48, 46)
+        } else {
+            (1, 1)
+        };
+        let contexts = if flop { 1 + 49 + 49 * 48 / 2 } else { 1 };
         let estimate = census
             .combo_action_cells
-            .checked_mul(if game.spec.board.len() == 4 { 48 } else { 46 })
-            .and_then(|v| v.checked_add(45))
-            .map(|v| v / 46)
+            .checked_mul(numerator)
+            .and_then(|v| v.checked_add(denominator - 1))
+            .map(|v| v / denominator)
             .and_then(|v| v.checked_mul(64))
-            // 1024 bytes/public node covers Vec capacity growth, full State,
-            // actions/edges and card storage even for one-combo ranges, where
-            // spare bytes per strategy cell cannot cover public-tree metadata.
-            .and_then(|v| v.checked_add(census.metadata_bytes * 8))
+            // Flops allow 256 bytes/public node plus 512/shared geometry node;
+            // older roots keep the conservative 1024/public node projection.
+            // Include Vec capacity growth even with tiny private supports.
+            .and_then(|v| v.checked_add(census.metadata_bytes * if flop { 2 } else { 8 }))
+            .and_then(|v| {
+                v.checked_add(if flop {
+                    census.visited_histories * 512
+                } else {
+                    0
+                })
+            })
             .and_then(|v| {
                 v.checked_add(
                     16_777_216
-                        + (game.spec.ranges[0].len() + game.spec.ranges[1].len()) as u64 * 4096,
+                        + (game.spec.ranges[0].len() + game.spec.ranges[1].len()) as u64
+                            * (4096 + if flop { contexts * 24 } else { 0 }),
                 )
             });
         let Some(estimate) = estimate.filter(|_| census.complete) else {
@@ -150,81 +163,23 @@ impl RiverSolve {
         if estimate > options.memory_budget_bytes {
             return Err(invalid("memory-budget",format!("projected {estimate} bytes exceeds explicit budget {}; no actions or hands were removed",options.memory_budget_bytes)));
         }
-        let mut nodes = Vec::new();
-        let mut cells = 0;
-        let mut boards: Vec<Vec<u8>> = Vec::new();
-        fn build(
-            g: &ValidatedGame,
-            s: State,
-            nodes: &mut Vec<Node>,
-            cells: &mut usize,
-            boards: &mut Vec<Vec<u8>>,
-        ) -> Result<usize, CoreError> {
-            let context = match boards.iter().position(|b| *b == s.board) {
-                Some(i) => i,
-                None => {
-                    boards.push(s.board.clone());
-                    boards.len() - 1
-                }
-            };
-            let id = nodes.len();
-            let actions = s.actions(&g.spec.betting);
-            let offset = *cells;
-            if let Some(p) = s.to_act {
-                *cells += actions.len() * g.spec.ranges[p as usize].len();
-            }
-            let mut payoffs = [[0.0; 3]; 2];
-            if matches!(s.phase, Phase::Fold | Phase::Showdown) {
-                for (k, winner) in [Some(1), None, Some(0)].into_iter().enumerate() {
-                    let actual = if s.phase == Phase::Fold {
-                        s.winner
-                    } else {
-                        winner
-                    };
-                    let settled = payoff::award(g, &s, actual);
-                    for p in 0..2 {
-                        let slot = if p == 0 { k } else { 2 - k };
-                        payoffs[p][slot] = settled.net_chips[p] as f64 / g.spec.units_per_bb as f64;
-                    }
-                }
-            }
-            nodes.push(Node {
-                state: s.clone(),
-                actions,
-                children: vec![],
-                offset,
-                payoffs,
-                context,
-                cards: vec![],
-            });
-            let mut children = Vec::new();
-            for a in s.actions(&g.spec.betting) {
-                children.push(build(
-                    g,
-                    s.play(&a.id, &g.spec.betting)?,
-                    nodes,
-                    cells,
-                    boards,
-                )?);
-            }
-            if s.phase == Phase::Chance {
-                for card in 0..52u8 {
-                    if s.board.contains(&card) {
-                        continue;
-                    }
-                    let next = s.deal(card, &g.spec.betting)?;
-                    if !g.has_compatible_deal(&next.board) {
-                        continue;
-                    }
-                    nodes[id].cards.push(card);
-                    children.push(build(g, next, nodes, cells, boards)?);
-                }
-            }
-            nodes[id].children = children;
-            Ok(id)
-        }
-        build(&game, game.root(), &mut nodes, &mut cells, &mut boards)?;
-        let hands = boards.iter().map(|b| Hands::new(&game, b)).collect();
+        let (nodes, boards, cells) = tree::build(&game)?;
+        let support = Arc::new(Support::new(&game));
+        let mut cache = HashMap::new();
+        let mut hands = Vec::new();
+        // Session-local exact board-set cache, not a suit/policy symmetry. The
+        // ordered contexts and all history-specific policy rows remain separate.
+        let context_kernel = boards
+            .iter()
+            .map(|b| {
+                let mask = b.iter().fold(0u64, |m, c| m | (1u64 << c));
+                *cache.entry(mask).or_insert_with(|| {
+                    let id = hands.len();
+                    hands.push(Hands::new(support.clone(), b));
+                    id
+                })
+            })
+            .collect();
         let array = || -> Result<Vec<f64>, CoreError> {
             let mut v = Vec::new();
             v.try_reserve_exact(cells)
@@ -235,7 +190,9 @@ impl RiverSolve {
         Ok(Self {
             game,
             nodes,
+            boards,
             hands,
+            context_kernel,
             regrets: array()?,
             average: array()?,
             policy: array()?,
@@ -243,6 +200,7 @@ impl RiverSolve {
             estimate,
             snapshot: None,
             options,
+            geometry_nodes: census.visited_histories,
         })
     }
     pub fn game_key(&self) -> &str {
@@ -250,6 +208,14 @@ impl RiverSolve {
     }
     pub fn iterations(&self) -> u32 {
         self.iterations
+    }
+    fn node_state(&self, id: usize) -> State {
+        let mut state = self.nodes[id].state.clone();
+        state.board = self.boards[self.nodes[id].context].clone();
+        state
+    }
+    fn kernel(&self, context: usize) -> &Hands {
+        &self.hands[self.context_kernel[context]]
     }
     fn priors(&self, p: usize) -> Vec<f64> {
         self.game.spec.ranges[p].iter().map(|r| r.weight).collect()
@@ -312,20 +278,20 @@ impl RiverSolve {
             let mut value = vec![0.0; own.len()];
             for a in 0..n.children.len() {
                 let child = self.nodes[id].children[a];
-                let kernel = &self.hands[self.nodes[child].context];
+                let kernel = self.kernel(self.nodes[child].context);
                 let next_own: Vec<_> = own
                     .iter()
                     .enumerate()
                     .map(|(h, w)| if kernel.valid[p][h] { *w } else { 0.0 })
                     .collect();
-                // For each compatible private deal there are exactly 44 rivers.
+                // Exactly 45 turns / 44 rivers per compatible private deal.
                 // Mask both holdings, but apply chance probability only once.
                 let next_other: Vec<_> = opponent
                     .iter()
                     .enumerate()
                     .map(|(h, w)| {
                         if kernel.valid[1 - p][h] {
-                            w / 44.0
+                            w / (48 - self.nodes[id].state.board.len()) as f64
                         } else {
                             0.0
                         }
@@ -339,7 +305,7 @@ impl RiverSolve {
             return value;
         }
         if n.state.phase != Phase::Decision {
-            return self.hands[n.context].values(
+            return self.kernel(n.context).values(
                 p,
                 opponent,
                 n.payoffs[p],
@@ -391,13 +357,13 @@ impl RiverSolve {
         if n.state.phase == Phase::Chance {
             let mut value = vec![0.0; self.game.spec.ranges[p].len()];
             for &child in &n.children {
-                let kernel = &self.hands[self.nodes[child].context];
+                let kernel = self.kernel(self.nodes[child].context);
                 let reach: Vec<_> = opponent
                     .iter()
                     .enumerate()
                     .map(|(h, w)| {
                         if kernel.valid[1 - p][h] {
-                            w / 44.0
+                            w / (48 - n.state.board.len()) as f64
                         } else {
                             0.0
                         }
@@ -411,7 +377,7 @@ impl RiverSolve {
             return value;
         }
         if n.state.phase != Phase::Decision {
-            return self.hands[n.context].values(
+            return self.kernel(n.context).values(
                 p,
                 opponent,
                 n.payoffs[p],
@@ -510,10 +476,10 @@ impl RiverSolve {
         let gains = gains.map(|v| v.max(0.0));
         let nash = gains.iter().sum::<f64>();
         let target = pot * self.options.target_pot_fraction;
-        let algorithm = if self.game.spec.board.len() == 4 {
-            TURN_ALGORITHM
-        } else {
-            ALGORITHM
+        let algorithm = match self.game.spec.board.len() {
+            3 => FLOP_ALGORITHM,
+            4 => TURN_ALGORITHM,
+            _ => ALGORITHM,
         };
         let mut identity = Sha256::new();
         identity.update(self.game.key.as_bytes());
@@ -529,6 +495,10 @@ impl RiverSolve {
             strategy_key: format!("{:x}", identity.finalize()),
             iterations: self.iterations,
             nodes: self.nodes.len(),
+            geometry_nodes: self.geometry_nodes,
+            board_contexts: self.boards.len(),
+            board_kernels: self.hands.len(),
+            layout: "shared-betting-geometry-distinct-history-f64-v1",
             combo_action_cells: self.policy.len(),
             estimated_peak_bytes: self.estimate,
             ev_basis: "incremental-from-study-root",
@@ -562,7 +532,7 @@ impl RiverSolve {
         Ok(
             serde_json::json!({"snapshot":s,"game":self.game.spec,"nodes":self.nodes.iter().enumerate().map(|(id,n)|{
             let rows=if let Some(p)=n.state.to_act{(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":self.policy[n.offset+h*n.actions.len()..n.offset+(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
-            serde_json::json!({"id":id,"state":n.state,"actions":n.actions,"cards":n.cards,"children":n.children,"rows":rows})
+            serde_json::json!({"id":id,"state":self.node_state(id),"actions":n.actions,"cards":n.cards,"children":n.children,"rows":rows})
         }).collect::<Vec<_>>()}),
         )
     }

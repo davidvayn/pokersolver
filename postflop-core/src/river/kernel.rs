@@ -5,13 +5,23 @@ use crate::{
     evaluator,
     game::ValidatedGame,
 };
+use std::{ops::Deref, sync::Arc};
 
-pub(super) struct Hands {
+pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
+    same: [Vec<Option<usize>>; 2],
+}
+pub(super) struct Hands {
+    support: Arc<Support>,
     pub valid: [Vec<bool>; 2],
     ranks: [Vec<u32>; 2],
     sorted: [Vec<usize>; 2],
-    same: [Vec<Option<usize>>; 2],
+}
+impl Deref for Hands {
+    type Target = Support;
+    fn deref(&self) -> &Support {
+        &self.support
+    }
 }
 
 #[cfg(test)]
@@ -33,7 +43,7 @@ mod tests {
                 .collect();
         }
         let game = spec.validate().unwrap();
-        let hands = Hands::new(&game, &game.spec.board);
+        let hands = Hands::new(Arc::new(Support::new(&game)), &game.spec.board);
         for p in 0..2 {
             let reach: Vec<_> = (0..hands.combos[1 - p].len())
                 .map(|i| (i * 7 % 13) as f64 / 17.0)
@@ -84,8 +94,8 @@ impl Marginal {
         (self.total - self.cards[c.high as usize] - self.cards[c.low as usize] + same).max(0.0)
     }
 }
-impl Hands {
-    pub fn new(game: &ValidatedGame, board: &[u8]) -> Self {
+impl Support {
+    pub fn new(game: &ValidatedGame) -> Self {
         let all = all_combos();
         let combos: [Vec<Combo>; 2] = std::array::from_fn(|p| {
             game.spec.ranges[p]
@@ -93,6 +103,19 @@ impl Hands {
                 .map(|r| all[r.combo_key as usize])
                 .collect()
         });
+        let same = std::array::from_fn(|p| {
+            let mut lookup = [None; 1326];
+            for (i, c) in combos[1 - p].iter().enumerate() {
+                lookup[c.key()] = Some(i);
+            }
+            combos[p].iter().map(|c| lookup[c.key()]).collect()
+        });
+        Self { combos, same }
+    }
+}
+impl Hands {
+    pub fn new(support: Arc<Support>, board: &[u8]) -> Self {
+        let combos = &support.combos;
         let valid: [Vec<bool>; 2] = std::array::from_fn(|p| {
             combos[p]
                 .iter()
@@ -118,19 +141,11 @@ impl Hands {
             v.sort_by_key(|&i| ranks[p][i]);
             v
         });
-        let same = std::array::from_fn(|p| {
-            let mut lookup = [None; 1326];
-            for (i, c) in combos[1 - p].iter().enumerate() {
-                lookup[c.key()] = Some(i);
-            }
-            combos[p].iter().map(|c| lookup[c.key()]).collect()
-        });
         Self {
-            combos,
+            support,
             valid,
             ranks,
             sorted,
-            same,
         }
     }
     pub fn masses(&self, player: usize, reach: &[f64]) -> Vec<f64> {

@@ -69,7 +69,7 @@ impl RiverSolve {
                     .position(|c| *action == format!("card:{c}"))
                     .ok_or_else(|| invalid("card", "card path is not in this frozen game"))?;
                 id = n.children[a];
-                let kernel = &self.hands[self.nodes[id].context];
+                let kernel = self.kernel(self.nodes[id].context);
                 for p in 0..2 {
                     for (h, w) in reach[p].iter_mut().enumerate() {
                         if !kernel.valid[p][h] {
@@ -77,7 +77,7 @@ impl RiverSolve {
                         }
                     }
                 }
-                chance_factor /= 44.0;
+                chance_factor /= (48 - n.state.board.len()) as f64;
                 continue;
             }
             let a = n
@@ -92,7 +92,7 @@ impl RiverSolve {
             id = n.children[a];
         }
         let n = &self.nodes[id];
-        let kernel = &self.hands[n.context];
+        let kernel = self.kernel(n.context);
         let mass = kernel.masses(0, &reach[1]);
         let joint: f64 = reach[0].iter().zip(&mass).map(|(a, b)| a * b).sum();
         let mut rows = Vec::new();
@@ -159,7 +159,7 @@ impl RiverSolve {
             .iter()
             .zip(&n.children)
             .map(|(&card, &child)| {
-                let next = &self.hands[self.nodes[child].context];
+                let next = self.kernel(self.nodes[child].context);
                 let other: Vec<_> = reach[1]
                     .iter()
                     .enumerate()
@@ -170,7 +170,7 @@ impl RiverSolve {
                 ChanceCard {
                     card,
                     probability: if joint > 0.0 {
-                        Some(compatible / (44.0 * joint))
+                        Some(compatible / ((48 - n.state.board.len()) as f64 * joint))
                     } else {
                         None
                     },
@@ -182,7 +182,7 @@ impl RiverSolve {
             strategy_key: snapshot.strategy_key.clone(),
             path: path.to_vec(),
             node_id: id,
-            state: n.state.clone(),
+            state: self.node_state(id),
             actions: n.state.actions(&self.game.spec.betting),
             chance_cards,
             rows,

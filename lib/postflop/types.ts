@@ -51,6 +51,7 @@ export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: nu
 export interface RiverSnapshot {
   schemaVersion: 1; algorithm: string; gameKey: string; strategyKey: string; iterations: number;
   nodes: number; comboActionCells: number; estimatedPeakBytes: number; evBasis: 'incremental-from-study-root';
+  geometryNodes: number; boardContexts: number; boardKernels: number; layout: string;
   quality: {
     profileValueBb: [number, number]; bestResponseValueBb: [number, number]; responseGainBb: [number, number];
     nashConvBb: number; exploitabilityBb: number; startingPotBb: number;
@@ -65,7 +66,8 @@ export interface RiverView {
   chanceCards: Array<{ card: number; probability: number | null }>;
   rows: Array<{ comboKey: number; posteriorWeight: number; probabilities: number[]; actionEvBb: Array<number | null>; policyEvBb: number | null }>;
 }
-export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number }
+export interface SolvePhases { assetInitializationMs: number; preparationMs: number; trainingMs: number; qualificationMs: number; firstViewMs: number }
+export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
 export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
   | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[] };
