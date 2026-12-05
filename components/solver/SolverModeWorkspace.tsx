@@ -1,7 +1,10 @@
 'use client';
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { RiverWorkspace } from './RiverWorkspace';
-import { SolverStudyWorkspace } from './SolverStudyWorkspace';
+const SolverStudyWorkspace = dynamic(() => import('./SolverStudyWorkspace').then(m => m.SolverStudyWorkspace), {
+  loading: () => <p role="status" className="text-sm text-muted">Loading the existing full-hand study…</p>,
+});
 
 export function SolverModeWorkspace() {
   const [mode, setMode] = useState<'river' | 'full-hand'>('river');

@@ -86,6 +86,14 @@ MessageChannel without a nested-timer clamp. Navigation uses the same pinned
 policy, not another solve. The UI exposes this under `/solver` alongside the
 preserved existing full-hand study.
 
+`lib/postflop/session.ts` adds the M5 study controller above that transport.
+Edits invalidate the strategy but retain its line; restoration serves only a
+verified prefix and marks unapplied events. Future-card replacements reuse the
+frozen policy. Terminal/chance replies include the actual preceding decision
+for board-correct review. `protocol.ts` rejects malformed or mismatched values
+before rendering. These workflow additions change neither this crate nor its
+generated WASM. The contract's M5 section defines the recovery semantics.
+
 The native `river` binary reads `{game, options?, iterations?, dump?, path?}` on
 stdin for deterministic audits. `dump` exports only the frozen policy, never
 regrets; it is an audit helper, not the browser serving format. Its JSON export

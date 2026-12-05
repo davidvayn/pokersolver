@@ -193,7 +193,7 @@ export function buildHandClassBreakdown(
     if (isBlocked) {
       blockedCombosCount++;
       weight = 0;
-    } else if (weight > 0.001) {
+    } else if (weight > 0) {
       activeCombosCount++;
     }
 

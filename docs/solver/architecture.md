@@ -1,9 +1,9 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-03. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-04. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
-future work. The portable complete-postflop solver is browser-local; the broader
-study-workflow migration and heavy-tree performance qualification remain later work.
+future work. The complete-postflop solver and study workflow are browser-local;
+heavy-tree optimization and repeated performance qualification remain later work.
 
 ## Distinct strategy paths
 
@@ -21,8 +21,8 @@ not activate a general 100bb full-hand model.
 ## Live Solver and full-hand Practice
 
 This section describes the preserved **existing full-hand study**, not the
-default general postflop tab. Its independent inputs and worker never call
-the old resolver or reinterpret its qualification.
+default general postflop tab. The general tab's independent inputs and worker
+never call the old resolver or reinterpret its qualification.
 
 ```text
 SolverStudyWorkspace / useSolverStudy       Practice page
@@ -124,14 +124,20 @@ Its native and web-WASM adapters share versioned TS schemas and parity fixtures.
 M1 inspection remains policy-free; M2–M4's `river::RiverSolve` / `RiverSession`
 provide complete policies from any postflop street, frozen qualification
 and chance-aware views. The UI seam is
-`RiverWorkspace`; `lib/postflop/client.ts` / `worker.ts` own true cancellation,
-progress, identities and action/card navigation. See the contract's M3/M4 sections
-for exact chance weighting and memory layout. Card-independent betting geometry
+`RiverWorkspace`; `lib/postflop/session.ts` owns editable study/session state,
+line retention and recovery behind the `PostflopStudy` interface. The transport
+in `client.ts` / `worker.ts` owns cancellation, progress and immutable identities;
+`protocol.ts` validates the actual messages before UI consumption. See M3–M5 in
+the contract for chance, memory and workflow semantics.
+Card-independent betting geometry
 and identical board-set terminal kernels are shared; ordered public histories
 and policy rows remain distinct. The explicit flop example changes inputs only
 when selected and preserves the accuracy target. Oversized configurations refuse
-the declared budget instead of pruning. Full workflow work remains M5; repeated
-timing/memory qualification and heavy-tree optimization remain M6.
+the declared budget instead of pruning. M5 adds minimum-bet/unlimited-raise
+controls, explicit revised-game sizing, verified-prefix replay, future-card
+replacement and board-correct terminal review. The old full-hand UI is loaded
+only when its mode is selected; it is not a dependency of a general solve.
+Repeated timing/memory qualification and heavy-tree optimization remain M6.
 
 Native `cards` and `evaluator` now live in that pure crate. `preflop-solver`
 re-exports their existing module APIs without changing the mathematics. The

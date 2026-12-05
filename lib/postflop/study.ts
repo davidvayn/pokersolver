@@ -8,7 +8,7 @@ export interface RiverDraft {
   turnOopBet: string; turnIpBet: string; turnOopRaise: string; turnIpRaise: string;
   flopOopBet: string; flopIpBet: string; flopOopRaise: string; flopIpRaise: string;
   oopWager: string; ipWager: string; actor: '0' | '1'; oopActed: boolean; ipActed: boolean;
-  lastFullRaise: string; raises: string; maxRaises: string; allIn: boolean;
+  lastFullRaise: string; raises: string; maxRaises: string; minBet: string; allIn: boolean;
 }
 export const initialRiverDraft: RiverDraft = {
   board: [51, 29, 0, 18, 36], oopRange: '99+,ATs+,KQs,AQo+', ipRange: '77+,ATs+,KJs+,QJs,AJo+,KQo',
@@ -16,7 +16,7 @@ export const initialRiverDraft: RiverDraft = {
   oopRaise: '100%', ipRaise: '100%', oopWager: '0', ipWager: '0', actor: '0',
   turnOopBet: '75%', turnIpBet: '75%', turnOopRaise: '100%', turnIpRaise: '100%',
   flopOopBet: '50%', flopIpBet: '50%', flopOopRaise: '100%', flopIpRaise: '100%',
-  oopActed: false, ipActed: false, lastFullRaise: '1', raises: '0', maxRaises: '2', allIn: true,
+  oopActed: false, ipActed: false, lastFullRaise: '1', raises: '0', maxRaises: '2', minBet: '1', allIn: true,
 };
 export type StudyStreet = 'flop' | 'turn' | 'river';
 export const streetCards = { flop: 3, turn: 4, river: 5 } as const;
@@ -30,6 +30,12 @@ export function pathEventLabel(path: string[], index: number, rootCards: number)
   const id=path[index];
   if (id.startsWith('card:')) return `${streetName(rootCards+path.slice(0,index+1).filter(p=>p.startsWith('card:')).length)} ${cardToStr(Number(id.slice(5)))}`;
   return id.startsWith('wager:') ? `Wager to ${Number(id.slice(6))/1000}bb` : id[0].toUpperCase()+id.slice(1);
+}
+export class StudyInputError extends Error {
+  constructor(public readonly field: keyof RiverDraft, message: string) { super(message); }
+}
+function field<T>(key: keyof RiverDraft, read: () => T): T {
+  try { return read(); } catch (error) { throw new StudyInputError(key, error instanceof Error ? error.message : String(error)); }
 }
 function chips(text: string, name: string): number {
   if (!/^\d+(?:\.\d{1,3})?$/.test(text.trim())) throw new Error(`${name}: enter nonnegative bb with at most three decimal places`);
@@ -67,25 +73,57 @@ function sizes(text: string): CoreSize[] {
   const tokens = text.trim() ? text.split(',').map(s => s.trim()) : [];
   if (tokens.length > 3) throw new Error('The editor supports up to three regular sizes per grid, plus all-in');
   return tokens.map(token => {
-    if (/^\d+(?:\.\d{1,2})?%$/.test(token)) return { kind: 'pot', basisPoints: Math.round(Number(token.slice(0, -1)) * 100) };
-    if (/^\d+(?:\.\d{1,3})?bb$/.test(token)) return { kind: 'to', chips: chips(token.slice(0, -2), 'Fixed raise-to') };
+    if (/^\d+(?:\.\d{1,2})?%$/.test(token)) {
+      const basisPoints = Math.round(Number(token.slice(0, -1)) * 100);
+      if (!Number.isSafeInteger(basisPoints) || basisPoints <= 0) throw new Error('Pot sizes must be positive and within safe precision');
+      return { kind: 'pot', basisPoints };
+    }
+    if (/^\d+(?:\.\d{1,3})?bb$/.test(token)) {
+      const amount = chips(token.slice(0, -2), 'Fixed raise-to');
+      if (amount === 0) throw new Error('Fixed sizes must be positive');
+      return { kind: 'to', chips: amount };
+    }
     throw new Error(`Invalid size ${token}: use 75% or a street-local target such as 8bb`);
   });
 }
 export function riverGame(draft: RiverDraft): PostflopGameSpec {
-  if (![3, 4, 5].includes(draft.board.length) || new Set(draft.board).size !== draft.board.length) throw new Error('Select three unique flop cards, four turn cards or five river cards');
-  if (!/^\d+$/.test(draft.raises) || !/^\d+$/.test(draft.maxRaises) || Number(draft.maxRaises) > 65535) throw new Error('Raise counts must be nonnegative integers, at most 65535');
-  const grid = () => ({ bets: [sizes(draft.oopBet), sizes(draft.ipBet)] as [CoreSize[], CoreSize[]], raises: [sizes(draft.oopRaise), sizes(draft.ipRaise)] as [CoreSize[], CoreSize[]] });
-  const turnGrid = () => ({ bets: [sizes(draft.turnOopBet), sizes(draft.turnIpBet)] as [CoreSize[], CoreSize[]], raises: [sizes(draft.turnOopRaise), sizes(draft.turnIpRaise)] as [CoreSize[], CoreSize[]] });
-  const flopGrid = () => ({ bets: [sizes(draft.flopOopBet), sizes(draft.flopIpBet)] as [CoreSize[], CoreSize[]], raises: [sizes(draft.flopOopRaise), sizes(draft.flopIpRaise)] as [CoreSize[], CoreSize[]] });
-  return { schemaVersion: 1, unitsPerBb: 1000, board: draft.board, potBeforeStreet: chips(draft.pot, 'Pot'),
-    stacks: [chips(draft.oopStack, 'OOP stack'), chips(draft.ipStack, 'IP stack')],
-    streetBets: [chips(draft.oopWager, 'OOP wager'), chips(draft.ipWager, 'IP wager')],
-    toAct: Number(draft.actor) as 0 | 1, acted: [draft.oopActed, draft.ipActed], lastFullRaise: chips(draft.lastFullRaise, 'Last full raise'),
-    raises: Number(draft.raises), ranges: [exactRange(draft.oopRange), exactRange(draft.ipRange)],
+  if (![3, 4, 5].includes(draft.board.length) || new Set(draft.board).size !== draft.board.length || draft.board.some(c => !Number.isInteger(c) || c < 0 || c > 51)) throw new StudyInputError('board', 'Select three unique flop cards, four turn cards or five river cards');
+  for (const key of ['raises', 'maxRaises'] as const) {
+    if (key === 'maxRaises' && draft[key].trim() === '') continue;
+    if (!/^\d+$/.test(draft[key]) || Number(draft[key]) > 65535) throw new StudyInputError(key, 'Raise counts must be nonnegative integers, at most 65535');
+  }
+  if (!['0', '1'].includes(draft.actor)) throw new StudyInputError('actor', 'Choose OOP or IP');
+  const amount = (key: keyof RiverDraft, name: string) => field(key, () => chips(String(draft[key]), name));
+  const minBet = amount('minBet', 'Minimum opening bet');
+  if (minBet === 0) throw new StudyInputError('minBet', 'Minimum opening bet must be positive');
+  const grid = (keys: [keyof RiverDraft, keyof RiverDraft, keyof RiverDraft, keyof RiverDraft]) => {
+    const [a,b,c,d] = keys.map(key => field(key, () => sizes(String(draft[key]))));
+    return { bets: [a,b] as [CoreSize[], CoreSize[]], raises: [c,d] as [CoreSize[], CoreSize[]] };
+  };
+  const river = () => grid(['oopBet','ipBet','oopRaise','ipRaise']);
+  return { schemaVersion: 1, unitsPerBb: 1000, board: [...draft.board], potBeforeStreet: amount('pot', 'Pot'),
+    stacks: [amount('oopStack', 'OOP stack'), amount('ipStack', 'IP stack')],
+    streetBets: [amount('oopWager', 'OOP wager'), amount('ipWager', 'IP wager')],
+    toAct: Number(draft.actor) as 0 | 1, acted: [draft.oopActed, draft.ipActed], lastFullRaise: amount('lastFullRaise', 'Last full raise'),
+    raises: Number(draft.raises), ranges: [field('oopRange', () => exactRange(draft.oopRange)), field('ipRange', () => exactRange(draft.ipRange))],
     // Hidden turn-editor errors cannot block a river-only game. Retain M2's
     // unused-street defaults/identity for those river roots.
-    betting: { minBet: 1000, maxRaises: Number(draft.maxRaises), includeAllIn: draft.allIn, streets: [draft.board.length === 3 ? flopGrid() : grid(), draft.board.length <= 4 ? turnGrid() : grid(), grid()] }, payoff: { kind: 'rake-free' } };
+    betting: { minBet, maxRaises: draft.maxRaises.trim() === '' ? null : Number(draft.maxRaises), includeAllIn: draft.allIn,
+      streets: [draft.board.length === 3 ? grid(['flopOopBet','flopIpBet','flopOopRaise','flopIpRaise']) : river(), draft.board.length <= 4 ? grid(['turnOopBet','turnIpBet','turnOopRaise','turnIpRaise']) : river(), river()] }, payoff: { kind: 'rake-free' } };
+}
+/** Adds configuration, not an action to the old policy. A new solve is required. */
+export function addStudySize(draft: RiverDraft, view: RiverView, text: string): Partial<RiverDraft> {
+  if (view.state.phase !== 'decision' || view.state.toAct === null) throw new Error('Choose a decision before adding a size');
+  const added = sizes(text);
+  if (added.length !== 1) throw new Error('Add one size, such as 66% or 8bb');
+  const p = view.state.toAct, raise = Math.max(...view.state.streetBets) > view.state.streetBets[p];
+  const prefix = view.state.board.length === 3 ? 'flop' : view.state.board.length === 4 ? 'turn' : '';
+  const seat = p === 0 ? 'oop' : 'ip';
+  const key = `${prefix}${prefix ? seat[0].toUpperCase()+seat.slice(1) : seat}${raise ? 'Raise' : 'Bet'}` as keyof RiverDraft;
+  const current = sizes(String(draft[key]));
+  if (current.some(s => JSON.stringify(s) === JSON.stringify(added[0]))) throw new Error('This size is already configured');
+  if (current.length >= 3) throw new Error('This grid already has three regular sizes. Edit or replace one in Configure game');
+  return { [key]: [String(draft[key]).trim(), text.trim()].filter(Boolean).join(',') };
 }
 export function actionLabel(action: CoreAction, units = 1000, state?: CoreState): string {
   const amount = (value: number) => (value / units).toLocaleString('en-US', { maximumFractionDigits: 3 });
@@ -96,11 +134,14 @@ export function actionLabel(action: CoreAction, units = 1000, state?: CoreState)
 export function riverStrategy(view: RiverView): NodeStrategy {
   const labels = view.actions.map(a => actionLabel(a, 1000, view.state));
   const groups = new Map<string, ComboStrategy[]>();
+  // The shared inspector expects relative range weights, not a probability over
+  // the entire range (a full-support combo is ordinarily less than 0.1%).
+  const scale = Math.max(0, ...view.rows.map(r => r.posteriorWeight));
   for (const row of view.rows) {
     const hi = Math.floor((1 + Math.sqrt(1 + 8 * row.comboKey)) / 2), lo = row.comboKey - hi * (hi - 1) / 2;
     if (comboKey(hi, lo) !== row.comboKey) throw new Error('Invalid frozen combo identity');
     const a = cardToStr(hi)[0], b = cardToStr(lo)[0]; const label = a === b ? a + b : a + b + ((hi & 3) === (lo & 3) ? 's' : 'o');
-    const combo: ComboStrategy = { card0: hi, card1: lo, weight: row.posteriorWeight,
+    const combo: ComboStrategy = { card0: hi, card1: lo, weight: scale > 0 ? row.posteriorWeight / scale : 0,
       actions: labels.map((action, i) => ({ action, freq: row.probabilities[i], ev: row.actionEvBb[i] })), ev: row.policyEvBb, equity: null };
     groups.set(label, [...(groups.get(label) ?? []), combo]);
   }

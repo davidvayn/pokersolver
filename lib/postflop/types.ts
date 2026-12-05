@@ -70,9 +70,9 @@ export interface SolvePhases { assetInitializationMs: number; preparationMs: num
 export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
 export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
-  | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[] };
+  | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean };
 export type RiverResponse =
   | { schemaVersion: 1; kind: 'progress'; jobId: number; gameKey: string; iterations: number; snapshot: RiverSnapshot | null; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'complete'; jobId: number; gameKey: string; snapshot: RiverSnapshot; view: RiverView; runtime: RiverRuntime }
-  | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView }
+  | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView; review?: RiverView }
   | { schemaVersion: 1; kind: 'error'; jobId: number; gameKey: string | null; message: string; requestId?: number };

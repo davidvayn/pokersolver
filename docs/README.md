@@ -3,11 +3,12 @@
 ## Current work
 
 - **Next solver:** [general postflop implementation plan](solver/general-postflop-implementation-plan.md).
-  This is the single forward roadmap. M0–M2 provide fixtures, portable rules and
-  complete browser-local river studies; joint turn/flop and the general workflow remain.
+  This is the single forward roadmap. M0–M5 provide portable rules, complete
+  browser-local postflop solving and the general study workflow. M6 performance
+  optimization/qualification remains.
 - **Portable core:** [contract](solver/postflop-core-contract.md) and
-  [build/parity checks](../postflop-core/README.md). River views are served only
-  after requested NashConv qualification; other streets are not substituted.
+  [build/parity checks](../postflop-core/README.md). Views from all three streets
+  are served only after requested NashConv qualification; no old model is substituted.
 - **What runs today:** [architecture and runtime](solver/architecture.md).
 - **Domain vocabulary:** [CONTEXT.md](../CONTEXT.md).
 - **Working conventions and verification:** [AGENTS.md](../AGENTS.md).

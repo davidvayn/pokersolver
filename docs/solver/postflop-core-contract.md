@@ -242,3 +242,49 @@ exact-cache fingerprint preservation and all prespecified flop preflights.
 Several unchanged large trees still refuse 2GB and the broad accepted pilot
 exceeds ten seconds. M4 establishes complete-game correctness/quality for
 accepted configurations, not unrestricted trees, M6 performance or full-hand GTO.
+
+## M5 study workflow
+
+`PostflopStudy` in `lib/postflop/session.ts` owns one editable draft, one transport
+and a stable observable state. `RiverWorkspace` renders it; React does not own
+parallel copies of the solve/path state. Input edits terminate computation and
+invalidate values while retaining the line. Starting a fresh solve pins the
+new result, then checks retained events against that policy. Only explicit
+off-tree action/card failures permit fallback to the longest valid prefix;
+the unavailable suffix stays visible as **not applied**. Bad identities, malformed
+data and numerical failures are errors, never an excuse to invent a prefix.
+
+All root factors in v1 are editable, including minimum opening bet, seat/street
+sizes and an optional raise limit (blank means null). Fresh roots still require
+the full-raise increment to match the opening minimum; invalid histories are
+not silently repaired. Arbitrary supported stacks require no model or manifest.
+Adding a size at a decision revises that seat/street's configuration, invalidates
+the old strategy and requires an explicit fresh solve. It does not score or
+pretend to cover an off-tree action using the previous policy.
+
+Future-card replacement stays within the pinned complete game and checks the
+remaining line without retraining. Action/navigation requests are guarded
+synchronously, so another click cannot append an event while a view is pending.
+Normal replies must match the requested path exactly; restoration may return
+only its prefix. Out-of-order/duplicate replies cannot alter the current study.
+Cancelled or failed solves retain inputs and history; Retry preserves the target
+and budget and creates a fresh worker when necessary.
+The client first-result timer waits for retained-line checking and a usable
+result frame, rather than stopping at a root snapshot while controls are pending.
+
+For chance/terminal replies the worker supplies the closest preceding decision
+as `review`, with its actual board and identical strategy key. At most one exact
+decision view is cached in the worker, avoiding the common redundant read. The
+UI keeps the completed history/matrix and deselects its combo controls; retained
+values are explicitly labeled as that earlier decision rather than pairing them
+with a later board. Posterior masses are scaled only for relative-weight display;
+frequencies, EVs and the frozen policy are unchanged. Any positive combo support
+remains inspectable rather than being discarded at a 0.1% display cutoff.
+
+Transport validation checks schema/keys, requested accuracy/resource limits,
+quality totals/residuals, action vectors, full private support, finite/nullable
+EVs, posterior/chance sums, actual public boards, chip conservation and review
+ancestry before rendering. Field errors are announced and linked to their inputs;
+asset/crash/refusal errors have explicit recovery controls. Existing full-hand
+study is lazy-loaded separately; Practice and immutable saved playback retain
+their prior runtime and identities. M5 changes no Rust mathematics or WASM bytes.

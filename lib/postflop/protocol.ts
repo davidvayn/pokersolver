@@ -1,0 +1,84 @@
+import type { PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
+const probability = (v: unknown): v is number => finite(v) && v >= 0 && v <= 1 + 1e-9;
+const close = (a: number, b: number) => Math.abs(a-b) <= 1e-8 * Math.max(1, Math.abs(a), Math.abs(b));
+const pair = (v: unknown, valid: (v: unknown) => boolean) => Array.isArray(v) && v.length === 2 && v.every(valid);
+const object = (v: unknown) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const isKey = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v);
+export const samePath = (a: string[], b: string[]) => a.length === b.length && a.every((v,i) => v === b[i]);
+export function requireData(ok: unknown, detail: string): asserts ok {
+  if (!ok) throw new Error(`Invalid postflop data: ${detail}`);
+}
+export function validPath(path: unknown): path is string[] {
+  return Array.isArray(path) && path.length <= 128 && path.every(v => typeof v === 'string' && /^(?:check|fold|call|wager:[1-9]\d*|card:(?:[0-9]|[1-4][0-9]|5[01]))$/.test(v));
+}
+export function validateRuntime(value: unknown): asserts value is RiverRuntime {
+  requireData(object(value), 'missing runtime');
+  const r = value as RiverRuntime;
+  requireData(finite(r.elapsedMs) && r.elapsedMs >= 0 && integer(r.allocatorPeakBytes) && integer(r.wasmMemoryBytes), 'runtime counters');
+  if (r.phases !== undefined) requireData(object(r.phases) && ['assetInitializationMs','preparationMs','trainingMs','qualificationMs','firstViewMs'].every(k => {
+    const v = r.phases![k as keyof typeof r.phases]; return finite(v) && v >= 0;
+  }), 'phase timings');
+}
+export function validateSnapshot(value: unknown, game: PostflopGameSpec, options: RiverOptions, qualified = false): asserts value is RiverSnapshot {
+  requireData(object(value), 'missing snapshot'); const s = value as RiverSnapshot;
+  requireData(s.schemaVersion === 1 && isKey(s.gameKey) && isKey(s.strategyKey) && s.evBasis === 'incremental-from-study-root', 'snapshot identity/basis');
+  requireData(typeof s.algorithm === 'string' && s.algorithm.length > 0 && typeof s.layout === 'string', 'algorithm/layout');
+  requireData([s.iterations,s.nodes,s.geometryNodes,s.boardContexts,s.boardKernels,s.comboActionCells,s.estimatedPeakBytes].every(integer) && s.iterations > 0 && s.nodes > 0, 'snapshot counters');
+  requireData(s.estimatedPeakBytes <= options.memoryBudgetBytes && s.iterations <= 10_000_000, 'declared resource limits');
+  requireData(object(s.quality), 'missing quality'); const q = s.quality;
+  requireData(pair(q.profileValueBb, finite) && pair(q.bestResponseValueBb, finite) && pair(q.responseGainBb, v => finite(v) && v >= 0), 'response values');
+  requireData([q.nashConvBb,q.exploitabilityBb,q.startingPotBb,q.requestedTargetBb,q.requestedPotFraction,q.attainedPotFraction,q.probabilityResidual,q.conservationResidualBb].every(v => finite(v) && v >= 0), 'quality values');
+  const pot = (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1]) / game.unitsPerBb;
+  requireData(q.startingPotBb === pot && q.requestedPotFraction === options.targetPotFraction && close(q.requestedTargetBb, pot * options.targetPotFraction), 'requested accuracy changed');
+  requireData(q.requestedTargetBb > 0 && close(q.nashConvBb, q.responseGainBb[0]+q.responseGainBb[1]) && close(q.exploitabilityBb, q.nashConvBb/2) && close(q.attainedPotFraction, q.nashConvBb/pot), 'quality totals');
+  requireData(close(q.profileValueBb[0]+q.profileValueBb[1], pot) && q.responseGainBb.every((g,p) => close(g, q.bestResponseValueBb[p]-q.profileValueBb[p])), 'payoff/response consistency');
+  requireData(q.probabilityResidual <= 1e-12 && q.conservationResidualBb <= 1e-9 * (1+pot+(game.stacks[0]+game.stacks[1])/game.unitsPerBb), 'numerical residuals');
+  requireData(typeof q.qualified === 'boolean' && q.qualified === (q.nashConvBb <= q.requestedTargetBb) && (!qualified || q.qualified), 'unqualified snapshot');
+}
+
+export function validateView(value: unknown, game: PostflopGameSpec, snapshot: RiverSnapshot, requested: string[], restore = false): asserts value is RiverView {
+  requireData(object(value), 'missing view'); const v = value as RiverView;
+  requireData(v.gameKey === snapshot.gameKey && v.strategyKey === snapshot.strategyKey && integer(v.nodeId), 'view identity');
+  requireData(validPath(v.path) && (restore ? v.path.length <= requested.length && v.path.every((id,i) => id === requested[i]) : samePath(v.path, requested)), 'unexpected view path');
+  requireData(object(v.state), 'missing public state'); const s = v.state;
+  const board = [...game.board.slice(0,3).sort((a,b) => a-b), ...game.board.slice(3), ...v.path.filter(id => id.startsWith('card:')).map(id => Number(id.slice(5)))];
+  requireData(Array.isArray(s.board) && s.board.length >= 3 && s.board.length <= 5 && new Set(s.board).size === s.board.length && s.board.every(c => integer(c) && c < 52) && samePath(s.board.map(String), board.map(String)), 'public board');
+  requireData(pair(s.stacks, integer) && pair(s.streetBets, integer) && integer(s.potBeforeStreet) && integer(s.lastFullRaise) && integer(s.raises) && pair(s.acted, v => typeof v === 'boolean'), 'public amounts');
+  requireData(['decision','chance','fold','showdown'].includes(s.phase) && (s.phase === 'decision' ? s.toAct === 0 || s.toAct === 1 : s.toAct === null), 'public phase/actor');
+  requireData(s.phase === 'fold' ? s.winner === 0 || s.winner === 1 : s.winner === null, 'public winner');
+  requireData(s.phase !== 'showdown' || s.board.length === 5, 'showdown board');
+  requireData(s.phase !== 'chance' || s.board.length < 5, 'chance board');
+  const total = (a: {potBeforeStreet:number; stacks:number[]; streetBets:number[]}) => a.potBeforeStreet + a.stacks[0]+a.stacks[1]+a.streetBets[0]+a.streetBets[1];
+  requireData(total(s) === total(game), 'chip conservation');
+  requireData(probability(v.reachProbability) && typeof v.zeroReach === 'boolean' && v.zeroReach === (v.reachProbability === 0), 'line reach');
+  requireData(Array.isArray(v.actions) && new Set(v.actions.map(a => a?.id)).size === v.actions.length, 'actions');
+  for (const a of v.actions) {
+    requireData(object(a) && ['check','fold','call','bet','raise'].includes(a.kind) && typeof a.allIn === 'boolean', 'action kind');
+    requireData(a.kind === 'bet' || a.kind === 'raise' ? integer(a.target) && a.target > 0 && a.id === `wager:${a.target}` : a.target === null && a.id === a.kind, 'action target');
+  }
+  requireData(Array.isArray(v.rows) && Array.isArray(v.chanceCards), 'missing rows/cards');
+  if (s.phase === 'decision') {
+    requireData(v.actions.length > 0 && v.chanceCards.length === 0 && v.terminalValueBb === null, 'decision contents');
+    const p = s.toAct!;
+    const expected = game.ranges[p].filter(r => r.weight > 0).map(r => r.comboKey).filter(key => {
+      const hi = Math.floor((1+Math.sqrt(1+8*key))/2), lo = key-hi*(hi-1)/2; return !s.board.includes(hi) && !s.board.includes(lo);
+    });
+    const keys = new Set(v.rows.map(r => r?.comboKey));
+    requireData(v.rows.length === expected.length && keys.size === expected.length && expected.every(k => keys.has(k)), 'private support');
+    for (const r of v.rows) {
+      requireData(object(r) && probability(r.posteriorWeight) && Array.isArray(r.probabilities) && r.probabilities.length === v.actions.length && r.probabilities.every(probability) && close(r.probabilities.reduce((a,b) => a+b,0),1), 'combo probabilities');
+      requireData(Array.isArray(r.actionEvBb) && r.actionEvBb.length === v.actions.length && (r.actionEvBb.every(x => x === null) ? r.policyEvBb === null && r.posteriorWeight === 0 : r.actionEvBb.every(finite) && finite(r.policyEvBb) && close(r.policyEvBb, r.actionEvBb.reduce<number>((sum,x,i) => sum+x!*r.probabilities[i],0))), 'combo EVs');
+    }
+    requireData(close(v.rows.reduce((sum,r) => sum+r.posteriorWeight,0), v.zeroReach ? 0 : 1), 'posterior total');
+  } else {
+    requireData(v.actions.length === 0 && v.rows.length === 0, 'non-decision rows');
+    if (s.phase === 'chance') {
+      requireData(v.terminalValueBb === null && v.chanceCards.length > 0 && new Set(v.chanceCards.map(c => c?.card)).size === v.chanceCards.length, 'chance contents');
+      for (const c of v.chanceCards) requireData(integer(c.card) && c.card < 52 && !s.board.includes(c.card) && (v.zeroReach ? c.probability === null : probability(c.probability)), 'chance probability');
+      if (!v.zeroReach) requireData(close(v.chanceCards.reduce((sum,c) => sum+c.probability!,0),1), 'chance total');
+    } else requireData(v.chanceCards.length === 0 && (v.zeroReach ? v.terminalValueBb === null : pair(v.terminalValueBb, finite) && close(v.terminalValueBb![0]+v.terminalValueBb![1], snapshot.quality.startingPotBb)), 'terminal values');
+  }
+}

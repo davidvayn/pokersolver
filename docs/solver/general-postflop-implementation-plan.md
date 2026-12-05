@@ -2,8 +2,9 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0–M4 complete; M5 not started**. On
-2026-12-03 the user authorized M4. On 2026-12-02 the user authorized M3.
+Status: **M0–M5 complete; M6 not started**. On
+2026-12-04 the user authorized M5 and commit/push. On 2026-12-03 they authorized
+M4. On 2026-12-02 the user authorized M3.
 On 2026-12-01 the user authorized
 M2 implementation and commit/push. On 2026-11-30 they authorized M0/M1 while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
@@ -376,18 +377,45 @@ All 37 saved studies re-import successfully; repeated core builds are byte-ident
 
 ### M5. Finish the general study workflow
 
-- [ ] Add editable ranges, pot, stacks/current wagers, board and per-seat/street
+- [x] Add editable ranges, pot, stacks/current wagers, board and per-seat/street
       sizes to the preserved UI; expose limitations rather than hidden defaults.
-- [ ] Preserve action cards, combo inspection, history, board navigation and
+- [x] Preserve action cards, combo inspection, history, board navigation and
       completed-line review without clearing the whole workspace after a hand.
-- [ ] Handle edited inputs, off-tree additions, missing/corrupt data and retries
+- [x] Handle edited inputs, off-tree additions, missing/corrupt data and retries
       without stale results, double-applied actions or fabricated values.
-- [ ] Make the new B path independent of the old 20bb manifest/depth restrictions.
-- [ ] Keep full-hand Practice on its old model and saved studies on their accepted
+- [x] Make the new B path independent of the old 20bb manifest/depth restrictions.
+- [x] Keep full-hand Practice on its old model and saved studies on their accepted
       bytes until a separately validated migration is requested.
 
 Exit: users can configure and explore complete studies; existing useful flows
 remain available and distinguishable from newly qualified results.
+
+M5 evidence (2026-12-04): [`workflow-m5-validation.json`](../../data/postflop/workflow-m5-validation.json)
+records the workflow checks. `PostflopStudy` owns session state behind a tested
+interface; the UI no longer coordinates independent copies of path/solve state.
+The [contract's M5 section](postflop-core-contract.md#m5-study-workflow) defines
+input invalidation, explicit revised-game sizing, verified-prefix recovery,
+future-card replacement, stale-message rejection and board-correct terminal
+review. Minimum-bet and optional unlimited-raise controls expose the remaining
+v1 factors. Display-only posterior scaling fixes broad-range combo inspection;
+positive support is no longer hidden by the old 0.1% cutoff.
+
+Actual-WASM workflow checks cover all streets and arbitrary 50/100bb roots
+without a model. Headless browser checks complete flop/turn/river lines, preserve
+later actions on card replacement without another solve, keep invalid suffixes
+visible after edits, recover from an unavailable worker asset, and release work
+on cancellation/refusal/mode changes. The usable-frame timer includes retained
+line checking; an artificial 400ms delivery delay verified that it stays pending
+until a usable result exists. Both themes, reduced motion and all four declared
+widths pass layout/keyboard checks. General solves work with old model APIs
+blocked; old full-hand study is loaded only when selected. Practice and saved
+playback remain functional. Rust/WASM and all model/corpus identities are unchanged.
+
+Final validation passes 597 regression tests (92 intentional opt-in skips),
+102 portable TS checks and 18 core Rust tests, standalone typecheck and both the
+full production build and final UI compile. All 37 immutable studies re-import
+and the four active model components verify. M6 resource failures remain exactly
+as documented by M4; M5 is not a new performance qualification.
 
 ### M6. Optimize and qualify the fixed workload
 
@@ -539,7 +567,7 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0–M4 are complete. M5's general study workflow is next;
-M6 performance qualification, new training and code retirement remain unstarted.
+Resume instruction: M0–M5 are complete. M6's measured optimization and performance
+qualification are next; new training and code retirement remain unstarted.
 Preserve the exact joint game, measured resource refusals and current runtime/
 artifact identities; do not interpret M4 pilots as passing the full timing matrix.

@@ -153,10 +153,10 @@ function ComboSquare({
   colors: Record<string, string>;
   showMetrics: boolean;
 }) {
-  const inactive = combo.isBlocked || combo.weight <= 0.001;
+  const inactive = combo.isBlocked || combo.weight <= 0;
   const status = combo.isBlocked
     ? 'Blocked by board'
-    : combo.weight <= 0.001
+    : combo.weight <= 0
       ? 'Not in range'
       : null;
   const ev = combo.ev === null ? 'unavailable' : `${combo.ev >= 0 ? '+' : ''}${combo.ev.toFixed(2)}bb`;

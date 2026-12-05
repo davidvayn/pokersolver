@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { exactRange, flopExample, initialRiverDraft, pathEventLabel, riverGame } from './study';
+import { addStudySize, exactRange, flopExample, initialRiverDraft, pathEventLabel, riverGame, riverStrategy, StudyInputError } from './study';
+import { testGame, testView } from './test-support';
+import { buildHandClassBreakdown } from '@/lib/combo-breakdown';
 describe('river editor input preservation', () => {
+  it('exposes minimum bets, unlimited raises and field-specific errors',()=>{
+    expect(riverGame({...initialRiverDraft,minBet:'0.25',maxRaises:''}).betting).toMatchObject({minBet:250,maxRaises:null});
+    for(const [key,value] of [['minBet','0'],['oopBet','0%'],['ipRaise','0bb'],['raises','65536'],['oopRange','wrong']] as const){try{riverGame({...initialRiverDraft,[key]:value});throw Error('accepted invalid input');}catch(e){expect(e).toBeInstanceOf(StudyInputError);expect((e as StudyInputError).field).toBe(key);}}
+  });
+  it('adds only one explicit seat/street size, with duplicate and grid limits',()=>{
+    const view=testView(testGame([0,5,10,23]));expect(addStudySize(initialRiverDraft,view,'66%')).toEqual({turnOopBet:'75%,66%'});
+    view.state.toAct=1;view.state.streetBets=[2000,0];expect(addStudySize(initialRiverDraft,view,'8bb')).toEqual({turnIpRaise:'100%,8bb'});
+    for(const text of ['100%','', '50%,75%'])expect(()=>addStudySize(initialRiverDraft,view,text)).toThrow();
+    expect(()=>addStudySize({...initialRiverDraft,turnIpRaise:'50%,75%,100%'},view,'150%')).toThrow();
+  });
+  it('preserves tiny positive combo support and only rescales display weights',()=>{
+    const game=testGame(),view=testView(game);view.rows[0].posteriorWeight=0.000001;
+    const node=riverStrategy(view),row=node.rows[0];expect(row.combos_data![0].weight).toBe(1);expect(row.actions[0].freq).toBe(1);expect(row.ev).toBe(5);
+    row.combos_data![0].weight=1e-8;expect(buildHandClassBreakdown(row.class,row,view.state.board).activeCombos).toBe(1);
+  });
   it('preserves exact/suit weights and rejects silent parser repairs', () => {
     expect(exactRange('AsKh:0.5')).toHaveLength(1); expect(exactRange('random')).toHaveLength(1326);
     for (const bad of ['AA:banana', 'AA:1x', 'AsAs', 'AA,AA', 'AA:2', 'AA:-1', 'AA:0.5:0.5', 'AAjunk', 'AKsfoo', 'AKx', 'TTs', 'TKs+', '']) expect(() => exactRange(bad), bad).toThrow();

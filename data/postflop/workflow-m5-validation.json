@@ -1,0 +1,55 @@
+{
+  "schema": "postflop-m5-workflow-validation-v1",
+  "date": "2026-12-04",
+  "scope": "General study workflow and transport integrity, not a new solver algorithm, training run, full-hand model release or M6 performance qualification",
+  "mathArtifactUnchangedFrom": "flop-m4-validation.json",
+  "wasmSha256": "0624f13b1777b5fd10e21d1024ca84b26ca5be4d5d42068949e65a40caa365d8",
+  "buildManifestSha256": "9ab5589086f9e42e706d487325cc598ef7fb1bdc835e60309891952df2dc00b7",
+  "automatedCoverage": [
+    "Input invalidation, retained valid prefixes/unapplied suffixes, stale callbacks and synchronous double-action guards",
+    "Future-card replacement with later actions retained, and actual preceding-decision review boards",
+    "Explicit off-tree size edits require a revised solve; duplicate/full grids fail without invalidating an unchanged strategy",
+    "Cancel/dispose, worker construction/crash/decode/postMessage errors, unchanged-input retries and overrun continuation",
+    "Schema/key/path validation, requested target/resource limits, quality totals/residuals, complete support, probability/EV arrays and chip conservation",
+    "Native/WASM existing exact audits plus real-WASM workflow checks from all three streets, 50/100bb roots, minimum bet and unlimited raises",
+    "Full-support relative combo-weight display and preservation of tiny positive support",
+    "Initial study renders without browser APIs, a worker, model requests or a fabricated strategy"
+  ],
+  "validation": {
+    "targetedWorkflowTests": {"passed": 45, "failed": 0},
+    "portableCore": {"command": "npm run test:postflop-core", "rustPassed": 18, "typescriptPassed": 102, "typescriptSkipped": 23, "failed": 0},
+    "fullRegression": {"command": "npm test -- --maxWorkers=1", "passed": 597, "skipped": 92, "failed": 0, "durationSeconds": 1494.81},
+    "typecheck": "passed",
+    "productionBuild": "npm run build passed, including four model components and all 37 immutable study re-imports. Final npx next build --webpack also passed after the last UI changes. Existing Edge Runtime deprecation warning only.",
+    "diffCheck": "passed"
+  },
+  "browser": {
+    "engine": "Task-owned local headless Chrome, muted audio, isolated temporary profile, loopback CDP",
+    "functionalFixtures": "Explicit narrow two-combo-per-seat examples; not the prespecified timing matrix and not a speed comparison",
+    "qualifiedExamples": [
+      {"street": "river", "nashConvBb": 0.02958, "targetBb": 0.05},
+      {"street": "river-after-pot-edit", "nashConvBb": 0.04016, "targetBb": 0.06},
+      {"street": "turn", "nashConvBb": 0.00815, "targetBb": 0.06},
+      {"street": "flop", "nashConvBb": 0.01091, "targetBb": 0.05}
+    ],
+    "checks": [
+      "General solver qualified with the old practice/model API URLs blocked; no model/resolve requests occurred",
+      "Adding 66% invalidated the prior result and required a fresh solve",
+      "A deliberately missing worker script failed and released computation; Retry solved the same inputs with the normal asset",
+      "After a pot edit, the check prefix restored and the unavailable old bet/fold stayed visible as not applied",
+      "Completed turn and flop lines, including non-all-in calls, both arrivals, folding and all-in showdown, retained history/grid",
+      "Changing river or turn kept later legal actions and the same frozen key, with no additional solve completion",
+      "A 400ms delay of genuine view delivery kept the usable-frame timer pending during restoration; it recorded 0.46s only after the line became usable",
+      "Terminal combo inspection/EV toggle used the actual closest decision board and remained keyboard accessible",
+      "Root-state errors linked to the full-raise field; duplicate-size errors linked to the open size editor",
+      "Cancellation and a 10548780160-byte projection refused at 536870912 bytes both left zero live solver workers; inputs/line remained",
+      "375/768/1024/1440px, both themes, reduced motion and no horizontal overflow",
+      "Switching to the lazy-loaded old full-hand study released the new worker; old resolve requests returned HTTP 200",
+      "Full-hand Practice fold/review and immutable saved-river action/feedback still worked"
+    ],
+    "errors": "No observed uncaught JavaScript exceptions. Planned missing-worker 404 and pre-existing favicon 404 are not solver failures.",
+    "cleanup": "Task-owned headless browsers closed; temporary profile removed; personal profiles/tabs untouched"
+  },
+  "preserved": "Rust mathematics, generated WASM/provenance, active model identities, all 37 saved-study definitions/serving bytes and CI triggers unchanged",
+  "remaining": "M6 heavy-tree runtime/memory optimization and repeated Mac/browser timing qualification. M4 resource misses remain; no full-hand approximate-GTO claim."
+}

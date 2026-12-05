@@ -9,7 +9,7 @@ experimental full-hand play and independently checked saved postflop studies.
   validated heads-up push/fold corpus.
 - **Practice:** a full-hand table using the pinned experimental 20bb policy,
   and `/practice/spots` for complete accepted conditional river/turn/flop games.
-- **Solver:** a browser-local general river solver with exact weighted ranges,
+- **Solver:** a browser-local general flop/turn/river solver with exact weighted ranges,
   configurable betting and frozen-policy NashConv qualification. The existing
   full-hand public-range study remains available as a separate mode.
 - **Stats:** local IndexedDB-backed EV-loss, confidence and weakness analysis.
@@ -19,9 +19,12 @@ experimental full-hand play and independently checked saved postflop studies.
 The [documentation map](docs/README.md) separates current behavior, evidence and
 the [approved general postflop plan](docs/solver/general-postflop-implementation-plan.md).
 The portable [postflop core](postflop-core/README.md) solves complete configured
-river games with native/WASM parity. Joint turn/flop solving remains later work;
-river quality does not certify the old full-hand policy. Existing Practice and
-accepted saved studies remain available and unchanged.
+continuations from any postflop street with native/WASM parity. Explore actions
+and future cards under one frozen policy, retain legal lines after input edits,
+and review completed lines. Adding a modeled size requires a fresh solve.
+Conditional-game quality does not certify the old full-hand policy. Heavy trees
+can still exceed the declared budget or ten-second goal; repeated performance
+qualification remains later work. Practice and saved studies remain unchanged.
 
 ## Run locally
 
@@ -52,7 +55,7 @@ vulnerabilities and runs only for pull requests or manual dispatch, not each pus
 
 Existing full-hand Solver/Practice compile and invoke a persistent native Rust
 process through Next.js. They need a Node host with child-process support and
-local read-only model files. The new general river mode runs locally in a browser
+local read-only model files. The general postflop mode runs locally in a browser
 WASM worker and needs no online solve, model/database lookup or paid compute.
 
 Saved studies load immutable static data and require no online solve or database.

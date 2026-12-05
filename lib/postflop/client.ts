@@ -1,4 +1,5 @@
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
+import { isKey, requireData, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
@@ -13,36 +14,57 @@ export class RiverClient {
   private key: string | null = null;
   private snapshot: RiverSnapshot | null = null;
   private request = 0;
+  private pending: { path: string[]; restore: boolean } | null = null;
+  private lastIteration = 0;
   private update: ((event: RiverUpdate) => void) | null = null;
   constructor(private factory: () => Port = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })) {}
   start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void) {
-    this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.update = update;
+    this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.pending = null; this.lastIteration = 0; this.update = update;
     const job = this.job;
     update({ kind: 'starting', jobId: job });
     try {
       const worker = this.factory(); this.worker = worker;
       worker.onmessage = (event: MessageEvent<RiverResponse>) => {
-        if (this.worker !== worker || event.data?.jobId !== job) return;
+        if (this.worker !== worker) return;
+        if (!Number.isSafeInteger(event.data?.jobId) || event.data.jobId <= 0) { this.fail('Unreadable postflop worker response'); return; }
+        if (event.data.jobId !== job) return;
         const message = event.data;
-        if (message.schemaVersion !== 1 || !['progress', 'complete', 'view', 'error'].includes(message.kind)) { this.fail('Unreadable river worker response'); return; }
-        if (message.gameKey !== null) {
-          if (!/^[a-f0-9]{64}$/.test(message.gameKey) || this.key && message.gameKey !== this.key) { this.fail('River game identity changed unexpectedly'); return; }
-          this.key = message.gameKey;
-        }
-        if ((message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) && message.requestId !== this.request) return;
-        if (message.kind === 'complete') {
-          const quality = message.snapshot?.quality;
-          if (!quality?.qualified || !Number.isFinite(quality.nashConvBb) || !Number.isFinite(quality.requestedTargetBb)
-            || quality.nashConvBb < 0 || quality.requestedTargetBb <= 0 || quality.nashConvBb > quality.requestedTargetBb
-            || !/^[a-f0-9]{64}$/.test(message.snapshot.strategyKey) || message.snapshot.gameKey !== this.key
-            || message.view?.gameKey !== this.key || message.view?.strategyKey !== message.snapshot.strategyKey) { this.fail('Unqualified or mismatched river snapshot'); return; }
-          this.snapshot = message.snapshot; this.clearTimer();
-        }
-        if (message.kind === 'view' && (!this.snapshot || message.view?.strategyKey !== this.snapshot.strategyKey || message.view?.gameKey !== this.key)) { this.fail('Stale river strategy view'); return; }
-        if (message.kind === 'error' && message.requestId === undefined) {
-          this.clearTimer(); worker.terminate(); this.worker = null;
-        }
-        update(message);
+        try {
+          requireData(message.schemaVersion === 1 && ['progress', 'complete', 'view', 'error'].includes(message.kind), 'worker message');
+          if (message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
+            requireData(Number.isSafeInteger(message.requestId) && message.requestId! > 0 && message.requestId! <= this.request, 'view request identity');
+            if (message.requestId !== this.request || !this.pending) return;
+          }
+          if (this.snapshot && (message.kind === 'progress' || message.kind === 'complete')) return;
+          requireData(message.gameKey === null ? message.kind === 'error' && this.key === null : isKey(message.gameKey) && (!this.key || message.gameKey === this.key), 'game identity changed');
+          if (message.gameKey !== null) this.key = message.gameKey;
+          if (message.kind === 'progress') {
+            requireData(Number.isSafeInteger(message.iterations) && message.iterations >= this.lastIteration && message.iterations <= 10_000_000, 'iteration count');
+            this.lastIteration = message.iterations;
+            validateRuntime(message.runtime);
+            if (message.snapshot !== null) { validateSnapshot(message.snapshot, game, options); requireData(message.snapshot.gameKey === this.key && message.snapshot.iterations === message.iterations, 'progress identity'); }
+          } else if (message.kind === 'complete') {
+            validateSnapshot(message.snapshot, game, options, true); validateRuntime(message.runtime);
+            requireData(message.snapshot.gameKey === this.key, 'snapshot game');
+            validateView(message.view, game, message.snapshot, []);
+            this.snapshot = message.snapshot; this.clearTimer();
+          } else if (message.kind === 'view') {
+            requireData(this.snapshot && this.pending, 'view before completion');
+            validateView(message.view, game, this.snapshot, this.pending.path, this.pending.restore);
+            if (message.view.state.phase !== 'decision') {
+              requireData(message.review && message.review.state.phase === 'decision' && message.review.path.length < message.view.path.length, 'missing preceding decision');
+              validateView(message.review, game, this.snapshot, message.view.path.slice(0,message.review.path.length));
+            }
+            this.pending = null;
+          } else {
+            requireData(typeof message.message === 'string' && message.message.length > 0, 'error details');
+            if (message.requestId === undefined) {
+              this.clearTimer(); worker.terminate(); this.worker = null; this.snapshot = null;
+            }
+            this.pending = null;
+          }
+          update(message);
+        } catch (error) { this.fail(error instanceof Error ? error.message : String(error)); }
       };
       worker.onerror = (event) => { event.preventDefault(); if (this.worker === worker) this.fail(event.message || 'River worker failed'); };
       worker.onmessageerror = () => { if (this.worker === worker) this.fail('River worker returned an unreadable message'); };
@@ -50,19 +72,22 @@ export class RiverClient {
       worker.postMessage({ schemaVersion: 1, kind: 'start', jobId: job, game, options } satisfies RiverRequest);
     } catch (error) { this.fail(String(error)); }
   }
-  view(path: string[]) {
-    if (!this.worker || !this.snapshot) throw new Error('No qualified river snapshot');
-    this.worker.postMessage({ schemaVersion: 1, kind: 'view', jobId: this.job, strategyKey: this.snapshot.strategyKey, requestId: ++this.request, path } satisfies RiverRequest);
+  view(path: string[], restore = false) {
+    if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
+    if (!validPath(path)) throw new Error('Invalid study path');
+    this.pending = { path: [...path], restore };
+    try { this.worker.postMessage({ schemaVersion: 1, kind: 'view', jobId: this.job, strategyKey: this.snapshot.strategyKey, requestId: ++this.request, path, restore } satisfies RiverRequest); }
+    catch (error) { this.fail(String(error)); }
   }
   private clearTimer() { if (this.timer !== null) clearTimeout(this.timer); this.timer = null; }
   private fail(message: string) {
     const notify = this.update; const jobId = this.job; const gameKey = this.key;
-    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null;
+    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.pending = null;
     notify?.({ schemaVersion: 1, kind: 'error', jobId, gameKey, message });
   }
   cancel() {
     const active = this.worker !== null;
-    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null;
+    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.pending = null;
     if (active) this.update?.({ kind: 'cancelled', jobId: this.job });
     this.update = null;
   }
