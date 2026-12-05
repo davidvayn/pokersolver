@@ -1,6 +1,7 @@
 //! Complete exact-card postflop DCFR. Each public history and private combo has its
 //! own row. The average policy is frozen before evaluating or serving it.
 mod kernel;
+mod scratch;
 mod tree;
 mod view;
 use crate::{
@@ -89,6 +90,7 @@ pub struct RiverSolve {
     snapshot: Option<Snapshot>,
     options: SolveOptions,
     geometry_nodes: u64,
+    scratch: Vec<scratch::Frame>,
 }
 impl RiverSolve {
     pub fn from_json(json: &str) -> Result<Self, CoreError> {
@@ -153,6 +155,14 @@ impl RiverSolve {
                         + (game.spec.ranges[0].len() + game.spec.ranges[1].len()) as u64
                             * (4096 + if flop { contexts * 24 } else { 0 }),
                 )
+            })
+            // Worst-case bounded-depth traversal storage (training plus one
+            // simultaneous evaluation workspace). At most 16 configured sizes,
+            // all-in and fold/call: 19 actions. The concrete pool is much smaller.
+            .and_then(|v| {
+                v.checked_add(
+                    2 * 129 * 22 * 8 * game.spec.ranges.iter().map(Vec::len).max().unwrap() as u64,
+                )
             });
         let Some(estimate) = estimate.filter(|_| census.complete) else {
             return Err(invalid(
@@ -187,6 +197,7 @@ impl RiverSolve {
             v.resize(cells, 0.0);
             Ok(v)
         };
+        let scratch = scratch::frames(&nodes, game.spec.ranges.iter().map(Vec::len).max().unwrap());
         Ok(Self {
             game,
             nodes,
@@ -201,6 +212,7 @@ impl RiverSolve {
             snapshot: None,
             options,
             geometry_nodes: census.visited_histories,
+            scratch,
         })
     }
     pub fn game_key(&self) -> &str {
@@ -220,8 +232,16 @@ impl RiverSolve {
     fn priors(&self, p: usize) -> Vec<f64> {
         self.game.spec.ranges[p].iter().map(|r| r.weight).collect()
     }
-    fn normalize_nodes(nodes: &[Node], g: &ValidatedGame, source: &[f64], out: &mut [f64]) {
-        for n in nodes.iter().filter(|n| n.state.phase == Phase::Decision) {
+    fn normalize_nodes(
+        nodes: &[Node],
+        g: &ValidatedGame,
+        source: &[f64],
+        out: &mut [f64],
+        actor: Option<u8>,
+    ) {
+        for n in nodes.iter().filter(|n| {
+            n.state.phase == Phase::Decision && (actor.is_none() || n.state.to_act == actor)
+        }) {
             let count = n.actions.len();
             let rows = g.spec.ranges[n.state.to_act.unwrap() as usize].len();
             for h in 0..rows {
@@ -253,14 +273,29 @@ impl RiverSolve {
             ));
         }
         self.snapshot = None;
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let mut value = vec![0.0; self.game.spec.ranges.iter().map(Vec::len).max().unwrap()];
+        let priors = [self.priors(0), self.priors(1)];
+        let ones = vec![1.0; value.len()];
         for _ in 0..count {
             for p in 0..2 {
-                Self::normalize_nodes(&self.nodes, &self.game, &self.regrets, &mut self.policy);
+                // The first traversal updates only seat 0's regrets. Seat 1's
+                // already-normalized rows are bit-identical until its own walk;
+                // neither discounting nor another check occurs between these.
+                Self::normalize_nodes(
+                    &self.nodes,
+                    &self.game,
+                    &self.regrets,
+                    &mut self.policy,
+                    if p == 0 { None } else { Some(0) },
+                );
                 self.train(
                     0,
                     p,
-                    &vec![1.0; self.game.spec.ranges[p].len()],
-                    &self.priors(1 - p),
+                    &ones[..priors[p].len()],
+                    &priors[1 - p],
+                    &mut value[..priors[p].len()],
+                    &mut scratch,
                 );
             }
             self.iterations += 1;
@@ -270,169 +305,262 @@ impl RiverSolve {
             let avg = (t / (t + 1.0)).powi(2);
             discount(&mut self.regrets, &mut self.average, pos, avg);
         }
+        self.scratch = scratch;
         Ok(())
     }
-    fn train(&mut self, id: usize, p: usize, own: &[f64], opponent: &[f64]) -> Vec<f64> {
+    fn train(
+        &mut self,
+        id: usize,
+        p: usize,
+        own: &[f64],
+        opponent: &[f64],
+        value: &mut [f64],
+        scratch: &mut [scratch::Frame],
+    ) {
+        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
+        let next_own = &mut frame.own[..own.len()];
+        let next_other = &mut frame.other[..opponent.len()];
+        value.fill(0.0);
+        // Regret uses opponent reach; averaging uses own reach. Neither alone
+        // permits skipping a training subtree. Exact zeros in BOTH do: every
+        // descendant contribution is zero, with no epsilon/range/action pruning.
+        if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
+            return;
+        }
         let n = &self.nodes[id];
         if n.state.phase == Phase::Chance {
-            let mut value = vec![0.0; own.len()];
+            let child_value = &mut frame.children[..own.len()];
             for a in 0..n.children.len() {
                 let child = self.nodes[id].children[a];
                 let kernel = self.kernel(self.nodes[child].context);
-                let next_own: Vec<_> = own
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| if kernel.valid[p][h] { *w } else { 0.0 })
-                    .collect();
+                for (h, w) in own.iter().enumerate() {
+                    next_own[h] = if kernel.valid[p][h] { *w } else { 0.0 };
+                }
                 // Exactly 45 turns / 44 rivers per compatible private deal.
                 // Mask both holdings, but apply chance probability only once.
-                let next_other: Vec<_> = opponent
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| {
-                        if kernel.valid[1 - p][h] {
-                            w / (48 - self.nodes[id].state.board.len()) as f64
-                        } else {
-                            0.0
-                        }
-                    })
-                    .collect();
-                let v = self.train(child, p, &next_own, &next_other);
+                for (h, w) in opponent.iter().enumerate() {
+                    next_other[h] = if kernel.valid[1 - p][h] {
+                        w / (48 - self.nodes[id].state.board.len()) as f64
+                    } else {
+                        0.0
+                    };
+                }
+                self.train(child, p, next_own, next_other, child_value, tail);
                 for h in 0..value.len() {
-                    value[h] += v[h];
+                    value[h] += child_value[h];
                 }
             }
-            return value;
+            return;
         }
         if n.state.phase != Phase::Decision {
-            return self.kernel(n.context).values(
+            self.kernel(n.context).values_into(
                 p,
                 opponent,
                 n.payoffs[p],
                 n.state.phase == Phase::Showdown,
+                value,
+                &mut frame.masses[..own.len()],
             );
+            return;
         }
         let actor = n.state.to_act.unwrap() as usize;
         let actions = n.children.len();
         let offset = n.offset;
-        let mut value = vec![0.0; own.len()];
         if actor == p {
-            let mut children = Vec::with_capacity(actions);
+            let children = &mut frame.children[..actions * own.len()];
             for a in 0..actions {
-                let reach: Vec<_> = own
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| w * self.policy[offset + h * actions + a])
-                    .collect();
-                let child = self.train(self.nodes[id].children[a], p, &reach, opponent);
+                for (h, w) in own.iter().enumerate() {
+                    next_own[h] = w * self.policy[offset + h * actions + a];
+                }
+                let child = &mut children[a * own.len()..(a + 1) * own.len()];
+                self.train(
+                    self.nodes[id].children[a],
+                    p,
+                    next_own,
+                    opponent,
+                    child,
+                    tail,
+                );
                 for h in 0..own.len() {
                     let sigma = self.policy[offset + h * actions + a];
                     value[h] += sigma * child[h];
                     self.average[offset + h * actions + a] += own[h] * sigma;
                 }
-                children.push(child);
             }
-            for (a, child) in children.iter().enumerate() {
+            for (a, child) in children.chunks(own.len()).enumerate() {
                 for h in 0..own.len() {
                     self.regrets[offset + h * actions + a] += child[h] - value[h];
                 }
             }
         } else {
+            let child = &mut frame.children[..own.len()];
             for a in 0..actions {
-                let reach: Vec<_> = opponent
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| w * self.policy[offset + h * actions + a])
-                    .collect();
-                let child = self.train(self.nodes[id].children[a], p, own, &reach);
+                for (h, w) in opponent.iter().enumerate() {
+                    next_other[h] = w * self.policy[offset + h * actions + a];
+                }
+                self.train(self.nodes[id].children[a], p, own, next_other, child, tail);
                 for h in 0..own.len() {
                     value[h] += child[h];
                 }
             }
         }
+    }
+    pub(super) fn evaluate(&self, id: usize, p: usize, opponent: &[f64]) -> Vec<f64> {
+        let mut scratch = scratch::evaluation(&self.scratch);
+        let mut value = vec![0.0; self.game.spec.ranges[p].len()];
+        self.evaluate_into(id, p, opponent, None, &mut value, &mut scratch);
         value
     }
-    pub(super) fn evaluate(&self, id: usize, p: usize, opponent: &[f64], best: bool) -> Vec<f64> {
+    fn evaluate_into(
+        &self,
+        id: usize,
+        p: usize,
+        opponent: &[f64],
+        mut response: Option<&mut [f64]>,
+        value: &mut [f64],
+        scratch: &mut [scratch::EvalFrame],
+    ) {
+        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
+        let reach = &mut frame.other[..opponent.len()];
+        let child_value = &mut frame.child[..value.len()];
+        let child_response = &mut frame.response[..value.len()];
+        let certifying = response.is_some();
+        value.fill(0.0);
+        if let Some(b) = response.as_deref_mut() {
+            b.fill(0.0);
+        }
+        if opponent.iter().all(|w| *w == 0.0) {
+            return;
+        }
         let n = &self.nodes[id];
         if n.state.phase == Phase::Chance {
-            let mut value = vec![0.0; self.game.spec.ranges[p].len()];
             for &child in &n.children {
                 let kernel = self.kernel(self.nodes[child].context);
-                let reach: Vec<_> = opponent
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| {
-                        if kernel.valid[1 - p][h] {
-                            w / (48 - n.state.board.len()) as f64
-                        } else {
-                            0.0
-                        }
-                    })
-                    .collect();
-                let v = self.evaluate(child, p, &reach, best);
+                for (h, w) in opponent.iter().enumerate() {
+                    reach[h] = if kernel.valid[1 - p][h] {
+                        w / (48 - n.state.board.len()) as f64
+                    } else {
+                        0.0
+                    };
+                }
+                self.evaluate_into(
+                    child,
+                    p,
+                    reach,
+                    if certifying {
+                        Some(&mut child_response[..])
+                    } else {
+                        None
+                    },
+                    child_value,
+                    tail,
+                );
                 for h in 0..value.len() {
-                    value[h] += v[h];
+                    value[h] += child_value[h];
+                }
+                if let Some(b) = response.as_deref_mut() {
+                    for h in 0..b.len() {
+                        b[h] += child_response[h];
+                    }
                 }
             }
-            return value;
+            return;
         }
         if n.state.phase != Phase::Decision {
-            return self.kernel(n.context).values(
+            self.kernel(n.context).values_into(
                 p,
                 opponent,
                 n.payoffs[p],
                 n.state.phase == Phase::Showdown,
+                value,
+                &mut frame.masses[..value.len()],
             );
+            if let Some(b) = response {
+                b.copy_from_slice(value);
+            }
+            return;
         }
         let actor = n.state.to_act.unwrap() as usize;
         let count = n.actions.len();
-        let mut value = vec![
-            if actor == p && best {
-                f64::NEG_INFINITY
-            } else {
-                0.0
-            };
-            self.game.spec.ranges[p].len()
-        ];
+        if actor == p {
+            if let Some(b) = response.as_deref_mut() {
+                b.fill(f64::NEG_INFINITY);
+            }
+        }
         for (a, &child) in n.children.iter().enumerate() {
-            let reach = if actor == p {
-                opponent.to_vec()
+            if actor == p {
+                self.evaluate_into(
+                    child,
+                    p,
+                    opponent,
+                    if certifying {
+                        Some(&mut child_response[..])
+                    } else {
+                        None
+                    },
+                    child_value,
+                    tail,
+                );
             } else {
-                opponent
-                    .iter()
-                    .enumerate()
-                    .map(|(h, w)| w * self.policy[n.offset + h * count + a])
-                    .collect()
-            };
-            let v = self.evaluate(child, p, &reach, best);
+                for (h, w) in opponent.iter().enumerate() {
+                    reach[h] = w * self.policy[n.offset + h * count + a];
+                }
+                self.evaluate_into(
+                    child,
+                    p,
+                    reach,
+                    if certifying {
+                        Some(&mut child_response[..])
+                    } else {
+                        None
+                    },
+                    child_value,
+                    tail,
+                );
+            }
             for h in 0..value.len() {
-                if actor == p && best {
-                    value[h] = value[h].max(v[h]);
-                } else {
-                    value[h] += v[h]
-                        * if actor == p {
-                            self.policy[n.offset + h * count + a]
-                        } else {
-                            1.0
-                        };
+                value[h] += child_value[h]
+                    * if actor == p {
+                        self.policy[n.offset + h * count + a]
+                    } else {
+                        1.0
+                    };
+            }
+            if let Some(b) = response.as_deref_mut() {
+                for h in 0..b.len() {
+                    if actor == p {
+                        b[h] = b[h].max(child_response[h]);
+                    } else {
+                        b[h] += child_response[h];
+                    }
                 }
             }
         }
-        value
     }
     pub fn check(&mut self) -> Result<Snapshot, CoreError> {
         if self.iterations == 0 {
             return Err(invalid("unfinished", "no trained average policy exists"));
         }
-        Self::normalize_nodes(&self.nodes, &self.game, &self.average, &mut self.policy);
+        Self::normalize_nodes(
+            &self.nodes,
+            &self.game,
+            &self.average,
+            &mut self.policy,
+            None,
+        );
         let mut profile = [0.0; 2];
         let mut br = [0.0; 2];
         let mut residual = 0.0f64;
         for p in 0..2 {
             let prior = self.priors(p);
             let other = self.priors(1 - p);
-            let v = self.evaluate(0, p, &other, false);
-            let b = self.evaluate(0, p, &other, true);
+            // Both recurrences have identical opponent reach at every leaf.
+            // Share terminal kernels, but keep profile expectation and own-hand
+            // information-set maximization separate, in the same sum order.
+            let mut v = vec![0.0; prior.len()];
+            let mut b = vec![0.0; prior.len()];
+            let mut scratch = scratch::evaluation(&self.scratch);
+            self.evaluate_into(0, p, &other, Some(&mut b), &mut v, &mut scratch);
             profile[p] =
                 v.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
             br[p] =
@@ -547,6 +675,7 @@ fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
 }
 #[cfg(test)]
 mod tests {
+    use super::*;
     #[test]
     fn dcfr_discounts_both_signs_and_average() {
         let mut r = [4.0, -4.0];
@@ -554,5 +683,37 @@ mod tests {
         super::discount(&mut r, &mut a, 0.75, 0.25);
         assert_eq!(r, [3.0, -2.0]);
         assert_eq!(a, [0.5, 1.5]);
+    }
+    #[test]
+    fn zero_reach_skip_requires_both_regret_and_averaging_contributions_to_vanish() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let game: GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        for (own_zero, other_zero) in [(true, true), (true, false), (false, true)] {
+            let mut solve = RiverSolve::new(game.clone(), SolveOptions::default()).unwrap();
+            RiverSolve::normalize_nodes(
+                &solve.nodes,
+                &solve.game,
+                &solve.regrets,
+                &mut solve.policy,
+                None,
+            );
+            let own = vec![if own_zero { 0.0 } else { 1.0 }; solve.game.spec.ranges[0].len()];
+            let other = if other_zero {
+                vec![0.0; solve.game.spec.ranges[1].len()]
+            } else {
+                solve.priors(1)
+            };
+            let mut value = vec![f64::NAN; own.len()];
+            let mut scratch = std::mem::take(&mut solve.scratch);
+            solve.train(0, 0, &own, &other, &mut value, &mut scratch);
+            assert!(value.iter().all(|v| v.is_finite()));
+            assert_eq!(solve.average.iter().any(|v| *v != 0.0), !own_zero);
+            assert_eq!(solve.regrets.iter().any(|v| *v != 0.0), !other_zero);
+            if other_zero {
+                assert!(value.iter().all(|v| *v == 0.0));
+            }
+        }
     }
 }

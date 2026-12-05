@@ -2,14 +2,16 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0–M5 complete; M6 not started**. On
+Status: **M0–M6 implementation/assessment complete, with documented performance
+misses; full-workload timing qualification has not passed**. On 2026-12-05 the user
+authorized M6. On
 2026-12-04 the user authorized M5 and commit/push. On 2026-12-03 they authorized
 M4. On 2026-12-02 the user authorized M3.
 On 2026-12-01 the user authorized
 M2 implementation and commit/push. On 2026-11-30 they authorized M0/M1 while preserving Practice and
 saved studies. Documentation cleanup was approved on 2026-11-29. See the
 [frozen core contract](postflop-core-contract.md) for M0 fixtures, reference-host
-facts, betting/EV conventions and the unmeasured 24-case timing matrix.
+facts, betting/EV conventions and the prespecified 24-case timing matrix.
 
 This is the forward plan for the newly agreed general study tool. Older neural,
 rake and experiment plans are historical context, not parallel work queues.
@@ -419,19 +421,67 @@ as documented by M4; M5 is not a new performance qualification.
 
 ### M6. Optimize and qualify the fixed workload
 
-- [ ] Profile expensive operations and remove redundant computation first.
-- [ ] Run matched short pilots for layout, cache, SIMD and parallel changes.
-- [ ] Compare any external engine under identical inputs, quality definitions,
+- [x] Profile expensive operations and remove redundant computation first.
+- [x] Run matched short pilots for layout, cache, SIMD and parallel changes.
+- [x] Compare any external engine under identical inputs, quality definitions,
       compiler settings and hardware before claiming a clear improvement.
-- [ ] Prefer our own mathematics; adopt dependencies/code only with a demonstrated
+      Not invoked: no external engine or comparative speed claim was adopted.
+- [x] Prefer our own mathematics; adopt dependencies/code only with a demonstrated
       benefit and an explicit compatible licensing decision. Do not silently
       change the project's MIT licensing because a reference is AGPL.
-- [ ] Run repeated Mac/browser timing qualification only after cheap correctness
+- [x] Run repeated Mac/browser timing qualification only after cheap correctness
       and performance pilots justify its cost. Include all frozen suite cases.
-- [ ] Report quality, per-case latency distribution, memory and coverage together.
+- [x] Report quality, per-case latency distribution, memory and coverage together.
 
 Exit: demonstrate the agreed per-configuration timing goal, or document concrete
 misses and their causes. A quality failure is never converted into a speed pass.
+
+**M6 assessment, 2026-12-05:** [measured evidence](../../data/postflop/performance-m6-validation.json)
+and [reproduction](../../postflop-core/README.md#m6-performance-evidence).
+Native profiling identified allocator churn and repeated exact terminal work.
+Reusable depth scratch, tied-rank marginal reuse, exact-zero shortcuts and one
+redundant normalization removal preserve the f64 policy fingerprints. Profile
+and best-response recurrences now share leaf calculations, retaining separate
+expectation/maximization and the independent response checks. Exact frozen-path
+view reuse is bounded; no ranges, action grids or requested targets change.
+
+Matched short WASM training is 12–28% faster across the three probes;
+qualification is roughly one-third faster. These are fixed-work measurements,
+not claims of stronger strategies. A preliminary single-case SIMD probe was
+inconclusive and was not adopted. Two native processes improved independent-job
+throughput, not single-solve latency; browser threading was not introduced.
+
+All 24 unchanged configurations remain visible: 16 pass requested NashConv;
+8 are refused by the exact-layout conservative 2GB projection. Thirteen frozen
+cases complete all 30 fresh-worker trials below ten seconds (p90 0.008–6.178s).
+Flop-trips, turn-two-tone and turn-paired remain slow at approximately 13.2s,
+23.2s and 27.4s in the final pilot. The separate 18-combo `narrow-open` pilot
+misses the repeated goal at p90 10.295s (12/30 within ten seconds); it is not the
+broader UI flop example. Known slow/refused cases are not repeated merely to
+inflate sample counts. The full-workload speed/memory goal **does not pass**.
+
+Worker timing includes startup through delivery but excludes form/React rendering;
+it is not full-app qualification. The actual default river UI separately passes
+30 keyboard-driven form-to-usable-frame trials at p90 50ms. Cold-browser and
+production-build timing are not qualified. Confidence intervals and these scope
+limits stay in the evidence; 30 successes are not population-percentile proof.
+Sampled task-owned Chrome RSS peaks at 1.415GB, distinct from allocator/WASM
+high-water and not a guaranteed physical-memory bound. Headless checks cover
+all declared widths/themes, reduced motion, terminal review, card replacement,
+overrun continuation, real cancellation and preserved legacy/accepted paths.
+
+The remaining causes are concrete: private-combo × ordered-public-history ×
+action f64 tables refuse large games before allocation, and repeated full-tree
+training still dominates slower fitting cases. Cache/allocator fixes do not remove
+those products. Further work needs measured exact-layout/algorithm improvements,
+not unreported grid/range reductions or more blind iterations. M6 exits under its
+documented-misses criterion; it is not universal ten-second or full-hand GTO release.
+
+Final checks pass: 601 regression tests (99 intentional opt-in skips), 107
+portable checks, 20 core Rust and 510 legacy Rust tests (62 legacy ignored),
+standalone typecheck, production build and resolver build-trace verification.
+All 37 saved studies and four pinned model components verify unchanged.
+Regenerating the WASM and build manifest produces byte-identical artifacts.
 
 ### M7. Consolidate documentation and retire obsolete paths
 
@@ -567,7 +617,8 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0–M5 are complete. M6's measured optimization and performance
-qualification are next; new training and code retirement remain unstarted.
+Resume instruction: M0–M6 implementation/assessment are complete. The full timing
+workload is not qualified; consult M6's explicit misses before further speed work.
+New training and code retirement remain unstarted.
 Preserve the exact joint game, measured resource refusals and current runtime/
 artifact identities; do not interpret M4 pilots as passing the full timing matrix.

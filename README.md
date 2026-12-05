@@ -24,7 +24,9 @@ and future cards under one frozen policy, retain legal lines after input edits,
 and review completed lines. Adding a modeled size requires a fresh solve.
 Conditional-game quality does not certify the old full-hand policy. Heavy trees
 can still exceed the declared budget or ten-second goal; repeated performance
-qualification remains later work. Practice and saved studies remain unchanged.
+measurements and remaining misses are recorded in the
+[M6 assessment](data/postflop/performance-m6-validation.json). That record is not
+blanket full-app timing qualification. Practice and saved studies remain unchanged.
 
 ## Run locally
 

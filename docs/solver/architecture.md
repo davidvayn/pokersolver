@@ -1,9 +1,12 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-04. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-05. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
-heavy-tree optimization and repeated performance qualification remain later work.
+M6 reuses traversal/qualification work and exact frozen views. Its
+[performance assessment](../../data/postflop/performance-m6-validation.json) keeps
+heavy-tree memory refusals and latency misses explicit; full-workload timing
+qualification has not passed.
 
 ## Distinct strategy paths
 

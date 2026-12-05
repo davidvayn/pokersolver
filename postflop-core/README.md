@@ -132,3 +132,58 @@ broad open-tree pilots and the unchanged full-support short-facing M0 case.
 All eight original flop cases remain visible, including memory refusals and an
 unmeasured fitting case. The accepted broad pilot exceeds ten seconds; these
 results do not establish M6's whole-browser memory or repeated latency target.
+
+## M6 performance evidence
+
+Traversal scratch is reused by depth, including mandatory frozen-policy profile/
+best-response checks. Both checks share identical opponent reach and terminal
+kernels, retaining separate policy-expectation and best-response recurrences.
+Terminal kernels reuse tied-rank card marginals. Only the
+changed seat is renormalized between alternating traversals. Exact-zero training
+subtrees are skipped only when **both** own averaging reach and opponent
+counterfactual reach vanish; a zero in either one alone is insufficient. These
+changes retain the f64 algorithm, arithmetic order, action tree and reference
+policy fingerprints. Numerical tests include sparse/tied/blocked ranges and
+zero-reach cases.
+
+The worker reuses identical frozen continuation JSON through a bounded LRU;
+identity, invalidation and quota semantics are specified in the
+[core contract](../docs/solver/postflop-core-contract.md#m2-river-policy-and-browser-session).
+
+Opt-in probes (outside normal CI):
+
+```bash
+# Save the old release binary before rebuilding a candidate; use the same host.
+POSTFLOP_PERFORMANCE=1 POSTFLOP_BASELINE_NATIVE=/absolute/path/to/old/river POSTFLOP_PERFORMANCE_REPORT=/tmp/poker-m6-native-final.json npx vitest run lib/postflop/performance.benchmark.test.ts --maxWorkers=1
+# Measure one scalar/SIMD artifact per separate process. No concurrent compiles.
+POSTFLOP_PERFORMANCE=1 POSTFLOP_WASM_PILOT_REPORT=/tmp/poker-m6-wasm-candidate-final.json npx vitest run lib/postflop/performance.benchmark.test.ts --maxWorkers=1
+# Export all 24 original cases plus explicitly named smaller flop pilots.
+POSTFLOP_PERFORMANCE=1 POSTFLOP_FIXTURES_PATH=/tmp/poker-m6-fixtures.json npx vitest run lib/postflop/performance.benchmark.test.ts --maxWorkers=1
+```
+
+`POSTFLOP_WASM_PATH` selects a separately built probe artifact. The native pair
+probe alternates AB/BA order and requires identical frozen policy/quality for
+identical updates. Short probes deliberately may not qualify NashConv. The
+optional `POSTFLOP_THROUGHPUT_REPORT` measures independent two-process work; it
+does not claim a faster single solve or introduce browser threads.
+`POSTFLOP_VIEW_CACHE_REPORT` compares repeated exact view reads with and without
+the primed cache, independently of fresh solving and UI delivery.
+
+For browser measurements, use the repository's isolated headless Chrome rules.
+Load `scripts/postflop/browser-benchmark.js` through browser-harness CDP in the
+Solver tab, and call `postflopBrowserBenchmark` with the exported fixtures,
+options and the actual worker URL observed after a normal UI solve. Transfer
+large JSON in <=12KB chunks to respect the harness IPC line limit. The function
+runs fresh workers serially; inspect `postflopBrowserSummary()` for progress and
+`postflopBenchmarkReport` for results. It measures worker construction through
+result delivery, **not** form parsing or React's first usable frame. Measure the
+UI's own form-to-frame timer separately. A measurement cap terminates that
+benchmark worker and records an unqualified limit, not a solver quality pass.
+
+Use >=30 repeats before claiming even an empirical per-case latency result;
+report uncertainty and keep refusals/slow cases visible. The low-frequency
+`scripts/postflop/browser-memory.mjs ROOT_PID OUTPUT_JSON [SAMPLES]` samples only
+the task-owned Chrome process tree. RSS sums count shared pages repeatedly and
+can miss between-sample peaks; they are distinct from allocator/WASM diagnostics.
+All timing runs are serial with no competing compiles/tests. No foreign engine,
+license change, precision reduction or silent grid/range reduction is involved.

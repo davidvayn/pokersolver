@@ -103,7 +103,7 @@ impl RiverSolve {
             let action_values: Vec<_> = n
                 .children
                 .iter()
-                .map(|&child| self.evaluate(child, p, &reach[1 - p], false))
+                .map(|&child| self.evaluate(child, p, &reach[1 - p]))
                 .collect();
             for h in 0..reach[p].len() {
                 if !kernel.valid[p][h] {
@@ -146,7 +146,7 @@ impl RiverSolve {
             }
         } else if joint > 0.0 && n.state.phase != Phase::Chance {
             terminal = Some(std::array::from_fn(|p| {
-                self.evaluate(id, p, &reach[1 - p], false)
+                self.evaluate(id, p, &reach[1 - p])
                     .iter()
                     .zip(&reach[p])
                     .map(|(v, w)| v * w)

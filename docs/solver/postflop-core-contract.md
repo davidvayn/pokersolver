@@ -162,6 +162,15 @@ Cancel/replacement/unmount destroy the actual worker/WASM instance. The main-thr
 ten-second warning continues solving at unchanged quality; it is not a deadline.
 Construction, checks and each bounded update remain interruptible by termination.
 
+M6 reuses bounded traversal scratch and skips only mathematically exact-zero
+work, retaining the f64 policy identities and quality definition. A session-local
+worker cache may reuse an identical frozen game/policy/ordered-path view. Its
+UTF-16 payload/key quota is at most 8MiB (also capped at 1/64 of the explicit
+working budget); it is separate from WASM allocator diagnostics and is released
+on worker termination. Cache misses and oversized entries use the exact core;
+errors and unavailable values never become cached strategies. This is not a
+cross-game approximate continuation oracle.
+
 An explicit conservative working-memory projection is enforced before table
 allocation. Default is 512MiB, with typed refusal rather than game pruning. Actual
 allocator high-water and WASM linear-memory measurements remain separate from

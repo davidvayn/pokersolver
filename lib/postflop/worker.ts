@@ -1,6 +1,7 @@
 import init, { RiverSession, postflop_allocation_stats, postflop_reset_allocation_peak } from './pkg/postflop_core.js';
 import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
+import { FrozenViews } from './frozen-views';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
 // replacement or unmount, including during synchronous WASM preparation/checks.
@@ -13,6 +14,8 @@ let memory: WebAssembly.Memory;
 let iteration = 0;
 let lastProgress = 0;
 let lastDecision: RiverView | null = null;
+let views: FrozenViews | null = null;
+let viewQuota = 0;
 const phases: SolvePhases = { assetInitializationMs: 0, preparationMs: 0, trainingMs: 0, qualificationMs: 0, firstViewMs: 0 };
 const send = (message: RiverResponse) => self.postMessage(message);
 // MessageChannel yields without the nested-timer 4ms clamp, while allowing
@@ -34,7 +37,8 @@ function advance() {
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.check()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot?.quality.qualified) {
       strategyKey = snapshot.strategyKey;
-      mark = performance.now(); const view: RiverView = JSON.parse(session!.view(strategyKey, '[]')); phases.firstViewMs = performance.now() - mark;
+      views = new FrozenViews(gameKey!, strategyKey, (key,path) => session!.view(key,path), viewQuota);
+      mark = performance.now(); const view = views.read(strategyKey, []); phases.firstViewMs = performance.now() - mark;
       lastDecision = view;
       send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
       return;
@@ -55,7 +59,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
   if (request.kind === 'view') {
     if (request.jobId !== jobId || !session || !strategyKey) return;
     try {
-      const read = (path: string[]): RiverView => JSON.parse(session!.view(request.strategyKey, JSON.stringify(path)));
+      const read = (path: string[]): RiverView => views!.read(request.strategyKey, path);
       const view = restoreStudyLine(read, request.path, request.restore);
       const review = reviewStudyLine(read, view, lastDecision);
       lastDecision = view.state.phase === 'decision' ? view : review!;
@@ -71,6 +75,9 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
     let mark = performance.now(); const wasm = await init(); memory = wasm.memory; phases.assetInitializationMs = performance.now() - mark; postflop_reset_allocation_peak();
     mark = performance.now();
     session = new RiverSession(JSON.stringify({ game: request.game, options: request.options }));
+    // Keep navigation reuse small; this quota is separate from WASM allocation
+    // diagnostics and is released with the task-owned worker on replacement.
+    viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));
     phases.preparationMs = performance.now() - mark;
     gameKey = session.game_key();
     send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });

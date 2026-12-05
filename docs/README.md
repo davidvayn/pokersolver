@@ -4,8 +4,9 @@
 
 - **Next solver:** [general postflop implementation plan](solver/general-postflop-implementation-plan.md).
   This is the single forward roadmap. M0–M5 provide portable rules, complete
-  browser-local postflop solving and the general study workflow. M6 performance
-  optimization/qualification remains.
+  browser-local postflop solving and the general study workflow. M6's measured
+  optimizations and [performance assessment](../data/postflop/performance-m6-validation.json)
+  are complete; the full timing/memory workload still has explicit misses.
 - **Portable core:** [contract](solver/postflop-core-contract.md) and
   [build/parity checks](../postflop-core/README.md). Views from all three streets
   are served only after requested NashConv qualification; no old model is substituted.
