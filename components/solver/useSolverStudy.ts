@@ -6,7 +6,7 @@ import { ACTIVE_FULL_HAND_MANIFESTS } from '@/lib/practice-models';
 import { buildOpponentModel } from '@/lib/opponent-model';
 import { PracticePolicyClient, type PinnedPracticeModel } from '@/lib/practice-policy-client';
 import type { LegalAction } from '@/lib/practice-types';
-import type { NodeStrategy } from '@/lib/solver/client';
+import type { NodeStrategy } from '@/lib/solver/strategy';
 import { replayStudyLine, studyDecisionKey, type StudyChoice } from '@/lib/solver/study-engine';
 
 const profile = buildOpponentModel([], 'baseline');

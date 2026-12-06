@@ -4,7 +4,7 @@ import {
   buildHandClassBreakdown,
   describeHandClass,
 } from '@/lib/combo-breakdown';
-import type { ClassRow } from '@/lib/solver/client';
+import type { ClassRow } from '@/lib/solver/strategy';
 
 describe('describeHandClass', () => {
   it('correctly labels suited hands', () => {

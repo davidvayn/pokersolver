@@ -1,11 +1,8 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import {
-  SolverNerdStats,
-  StrategyView,
-} from '@/components/solver/SolverResults';
-import type { NodeStrategy, SolverResult } from '@/lib/solver/client';
+import { StrategyView } from '@/components/solver/SolverResults';
+import type { NodeStrategy } from '@/lib/solver/strategy';
 
 describe('StrategyView hand inspection', () => {
   it('retains a neutral combo pane for a completed negligible-reach line without invented values', () => {
@@ -171,45 +168,5 @@ describe('StrategyView hand inspection', () => {
     expect(html).toContain('Offsuit');
     expect(html).toContain('+3.10bb');
     expect(html).toContain('72%');
-  });
-});
-
-describe('SolverNerdStats', () => {
-  it('renders all diagnostics in its opt-in summary', () => {
-    const node: NodeStrategy = {
-      title: 'OOP — first to act',
-      actions: ['Check'],
-      rows: [],
-    };
-    const result: SolverResult = {
-      algorithm: 'cfr_plus',
-      iterations: 1000,
-      exploitability_pct: 0.05,
-      oop_ev: 2.72,
-      ip_ev: 3.28,
-      pot: 6,
-      oop_combos: 100,
-      ip_combos: 100,
-      truncated: false,
-      oop: node,
-      ip: { ...node, title: 'IP — vs check' },
-      exploitability_history: [],
-    };
-
-    const html = renderToStaticMarkup(
-      React.createElement(SolverNerdStats, { result })
-    );
-
-    expect(html).toContain('Stats for nerds');
-    expect(html).toContain('Exploitability');
-    expect(html).toContain('0.05%');
-    expect(html).toContain('OOP EV');
-    expect(html).toContain('2.72 bb');
-    expect(html).toContain('IP EV');
-    expect(html).toContain('3.28 bb');
-    expect(html).toContain('Model');
-    expect(html).toContain('CFR+');
-    expect(html).toContain('Iterations');
-    expect(html).toContain('1000');
   });
 });

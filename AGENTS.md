@@ -16,13 +16,14 @@ areas include:
 
 Keep computation and UI concerns separated. `lib/` contains poker-domain code,
 state, worker clients, and integrations; `components/` contains reusable UI;
-`data/preflop/` holds chart data; `wasm/` is the Rust source for the solver.
+`data/preflop/` holds chart data; `postflop-core/` owns the portable general
+solver; `preflop-solver/` owns the preserved native policy and saved-study tools.
 Use the `@/` TypeScript path alias for repository-root imports.
 
 ## Documentation routing
 
 - Before solver refactoring, read `docs/solver/general-postflop-implementation-plan.md`;
-  it is the single forward roadmap, not a claim that the new solver exists.
+  it is the milestone/evidence roadmap, not a blanket quality or latency claim.
 - For current callers, model qualification or deployment constraints, read
   `docs/solver/architecture.md`. For accepted artifacts, use
   `docs/solver/accepted-solutions.md` and the saved-study/format references it links.
@@ -43,8 +44,9 @@ Use the `@/` TypeScript path alias for repository-root imports.
   disjoint. Practice history and opponent evidence are client-only IndexedDB
   data managed through `lib/practice-history.ts`.
 - Poker computation stays off the browser main thread. Equity uses
-  `lib/equity/client.ts` / `worker.ts`; live Solver and Practice use
-  `lib/practice-policy-client.ts` and the server-side Rust resolver.
+  `lib/equity/client.ts` / `worker.ts`; general Solver uses `lib/postflop/`
+  workers. Existing full-hand Solver and Practice use `lib/practice-policy-client.ts`
+  and the server-side Rust resolver.
 - Shared hand rules live in `lib/practice-engine.ts`; modeled actions come
   from the pinned manifest via `neuralLegalActions`. Solver's public-range
   controller is `lib/solver/study-engine.ts`. Coordinate resolver payload
@@ -54,9 +56,9 @@ Use the `@/` TypeScript path alias for repository-root imports.
   complete postflop DCFR; `preflop-solver` keeps compatibility re-exports. Study
   workers live in `lib/postflop/`; preserve their identity/cancellation seam.
   Practice and the existing full-hand study remain on their pinned runtime.
-- The legacy `lib/solver/client.ts` / `worker.ts` and `wasm/src/lib.rs` still
-  implement a one-street all-in-equity abstraction. They are not the live
-  Solver route. Their combo-triple/JSON interface remains covered by tests.
+- `lib/solver/strategy.ts` contains engine-independent range/combo display types,
+  not a solving API or a quality claim. Do not reconnect the retired one-street
+  engine; its source/artifacts are recoverable through Git (see architecture).
 - New action grids require matching training and validation. Preserve frozen
   policy identities; unavailable depths and missing policy values fail closed.
 - The AI API route is Edge Runtime. API keys originate in browser `localStorage`
@@ -90,14 +92,12 @@ after QA. Inspect desktop/mobile screenshots, keyboard-accessible names, browser
 console errors and changed interaction flows. Build output alone is not UI
 validation.
 
-Rust validation and regeneration are run from `wasm/`:
+Portable Rust validation and generated-artifact checks run from the repository root:
 
 ```bash
-cargo test --release
-wasm-pack build --release --target web --out-dir pkg
-cp pkg/poker_solver_wasm.js pkg/*.d.ts ../lib/solver/pkg/
-cp pkg/poker_solver_wasm_bg.wasm ../lib/solver/pkg/
-cp pkg/poker_solver_wasm_bg.wasm ../public/wasm/
+npm run build:postflop-core  # regenerate only when portable Rust behavior changes
+npm run test:postflop-core   # Rust release tests plus native/WASM parity
+cargo test --release --manifest-path preflop-solver/Cargo.toml
 ```
 
 Use `npm run typecheck` for a standalone TypeScript check. Next.js 16 removed
@@ -114,7 +114,7 @@ patched v3 LTS line until a separately verified styling migration.
   and scoring, and numerical invariants with tolerances where Monte Carlo is
   involved. Avoid brittle exact assertions for sampled equity.
 - Run targeted tests during iteration, then `npm test` for TypeScript/domain
-  changes. Run `cargo test --release` when touching `wasm/src/`.
+  changes. Run the appropriate crate's release tests when touching Rust source.
 - Run `npm run build` for app, worker, API-route, configuration, or generated
   WASM changes. It is the closest local analogue to the Vercel production build.
 
@@ -141,16 +141,11 @@ patched v3 LTS line until a separately verified styling migration.
 - Regenerate `lib/postflop/pkg/` with `npm run build:postflop-core`, including its
   source/output SHA-256 manifest. Verify with `npm run test:postflop-core`; never
   hand-edit these generated files. Keep `postflop-core/target/` and `pkg/` ignored.
-- Never edit `lib/solver/pkg/poker_solver_wasm.*` by hand. They are generated
-  by `wasm-pack`, but are committed so JavaScript builds work without Rust.
-  Regenerate and commit them with the Rust source whenever the WASM interface
-  or behavior changes.
-- `public/wasm/poker_solver_wasm_bg.wasm` is the corresponding runtime copy;
-  refresh it with the generated package.
-- Do not commit `node_modules/`, `.next/`, `wasm/target/`, `wasm/pkg/`,
-  `wasm/pkg-node/`, `out/`, `build/`, TypeScript build-info files, or local
-  `.env*.local` files. These are ignored.
-- `wasm/Cargo.lock` is committed. Update it only when Rust dependencies change.
+- Do not commit `node_modules/`, `.next/`, `.next-dev/`, Rust `target/` or
+  generated crate-local `pkg/` outputs, `out/`, `build/`, TypeScript build-info
+  files, or local `.env*.local` files. Historical `wasm/` build caches stay ignored.
+- Both active Rust crates' `Cargo.lock` files are committed; update only when
+  dependencies change. Do not alter accepted policies/catalogs while cleaning code.
 
 ## Before handing off
 

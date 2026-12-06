@@ -3,14 +3,18 @@ import { useUi } from '@/lib/ui-store';
 
 describe('UI settings', () => {
   beforeEach(() => {
-    useUi.setState({ settingsOpen: false, showSolverStats: false });
+    useUi.setState({ settingsOpen: false });
   });
 
-  it('keeps solver diagnostics opt-in', () => {
-    expect(useUi.getState().showSolverStats).toBe(false);
-
-    useUi.getState().setShowSolverStats(true);
-
-    expect(useUi.getState().showSolverStats).toBe(true);
+  it('opens, closes and toggles the shared settings panel', () => {
+    expect(useUi.getState().settingsOpen).toBe(false);
+    useUi.getState().openSettings();
+    expect(useUi.getState().settingsOpen).toBe(true);
+    useUi.getState().closeSettings();
+    expect(useUi.getState().settingsOpen).toBe(false);
+    useUi.getState().toggleSettings();
+    expect(useUi.getState().settingsOpen).toBe(true);
+    useUi.getState().toggleSettings();
+    expect(useUi.getState().settingsOpen).toBe(false);
   });
 });

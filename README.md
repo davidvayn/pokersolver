@@ -64,7 +64,8 @@ Saved studies load immutable static data and require no online solve or database
 Use Git-connected deployment for the large checked-in corpus. This is deployment
 guidance, not a claim that a particular production deployment has been verified.
 
-The old one-street WASM remains in the repository but is not the live Solver.
+The unused one-street WASM implementation was retired in M7; its source and
+generated artifacts remain recoverable through Git, not a second active archive.
 DynamoDB is optional infrastructure for a separate static shard path, not a
 requirement of the current embedded runtime or the planned local study tool.
 

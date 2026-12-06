@@ -9,7 +9,7 @@ import {
   SUIT_SYMBOLS,
 } from '@/lib/combo-breakdown';
 import type { Card } from '@/lib/cards';
-import type { ClassRow } from '@/lib/solver/client';
+import type { ClassRow } from '@/lib/solver/strategy';
 
 export interface ComboInspectorProps {
   label: string;

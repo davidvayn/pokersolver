@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compactStrategy } from './strategy-display';
-import type { NodeStrategy } from './client';
+import type { NodeStrategy } from './strategy';
 
 const actions = [
   { action: 'Fold', freq: 0.1, ev: -1 },

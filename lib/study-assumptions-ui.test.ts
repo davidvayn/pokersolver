@@ -2,7 +2,8 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PreflopWorkspace } from '@/app/preflop/PreflopWorkspace';
-import { SolverWorkspace } from '@/components/solver/SolverWorkspace';
+import { SolverStudyWorkspace } from '@/components/solver/SolverStudyWorkspace';
+import { RiverWorkspace } from '@/components/solver/RiverWorkspace';
 import { CURATED_SCENARIOS, SOLVED_SCENARIOS } from '@/data/preflop/catalog';
 import { TABLE_FORMATS } from '@/lib/positions';
 
@@ -26,19 +27,24 @@ describe('study areas keep their own rake assumptions', () => {
     expect(html).toContain('Online practice settings do not change these charts');
   });
 
-  it('labels the unchanged standalone solver as rake-free and single-street', () => {
+  it('labels the preserved full-hand study as rake-free and multi-street', () => {
     (globalThis as typeof globalThis & { React: typeof React }).React = React;
-    const html = renderToStaticMarkup(React.createElement(SolverWorkspace, {
-      board: [0, 5, 10], used: new Set([0, 5, 10]), onBoardChange: noop,
-      oop: {}, ip: {}, onOopChange: noop, onIpChange: noop,
-      pot: 6, stack: 100, betSizes: '33, 75', raiseSizes: '100',
-      onPotChange: noop, onStackChange: noop, onBetSizesChange: noop, onRaiseSizesChange: noop,
-      result: null, running: false, available: true, solverError: null,
-      missing: 'Add an OOP range', showSolverStats: false,
-      getAnalysisSpot: () => null, onClear: noop,
-    }));
+    const html = renderToStaticMarkup(React.createElement(SolverStudyWorkspace));
     expect(html).toContain('Home game');
-    expect(html).toContain('Rake-free, single-street all-in-equity model');
-    expect(html).toContain('Online practice settings do not change this solver');
+    expect(html).toContain('rake-free multi-street engine shared with Practice');
+    expect(html).toContain('Only installed policy depths are available');
+    expect(html).toContain('50bb and 100bb are unavailable');
+    expect(html).toContain('exploitability has not passed');
+    expect(html).toContain('EVs are approximate and low-confidence');
+  });
+
+  it('labels the independent general solver without substituting old-policy results', () => {
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    const html = renderToStaticMarkup(React.createElement(RiverWorkspace));
+    expect(html).toContain('complete configured game through river');
+    expect(html).toContain('rake-free');
+    expect(html).toContain('browser-local');
+    expect(html).not.toContain('single-street all-in-equity');
+    expect(html).not.toContain('hu-20bb-v102');
   });
 });

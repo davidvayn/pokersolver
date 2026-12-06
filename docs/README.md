@@ -7,6 +7,8 @@
   browser-local postflop solving and the general study workflow. M6's measured
   optimizations and [performance assessment](../data/postflop/performance-m6-validation.json)
   are complete; the full timing/memory workload still has explicit misses.
+  M7 retires the unused one-street implementation without changing either live
+  solver or accepted artifacts; recovery/caller details are in architecture.
 - **Portable core:** [contract](solver/postflop-core-contract.md) and
   [build/parity checks](../postflop-core/README.md). Views from all three streets
   are served only after requested NashConv qualification; no old model is substituted.
@@ -51,6 +53,9 @@ git show 10cf425d9:docs/solver/rake-implementation-plan.md
 git ls-tree -r --name-only 10cf425d9 docs
 ```
 
-Machine-readable protocols, audit JSON, accepted catalogs/manifests, model files,
-source, tests and immutable serving bytes were preserved. A historical report's
-test results are not evidence that those checks ran during this cleanup.
+That documentation cleanup preserved machine-readable protocols, audit JSON,
+accepted catalogs/manifests, model files, source, tests and immutable serving bytes.
+M7's later, separately verified code retirement is documented in
+[architecture](solver/architecture.md#adjacent-modules-and-retired-paths); its
+pre-retirement recovery commit is `7637139f13f51b2091d103e1d338e1c75bd2da0c`.
+A historical report's test results are not evidence of a new verification run.

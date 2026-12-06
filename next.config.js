@@ -46,9 +46,9 @@ const nextConfig = {
       ),
     ],
   },
-  // Cross-origin isolation is required for SharedArrayBuffer, which the
-  // multithreaded WASM postflop solver relies on. These headers make it
-  // available both on localhost and on Vercel.
+  // Preserve worker/WASM cross-origin isolation on localhost and Vercel.
+  // The current general solver is scalar; these headers are not a claim of
+  // multithreaded execution or a reason to remove the existing isolation contract.
   async headers() {
     return [
       {

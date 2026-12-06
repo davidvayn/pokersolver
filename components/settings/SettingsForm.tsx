@@ -4,7 +4,6 @@ import { useEffect, useId, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { PROVIDER_LIST, PROVIDERS, type ProviderId } from '@/lib/ai/providers';
 import { type AiSettings, loadSettings, saveSettings } from '@/lib/ai/settings';
-import { useUi } from '@/lib/ui-store';
 import { ChatGptConnection } from './ChatGptConnection';
 import { Select } from '@/components/ui/Select';
 
@@ -19,10 +18,6 @@ export function SettingsForm({
 }: SettingsFormProps) {
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [saved, setSaved] = useState(false);
-  const showSolverStats = useUi((state) => state.showSolverStats);
-  const setShowSolverStats = useUi((state) => state.setShowSolverStats);
-  const solverDisplayHeadingId = useId();
-  const solverStatsDescriptionId = useId();
   const aiSettingsHeadingId = useId();
   const providerLabelId = useId();
   const aiKeyId = useId();
@@ -63,48 +58,7 @@ export function SettingsForm({
 
   return (
     <div className={page ? 'settings-form' : ''}>
-      <section
-        aria-labelledby={solverDisplayHeadingId}
-        className="border-b border-border pb-5"
-      >
-        <SectionHeading
-          id={solverDisplayHeadingId}
-          className="text-sm font-semibold"
-        >
-          Solver display
-        </SectionHeading>
-        <label className="settings-toggle mt-3 flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-md border border-border bg-surface-2 px-3 py-2.5">
-          <span>
-            <span className="block text-sm font-medium">Solve diagnostics</span>
-            <span
-              id={solverStatsDescriptionId}
-              className="mt-0.5 block text-xs leading-relaxed text-muted"
-            >
-              Iterations, time, and convergence.
-            </span>
-          </span>
-          <span className="relative shrink-0">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={showSolverStats}
-              onChange={(event) => setShowSolverStats(event.target.checked)}
-              aria-describedby={solverStatsDescriptionId}
-              className="peer sr-only"
-            />
-            <span
-              aria-hidden="true"
-              className="block h-6 w-11 rounded-full border border-border bg-bg transition-colors peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface"
-            />
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-fg shadow-sm transition-transform peer-checked:translate-x-5 peer-checked:bg-accent-fg"
-            />
-          </span>
-        </label>
-      </section>
-
-      <section aria-labelledby={aiSettingsHeadingId} className="pt-5">
+      <section aria-labelledby={aiSettingsHeadingId}>
         <SectionHeading
           id={aiSettingsHeadingId}
           className="mb-4 text-sm font-semibold"

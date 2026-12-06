@@ -7,7 +7,7 @@ import {
 } from '@/lib/practice-engine';
 import { OPPONENT_PROFILE_FEATURE_COUNT } from '@/lib/opponent-model';
 import { assertCashConservation, quantizeCashSizingBb } from '@/lib/practice-cash';
-import type { NodeStrategy } from '@/lib/solver/client';
+import type { NodeStrategy } from '@/lib/solver/strategy';
 import type {
   ActionAbstraction,
   ActionKind,

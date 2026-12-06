@@ -25,8 +25,9 @@ npm run test:postflop-core
 
 The build produces a native stdin-JSON adapter and regenerates the committed
 web binding/WASM in `lib/postflop/pkg/`, with source/output SHA-256 provenance.
-Generated files are edited only by this build. The existing one-street WASM and
-its public runtime copy are separate and unchanged.
+Generated files are edited only by this build. M7 retired the uncalled old
+one-street crate and its separate runtime copy; this crate and its artifact
+identities were not changed by that cleanup (see the architecture reference).
 
 Requests have `schemaVersion: 1`, `op: "inspect" | "replay"`, `game`, optional
 `events`, and optional terminal `showdown` cards. Inspection does not access a

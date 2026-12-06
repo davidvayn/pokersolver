@@ -6,7 +6,7 @@ import {
   comboLabelToCombos,
   RANKS,
 } from '@/lib/cards';
-import type { ActionStrategy, ClassRow, ComboStrategy } from '@/lib/solver/client';
+import type { ActionStrategy, ClassRow, ComboStrategy } from '@/lib/solver/strategy';
 
 export const SUIT_SYMBOLS = ['♣', '♦', '♥', '♠'] as const;
 export const SUIT_NAMES = ['Clubs', 'Diamonds', 'Hearts', 'Spades'] as const;

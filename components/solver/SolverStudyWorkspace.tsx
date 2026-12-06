@@ -12,8 +12,8 @@ import { useSolverStudy } from '@/components/solver/useSolverStudy';
 import { cardToStr } from '@/lib/cards';
 import { activeFullHandDepths } from '@/lib/practice-models';
 import { totalPotBb } from '@/lib/practice-engine';
-import { solverAmount } from '@/lib/solver/tree';
-import type { NodeStrategy } from '@/lib/solver/client';
+import { solverAmount } from '@/lib/solver/format';
+import type { NodeStrategy } from '@/lib/solver/strategy';
 import type { SpotContext } from '@/lib/ai/prompt';
 
 const streetLabel = (street: string) =>

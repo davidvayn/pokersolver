@@ -2,7 +2,8 @@
 
 Despite its historical name, this crate contains push/fold solving, the native
 experimental Practice runtime, exact public-belief postflop solvers and offline
-research tools. It is separate from the old `wasm/` one-street crate.
+research tools. General browser-local solving lives in the separate
+[`postflop-core`](../postflop-core/README.md), not this model-based runtime.
 
 ## Entry points
 

@@ -1,4 +1,4 @@
-import type { NodeStrategy } from './client';
+import type { NodeStrategy } from './strategy';
 
 export function solverActionLabel(label: string): string {
   return label

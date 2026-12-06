@@ -2,8 +2,9 @@
 
 Date: 2026-11-26 (America/Los_Angeles).
 
-Status: **M0–M6 implementation/assessment complete, with documented performance
-misses; full-workload timing qualification has not passed**. On 2026-12-05 the user
+Status: **M0–M7 implementation/assessment complete, with documented performance
+misses; full-workload timing qualification has not passed**. On 2026-12-06 the user
+authorized M7 consolidation/retirement. On 2026-12-05 the user
 authorized M6. On
 2026-12-04 the user authorized M5 and commit/push. On 2026-12-03 they authorized
 M4. On 2026-12-02 the user authorized M3.
@@ -495,16 +496,39 @@ Regenerating the WASM and build manifest produces byte-identical artifacts.
       history rather than a new giant archive or concatenated document.
 - [x] Keep machine-consumed protocol JSON, hash chains, fixtures and active model
       dependencies unless their callers are deliberately retired and verified.
-- [ ] Remove unused implementation paths only after caller/usage checks and
+- [x] Remove unused implementation paths only after caller/usage checks and
       regression tests. Experimental does not mean unused: old Practice remains.
 - [x] Check links and reproduction references after consolidation.
 
 Exit: one discoverable current direction, retained provenance and no broken
 runtime/test dependencies. Documentation is consolidated in [the map](../README.md),
 [current architecture](architecture.md), [accepted ledger](accepted-solutions.md)
-and [research findings](research-findings.md). Existing source and serving bytes
-are untouched. Code-path retirement is deliberately deferred. The user approved
-the documentation cleanup for commit/push on 2026-11-29.
+and [research findings](research-findings.md). The user approved the documentation
+cleanup for commit/push on 2026-11-29 and implementation retirement on 2026-12-06.
+
+M7 retires only the uncalled one-street hook/worker, old action-tree workspace/
+navigator and range-editor wrapper, standalone Rust crate, generated WASM copies
+and diagnostics toggle/exclusive styling.
+Static caller checks confirmed that neither live mode, Practice, saved studies
+nor reproduction scripts used that engine. Shared strategy-display types and bb
+formatting were extracted into pure modules rather than retaining a dead worker
+API. Live workspace assertions replace obsolete UI tests; an architecture test
+guards retired references and the display boundary. No active Rust mathematics,
+portable generated identities, model components, machine-readable evidence or
+saved-study bytes are changed. Git recovery and the exact retained boundaries
+are documented in architecture; no second experiment archive was created.
+
+M7 verification: `npm test -- --maxWorkers=1` passes 597 tests with 99 intentional
+opt-in skips (23 minutes). `npm run test:postflop-core` passes 20 Rust tests and
+107 native/WASM checks (29 opt-in skips); `npm run typecheck`, `npm run build`
+and `npm run practice:verify-resolver-build` pass. The build re-verifies all 37
+saved studies and four pinned model components. Portable WASM/manifest hashes
+remain byte-identical to M6. All 25 retained Markdown files have valid relative
+file links. Isolated headless Chrome verifies qualification, showdown/rewind,
+combo retention, existing full-hand study, Practice, saved feedback and cleaned
+Settings; checked widths 375/768/1024/1440, light/dark and reduced motion, with
+no observed overflow or captured console errors. This is regression QA, not a
+new full-workload latency or full-hand strategy certificate. No CI was dispatched.
 
 ## 5. Verification matrix
 
@@ -617,8 +641,8 @@ Primary external references, not imported code or evidence of our performance:
   [its browser implementation](https://github.com/b-inary/wasm-postflop), both with
   licensing constraints to review before adoption; their results are not ours.
 
-Resume instruction: M0–M6 implementation/assessment are complete. The full timing
+Resume instruction: M0–M7 implementation/assessment are complete. The full timing
 workload is not qualified; consult M6's explicit misses before further speed work.
-New training and code retirement remain unstarted.
+No new training is authorized by completion of this roadmap.
 Preserve the exact joint game, measured resource refusals and current runtime/
 artifact identities; do not interpret M4 pilots as passing the full timing matrix.

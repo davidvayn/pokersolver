@@ -1,6 +1,6 @@
 import { cardRank, cardSuit, RANKS } from '@/lib/cards';
 import type { HandState, LegalAction } from '@/lib/practice-types';
-import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/client';
+import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/strategy';
 
 interface PublicRangeCombo {
   cards: [number, number]; weight: number; probabilities: number[];

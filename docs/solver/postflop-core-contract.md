@@ -130,7 +130,9 @@ M0/M1 introduce no callers from Practice or saved playback to the new module.
 The active manifest, four embedded model identities, two saved catalogs and all
 immutable serving bytes remain unchanged. Reuse the native card/evaluator source
 through one pure crate with compatibility re-exports, not copied divergent math.
-Existing generated one-street WASM is a separate artifact and stays untouched.
+M1 left the separate generated one-street WASM untouched. M7 later retired that
+uncalled implementation and its assets; see [architecture](architecture.md#adjacent-modules-and-retired-paths).
+The portable core's generated identities and mathematical contract are unchanged.
 
 ## M2 river policy and browser session
 

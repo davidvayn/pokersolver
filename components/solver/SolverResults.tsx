@@ -13,8 +13,7 @@ import type {
   ActionStrategy,
   ClassRow,
   NodeStrategy,
-  SolverResult,
-} from '@/lib/solver/client';
+} from '@/lib/solver/strategy';
 
 // Deterministic colors per action label, anchored to poker conventions.
 const BET_RAMP = ['#f59e0b', '#f97316', '#dc2626'];
@@ -458,55 +457,6 @@ export function StrategyView({
           / equity to see additional metrics.
         </p>
       )}
-    </div>
-  );
-}
-
-/** Optional diagnostics kept out of the primary solving flow. */
-export function SolverNerdStats({
-  result,
-  compact = false,
-}: {
-  result: SolverResult;
-  compact?: boolean;
-}) {
-  if (result.error) return null;
-
-  return (
-    <section
-      aria-labelledby="solver-nerd-stats-heading"
-      className={`rounded-lg border border-border bg-surface ${compact ? 'p-3' : 'p-4'}`}
-    >
-      <div>
-        <h2 id="solver-nerd-stats-heading" className="text-sm font-semibold">
-          Stats for nerds
-        </h2>
-        {!compact && (
-          <p className="mt-1 text-xs text-muted">
-            Diagnostics for the current abstract solve.
-          </p>
-        )}
-      </div>
-      <dl
-        className={`${compact ? 'mt-2 gap-x-3 gap-y-2 pt-2' : 'mt-4 gap-x-4 gap-y-4 pt-4'} grid grid-cols-2 border-t border-border sm:grid-cols-3 xl:grid-cols-5`}
-      >
-        <Stat label="Exploitability" value={`${result.exploitability_pct}%`} />
-        <Stat label="OOP EV" value={`${result.oop_ev} bb`} />
-        <Stat label="IP EV" value={`${result.ip_ev} bb`} />
-        <Stat label="Model" value="CFR+" />
-        <Stat label="Iterations" value={`${result.iterations}`} />
-      </dl>
-    </section>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-fg">
-        {value}
-      </dd>
     </div>
   );
 }

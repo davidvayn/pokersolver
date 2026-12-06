@@ -1,5 +1,5 @@
 import { cardToStr, comboKey, parseCard, parseRange } from '@/lib/cards';
-import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/client';
+import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/strategy';
 import type { CoreAction, CoreSize, CoreState, PostflopGameSpec, RiverView } from './types';
 
 export interface RiverDraft {
