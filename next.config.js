@@ -47,8 +47,8 @@ const nextConfig = {
     ],
   },
   // Preserve worker/WASM cross-origin isolation on localhost and Vercel.
-  // The current general solver is scalar; these headers are not a claim of
-  // multithreaded execution or a reason to remove the existing isolation contract.
+  // Larger eligible general solves use shared-memory chance branches; the
+  // portable serial fallback preserves the same game and quality target.
   async headers() {
     return [
       {

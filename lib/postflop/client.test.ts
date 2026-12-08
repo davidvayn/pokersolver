@@ -41,6 +41,7 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     'lost chips':m=>{m.view.state.stacks[0]--;},
     'invalid actor':m=>{m.view.state.toAct=null;},
     'missing runtime':m=>{delete (m as Partial<typeof m>).runtime;},
+    'invalid compute lanes':m=>{m.runtime.computeThreads=3 as 4;},
     'invalid residual':m=>{m.snapshot.quality.probabilityResidual=0.1;},
     'over-budget result':m=>{m.snapshot.estimatedPeakBytes=3_000_000_000;},
   };

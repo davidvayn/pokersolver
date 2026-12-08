@@ -95,7 +95,7 @@ validation.
 Portable Rust validation and generated-artifact checks run from the repository root:
 
 ```bash
-npm run build:postflop-core  # regenerate only when portable Rust behavior changes
+npm run build:postflop-core:threaded # regenerate BOTH packages after portable Rust changes
 npm run test:postflop-core   # Rust release tests plus native/WASM parity
 cargo test --release --manifest-path preflop-solver/Cargo.toml
 ```
@@ -138,9 +138,11 @@ patched v3 LTS line until a separately verified styling migration.
 
 ## Generated and ignored files
 
-- Regenerate `lib/postflop/pkg/` with `npm run build:postflop-core`, including its
-  source/output SHA-256 manifest. Verify with `npm run test:postflop-core`; never
-  hand-edit these generated files. Keep `postflop-core/target/` and `pkg/` ignored.
+- Regenerate `lib/postflop/pkg/` and `pkg-threaded/` together using the threaded
+  build (requirements in `postflop-core/README.md`). Commit both SHA-256 manifests
+  and dependency notices; verify scalar parity and actual threaded browser flows.
+  Generated bindings/helpers are build outputs, not hand-edited source. Crate-local
+  `target/`, `pkg/` and `pkg-threaded/` remain ignored.
 - Do not commit `node_modules/`, `.next/`, `.next-dev/`, Rust `target/` or
   generated crate-local `pkg/` outputs, `out/`, `build/`, TypeScript build-info
   files, or local `.env*.local` files. Historical `wasm/` build caches stay ignored.

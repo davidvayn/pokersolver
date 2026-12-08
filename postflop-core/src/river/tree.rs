@@ -9,6 +9,7 @@ use crate::{
 use std::{collections::HashMap, ops::Deref, sync::Arc};
 
 pub(super) struct Shape {
+    pub depth: usize,
     pub state: State,
     pub actions: Vec<Action>,
     pub payoffs: [[f64; 3]; 2],
@@ -18,6 +19,7 @@ pub(super) struct Node {
     shape: Arc<Shape>,
     pub children: Vec<usize>,
     pub offset: usize,
+    pub end_offset: usize,
     pub context: usize,
     pub cards: Vec<u8>,
 }
@@ -28,8 +30,11 @@ impl Deref for Node {
     }
 }
 
-pub(super) fn build(g: &ValidatedGame) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize), CoreError> {
-    fn geometry(g: &ValidatedGame, s: State) -> Result<Arc<Shape>, CoreError> {
+pub(super) fn build(
+    g: &ValidatedGame,
+    capacity: usize,
+) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize), CoreError> {
+    fn geometry(g: &ValidatedGame, s: State, depth: usize) -> Result<Arc<Shape>, CoreError> {
         let actions = s.actions(&g.spec.betting);
         let mut payoffs = [[0.0; 3]; 2];
         if matches!(s.phase, Phase::Fold | Phase::Showdown) {
@@ -48,15 +53,16 @@ pub(super) fn build(g: &ValidatedGame) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize
         }
         let mut children = Vec::new();
         for a in &actions {
-            children.push(geometry(g, s.play(&a.id, &g.spec.betting)?)?);
+            children.push(geometry(g, s.play(&a.id, &g.spec.betting)?, depth + 1)?);
         }
         if s.phase == Phase::Chance {
             let card = (0..52u8)
                 .find(|c| !s.board.contains(c))
                 .expect("incomplete public board");
-            children.push(geometry(g, s.deal(card, &g.spec.betting)?)?);
+            children.push(geometry(g, s.deal(card, &g.spec.betting)?, depth + 1)?);
         }
         Ok(Arc::new(Shape {
+            depth,
             state: s,
             actions,
             payoffs,
@@ -89,6 +95,7 @@ pub(super) fn build(g: &ValidatedGame) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize
                 shape: shape.clone(),
                 children: vec![],
                 offset,
+                end_offset: offset,
                 context,
                 cards: vec![],
             });
@@ -112,13 +119,18 @@ pub(super) fn build(g: &ValidatedGame) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize
                 }
             }
             self.nodes[id].children = children;
+            self.nodes[id].end_offset = self.cells;
             Ok(id)
         }
     }
-    let root = geometry(g, g.root())?;
+    let root = geometry(g, g.root(), 0)?;
+    let mut nodes = Vec::new();
+    nodes
+        .try_reserve_exact(capacity)
+        .map_err(|_| crate::invalid("allocation", "unable to reserve bounded public nodes"))?;
     let mut b = Builder {
         game: g,
-        nodes: vec![],
+        nodes,
         boards: vec![],
         contexts: HashMap::new(),
         cells: 0,

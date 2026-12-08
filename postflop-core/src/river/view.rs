@@ -86,8 +86,9 @@ impl RiverSolve {
                 .position(|a| a.id == *action)
                 .ok_or_else(|| invalid("action", "action path is not in this frozen game"))?;
             let p = n.state.to_act.unwrap() as usize;
+            let policy = self.average_policy(n);
             for (h, w) in reach[p].iter_mut().enumerate() {
-                *w *= self.policy[n.offset + h * n.actions.len() + a];
+                *w *= policy[h * n.actions.len() + a];
             }
             id = n.children[a];
         }
@@ -99,6 +100,7 @@ impl RiverSolve {
         let mut terminal = None;
         if let Some(p) = n.state.to_act {
             let p = p as usize;
+            let policy = self.average_policy(n);
             let masses = kernel.masses(p, &reach[1 - p]);
             let action_values: Vec<_> = n
                 .children
@@ -109,9 +111,7 @@ impl RiverSolve {
                 if !kernel.valid[p][h] {
                     continue;
                 }
-                let probabilities = self.policy
-                    [n.offset + h * n.actions.len()..n.offset + (h + 1) * n.actions.len()]
-                    .to_vec();
+                let probabilities = policy[h * n.actions.len()..(h + 1) * n.actions.len()].to_vec();
                 let ev: Vec<_> = action_values
                     .iter()
                     .map(|v| {

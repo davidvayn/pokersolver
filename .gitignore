@@ -13,6 +13,7 @@ next-env.d.ts
 /preflop-solver/target
 /postflop-core/target
 /postflop-core/pkg
+/postflop-core/pkg-threaded
 /preflop-solver/.venv-neural
 /preflop-solver/neural/runs
 __pycache__/

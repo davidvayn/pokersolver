@@ -18,6 +18,7 @@ export function validateRuntime(value: unknown): asserts value is RiverRuntime {
   requireData(object(value), 'missing runtime');
   const r = value as RiverRuntime;
   requireData(finite(r.elapsedMs) && r.elapsedMs >= 0 && integer(r.allocatorPeakBytes) && integer(r.wasmMemoryBytes), 'runtime counters');
+  if (r.computeThreads !== undefined) requireData([1,4,8].includes(r.computeThreads), 'compute lanes');
   if (r.phases !== undefined) requireData(object(r.phases) && ['assetInitializationMs','preparationMs','trainingMs','qualificationMs','firstViewMs'].every(k => {
     const v = r.phases![k as keyof typeof r.phases]; return finite(v) && v >= 0;
   }), 'phase timings');

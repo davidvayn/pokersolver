@@ -14,11 +14,15 @@ globalThis.postflopBrowserBenchmark = async function ({workerUrl, fixtures, opti
       const result=await new Promise(resolve=>{
         const start=performance.now(), worker=new Worker(workerUrl);
         let last=null, settled=false;
-        const done=detail=>{if(settled)return;settled=true;clearTimeout(timer);worker.terminate();resolve({id:fixture.id,frozen:fixture.frozen,trial,elapsedMs:performance.now()-start,...detail});};
+        const page=typeof document==='undefined'?null:document;
+        let foregroundThroughout=page?page.visibilityState==='visible':null;
+        const visibility=()=>{if(page.visibilityState!=='visible')foregroundThroughout=false;};
+        page?.addEventListener('visibilitychange',visibility);
+        const done=detail=>{if(settled)return;settled=true;clearTimeout(timer);page?.removeEventListener('visibilitychange',visibility);worker.terminate();resolve({id:fixture.id,frozen:fixture.frozen,trial,elapsedMs:performance.now()-start,foregroundThroughout,...detail});};
         const timer=setTimeout(()=>done({status:'measurement-limit',last}),limitMs);
         worker.onerror=e=>done({status:'worker-error',message:e.message,last});
         worker.onmessage=({data:m})=>{
-          if(m.kind==='progress') {last={iterations:m.iterations,quality:m.snapshot?.quality,runtime:m.runtime};return;}
+          if(m.kind==='progress') {last={iterations:m.iterations,checkedAt:m.snapshot?.iterations??last?.checkedAt,quality:m.snapshot?.quality??last?.quality,runtime:m.runtime};return;}
           if(m.kind==='error') {done({status:/memory-budget|tree-limit/.test(m.message)?'refused':'error',message:m.message,last});return;}
           if(m.kind==='complete') {
             const s=m.snapshot;
@@ -51,7 +55,8 @@ globalThis.postflopBrowserSummary = function () {
     groups.push({id,n:count,qualified:times.length,p50Ms:times.length?times[Math.ceil(.5*times.length)-1]:null,
       p90Ms:times.length?times[Math.ceil(.9*times.length)-1]:null,maxMs:times.at(-1)??null,
       failures:count-times.length,within10s:successes,fractionWithin10s:p,wilson95:[center-half,center+half],
-      empiricalWorkerGoal:count>=30 && p>=.9 && times.length===count});
+      foregroundVerified:rows.every(r=>r.foregroundThroughout===true),
+      empiricalWorkerGoal:count>=30 && p>=.9 && times.length===count && rows.every(r=>r.foregroundThroughout===true)});
   }
   return {complete:report.complete,pending:report.pending,groups};
 };

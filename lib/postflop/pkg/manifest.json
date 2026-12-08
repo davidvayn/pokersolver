@@ -10,11 +10,11 @@
   "sources": [
     {
       "path": "postflop-core/Cargo.lock",
-      "sha256": "657b422915d144d14ab197d5e755af6c6ce83796a3af64667fe5c62d289549f0"
+      "sha256": "a44b2a5ae06a5ae052d69856b75beb986391d77ce7aebb7fc324e0abced21431"
     },
     {
       "path": "postflop-core/Cargo.toml",
-      "sha256": "008995fca8ffd3efe6ed2153faf8341e47859848e05b2643810c2f21d768bf27"
+      "sha256": "9632d4c40840b2e5d8f259c371a8cc7007fa75a6e1416a8b04b01edc9d3a63d1"
     },
     {
       "path": "postflop-core/src/allocation.rs",
@@ -26,7 +26,7 @@
     },
     {
       "path": "postflop-core/src/bin/river.rs",
-      "sha256": "5bb213251c110405f756247f140023b1cb6bccfacc794639d297daa3e23e7d5e"
+      "sha256": "dbf8a68a21d7cc130d6753b689e2b69e041420e079014fd1387df21691a1b423"
     },
     {
       "path": "postflop-core/src/cards.rs",
@@ -42,11 +42,11 @@
     },
     {
       "path": "postflop-core/src/lib.rs",
-      "sha256": "66f5bbc0930fd7af99dfd53356a310235b2bc989a529057595333f90fffcc4f6"
+      "sha256": "27915c81ce888435a6715dd7035138b7512d0daf590adf8e0b746584f70a7dad"
     },
     {
       "path": "postflop-core/src/memory.rs",
-      "sha256": "4d73750f8618452799ab536e3b17a89308b390d77512f9c1f1f8c66b1efa80f7"
+      "sha256": "9ab3b6dbca9a50ce9c5b44c78a0f675a01b47bee053f1440b87752a0dd8565de"
     },
     {
       "path": "postflop-core/src/payoff.rs",
@@ -61,20 +61,36 @@
       "sha256": "b6ddf09df0d236f4f0350fec20cf42f3f101855df6dedf9bf89c6ef38c20cdce"
     },
     {
+      "path": "postflop-core/src/river/layout.rs",
+      "sha256": "309b3c9e318ab5c6c79fee2e8fbbcfb633b6eb6ce12c62ce4a6e8cfa2da80695"
+    },
+    {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "110db5ea3e784203b7fb2f72ce513d6a03ad9421f2d641bc3e6cc09a2130532f"
+      "sha256": "ad8e81142e06588c68e2cc0e8f7dca307f7ea34b812242c54832a2ed09bb2111"
+    },
+    {
+      "path": "postflop-core/src/river/parallel_eval.rs",
+      "sha256": "e5f0b2117eec6d95052a5012ba5288c1d55b0a1ab1c33273dbf99fab9098a47c"
+    },
+    {
+      "path": "postflop-core/src/river/policy_hash.rs",
+      "sha256": "a712db0ae9ad48cbb71672812b93fed07dd65f12b9abf6bfd975bb44d4a20af0"
     },
     {
       "path": "postflop-core/src/river/scratch.rs",
-      "sha256": "22435df3333154145acad731cbe9f0ed738015084c1ab1ed0f07bdea4cad76e8"
+      "sha256": "96e258cbc49ffe5039be5af811811f28e11fe2bb9fa31477945e54ff66b4b406"
+    },
+    {
+      "path": "postflop-core/src/river/training.rs",
+      "sha256": "90aa26420300cac9cd214cbf1849db4957b7ad16d20a84ebe66a3b2faf094807"
     },
     {
       "path": "postflop-core/src/river/tree.rs",
-      "sha256": "06a4e45315f108ad3fd164983648c339dc8473829ade4745b5d8c232437d2c92"
+      "sha256": "ff95818bb9453286eb033df948cb640054589362ca4fc28448b84e9a5bdabd00"
     },
     {
       "path": "postflop-core/src/river/view.rs",
-      "sha256": "938dc06208b8f73bdf081bcd66b098470afcb4bc9cb000a08d13aae03419a2eb"
+      "sha256": "40ca8df5b04fb9d81011d5dc4259b2b4cbd28d0d0fffe0ad11fe244bbf86b59c"
     },
     {
       "path": "postflop-core/src/rules.rs",
@@ -88,19 +104,19 @@
   "outputs": [
     {
       "path": "lib/postflop/pkg/postflop_core.js",
-      "sha256": "8ecb4540c50dad101b911e1be59d5116dcde6e64f77b26bf1e4fe64449ff18d5"
+      "sha256": "e8d7e027e377551cda04f762e24bc6d3296176d2f5362382cc1f6b3b519aaf5f"
     },
     {
       "path": "lib/postflop/pkg/postflop_core.d.ts",
-      "sha256": "0b01c25098e72d7cb18e204409139b7a6fea08d029dc5c3b5b30090e68d9c073"
+      "sha256": "04ab9fdda1ab25225d1816d2a05cdc3ebc47c1185aa6fcf04356e43244fb5df9"
     },
     {
       "path": "lib/postflop/pkg/postflop_core_bg.wasm",
-      "sha256": "222cbf6ebef7ff210cab90b4bb89f1502b4233a055841a419c18ae80d480d73e"
+      "sha256": "be50145dd07720940e8934d34c183a2634448b1443993acc30a12e3a13458406"
     },
     {
       "path": "lib/postflop/pkg/postflop_core_bg.wasm.d.ts",
-      "sha256": "2175ec6831aae564e3d4b17929d30feea937bd4b9926090954dd47b54423a43f"
+      "sha256": "1855ce53bf712c50e153a1fb380f8599714ec4a38da777416caf0ca27e013a2e"
     }
   ]
 }

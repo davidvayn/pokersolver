@@ -1,11 +1,14 @@
-import init, { RiverSession, postflop_allocation_stats, postflop_reset_allocation_peak } from './pkg/postflop_core.js';
+import * as portable from './pkg/postflop_core.js';
+import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
 // replacement or unmount, including during synchronous WASM preparation/checks.
-let session: RiverSession | null = null;
+let engine: Pick<typeof portable, 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'> = portable;
+let session: InstanceType<typeof portable.RiverSession> | null = null;
+let computeThreads: 1 | 4 | 8 = 1;
 let jobId = 0;
 let gameKey: string | null = null;
 let strategyKey: string | null = null;
@@ -23,7 +26,7 @@ const send = (message: RiverResponse) => self.postMessage(message);
 const channel = new MessageChannel();
 channel.port1.onmessage = advance;
 function runtime(): RiverRuntime {
-  return { elapsedMs: performance.now() - started, allocatorPeakBytes: JSON.parse(postflop_allocation_stats()).peakBytes,
+  return { elapsedMs: performance.now() - started, computeThreads, allocatorPeakBytes: JSON.parse(engine.postflop_allocation_stats()).peakBytes,
     wasmMemoryBytes: memory.buffer.byteLength, phases: { ...phases } };
 }
 function advance() {
@@ -72,14 +75,34 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
   if (request.kind !== 'start' || session || jobId) return;
   jobId = request.jobId; started = performance.now();
   try {
-    let mark = performance.now(); const wasm = await init(); memory = wasm.memory; phases.assetInitializationMs = performance.now() - mark; postflop_reset_allocation_peak();
+    let mark = performance.now(); const wasm = await portable.default(); memory = wasm.memory;
+    phases.assetInitializationMs = performance.now() - mark;
+    const encoded = JSON.stringify({ game: request.game, options: request.options });
     mark = performance.now();
-    session = new RiverSession(JSON.stringify({ game: request.game, options: request.options }));
+    const shared = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
+      && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]));
+    const plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
+      request.game.board.length, shared, self.navigator.hardwareConcurrency);
+    phases.preparationMs += performance.now() - mark;
+    if (plan.workerThreads) {
+      mark = performance.now();
+      const threaded = await import('./pkg-threaded/postflop_core.js');
+      const initialized = await threaded.default();
+      // The coordinator handles one chunk itself; only the other lanes need
+      // nested workers. Cancellation terminates the task-owned worker tree.
+      await threaded.initThreadPool(plan.workerThreads - 1);
+      engine = threaded; memory = initialized.memory; computeThreads = plan.workerThreads;
+      phases.assetInitializationMs += performance.now() - mark;
+    }
+    engine.postflop_reset_allocation_peak();
+    mark = performance.now();
+    session = new engine.RiverSession(encoded);
     // Keep navigation reuse small; this quota is separate from WASM allocation
     // diagnostics and is released with the task-owned worker on replacement.
     viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));
-    phases.preparationMs = performance.now() - mark;
+    phases.preparationMs += performance.now() - mark;
     gameKey = session.game_key();
+    if (gameKey !== plan.gameKey) throw new Error('Solver backend changed the planned game');
     send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });
     channel.port2.postMessage(null);
   } catch (error) {

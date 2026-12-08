@@ -9,6 +9,15 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryPlan {
+    // Implementation-only upper bounds for the actual retained-row f64 solver.
+    // The public M1 census remains a proposed-layout projection, not permission
+    // to allocate or a claim about the current solving representation.
+    #[serde(skip)]
+    pub(crate) retained_cells: u64,
+    #[serde(skip)]
+    pub(crate) widths: Vec<usize>,
+    #[serde(skip)]
+    pub(crate) chance_widths: Vec<usize>,
     pub layout: &'static str,
     pub complete: bool,
     pub visited_histories: u64,
@@ -32,6 +41,9 @@ fn falling(n: u64, k: usize) -> Option<u64> {
 
 pub fn estimate(game: &ValidatedGame) -> MemoryPlan {
     let mut plan = MemoryPlan {
+        retained_cells: 0,
+        widths: Vec::new(),
+        chance_widths: Vec::new(),
         layout: "flat-f64-regret-average-f32-policy-ev-v1-projection",
         complete: true,
         visited_histories: 0,
@@ -53,6 +65,10 @@ pub fn estimate(game: &ValidatedGame) -> MemoryPlan {
             return None;
         }
         p.visited_histories += 1;
+        if p.widths.len() <= depth {
+            p.widths.push(1);
+            p.chance_widths.push(1);
+        }
         let drawn = s.board.len() - g.spec.board.len();
         let copies = falling((52 - g.spec.board.len()) as u64, drawn)?;
         p.tree_nodes = p.tree_nodes.checked_add(copies)?;
@@ -60,6 +76,12 @@ pub fn estimate(game: &ValidatedGame) -> MemoryPlan {
             Phase::Decision => {
                 let actions = s.actions(&g.spec.betting);
                 let actor = s.to_act? as usize;
+                p.widths[depth] = p.widths[depth].max(actions.len());
+                p.retained_cells = p.retained_cells.checked_add(
+                    copies
+                        .checked_mul(g.spec.ranges[actor].len() as u64)?
+                        .checked_mul(actions.len() as u64)?,
+                )?;
                 p.decision_nodes = p.decision_nodes.checked_add(copies)?;
                 let legal_rows = (g.spec.ranges[actor].len() as u64)
                     .checked_mul(falling((50 - g.spec.board.len()) as u64, drawn)?)?;
@@ -70,6 +92,7 @@ pub fn estimate(game: &ValidatedGame) -> MemoryPlan {
                 }
             }
             Phase::Chance => {
+                p.chance_widths[depth] = p.chance_widths[depth].max(52 - s.board.len());
                 // Betting is card-independent. Enumerate one structural suffix
                 // and count all ordered public copies; never train this dummy card.
                 let card = (0..52u8).find(|c| !s.board.contains(c))?;

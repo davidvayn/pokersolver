@@ -67,7 +67,7 @@ export interface RiverView {
   rows: Array<{ comboKey: number; posteriorWeight: number; probabilities: number[]; actionEvBb: Array<number | null>; policyEvBb: number | null }>;
 }
 export interface SolvePhases { assetInitializationMs: number; preparationMs: number; trainingMs: number; qualificationMs: number; firstViewMs: number }
-export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
+export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; computeThreads?: 1 | 4 | 8; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
 export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
   | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean };

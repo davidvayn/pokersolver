@@ -137,8 +137,8 @@ The portable core's generated identities and mathematical contract are unchanged
 ## M2 river policy and browser session
 
 `RiverSolve` / `RiverSession` solve the entire configured **river** betting tree
-with alternating DCFR(1.5,0,2), exact private combos, f64 regret/average/policy
-arrays and full trajectory recall. Terminal kernels sweep hand strength with
+with alternating DCFR(1.5,0,2), exact private combos, f64 regrets/averages and
+normalized policy rows, and full trajectory recall. Terminal kernels sweep hand strength with
 exact card-blocker marginals; no dense private-pair matrix is retained. Betting
 and payout rules remain the shared M1 seams. M3/M4 extend this same implementation
 to turn and flop roots respectively, as described below.
@@ -210,8 +210,11 @@ river masks private support, updates posterior weights and actual path reach
 (including past chance probability), and preserves the same frozen strategy key.
 No extra solve runs on navigation. Invalid card/action events fail explicitly.
 
-Working storage uses three flat f64 arrays: regrets, averages and one policy
-buffer reused between training and freezing. Hashing streams frozen bytes.
+Working storage now uses two flat f64 arrays: regrets and averages. Normalized
+policies are depth-local scratch, or bounded node-local rows for frozen views;
+there is no full-size third policy table. Hashing streams identical little-endian
+frozen bytes in blocks. Lazy normalization preserves alternating traversal
+semantics because each information set is visited once before its own update.
 The allocation projection conservatively accounts for retained blocked rows,
 cached board kernels and scratch; it is distinct from M1's proposed-layout
 census. Near-total blocker cancellation uses direct compatible-hand summation
@@ -230,7 +233,7 @@ their public arrivals in the tree; earlier best responses integrate hidden
 future cards before maximizing. The existing `card:<integer>` path events and
 qualified-key/cancellation contracts are unchanged.
 
-Storage layout `shared-betting-geometry-distinct-history-f64-v1` shares immutable,
+Storage layout `shared-betting-geometry-distinct-history-lazy-f64-v2` shares immutable,
 card-independent betting geometry across board arrivals. Each ordered public
 trajectory retains a unique node and policy offset, including reversed turn/
 river orders ending on the same board set. Geometry's dummy board is used only
@@ -239,9 +242,18 @@ Shared exact private support and session-local board-set strength/blocker kernel
 remove redundant storage/evaluation without changing the game. No suit symmetry,
 hand bucketing, f64 quantization or policy-state merging is applied.
 
-Preflight includes the two-arrival retained-row correction, shared geometry,
+Implementation-specific `postflop_solver_plan(json, 0|4|8)` preflight includes
+all retained root rows across ordered arrivals (including subsequently blocked
+rows), exact node capacity, shared geometry,
 public metadata, exact board kernels and scratch before allocating strategy
-arrays. Snapshot diagnostics distinguish `nodes`, `geometryNodes`, ordered
+arrays. It never treats M1's proposed f32 census as the implemented f64 layout.
+Optional bounded chance-branch execution shares immutable data and splits only
+disjoint policy slices; original child-order summation preserves exact keys and
+response results. Extra per-lane scratch is included in the chosen plan. Browser
+feature/budget checks retain serial execution when the pool is ineligible;
+asset/init failures remain errors. Runtime `computeThreads` is 1, 4 or 8.
+See [build and execution details](../../postflop-core/README.md#exact-bounded-execution-backends).
+Snapshot diagnostics distinguish `nodes`, `geometryNodes`, ordered
 `boardContexts` and cached `boardKernels`. Native/worker phase timers distinguish
 preparation, training, freeze/profile/response qualification and first view;
 timings remain outside deterministic policy identity. Native maximum RSS,

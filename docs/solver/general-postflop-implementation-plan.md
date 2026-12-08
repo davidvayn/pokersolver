@@ -484,6 +484,44 @@ standalone typecheck, production build and resolver build-trace verification.
 All 37 saved studies and four pinned model components verify unchanged.
 Regenerating the WASM and build manifest produces byte-identical artifacts.
 
+### M6 follow-up: exact working layout and chance-branch execution
+
+The [2026-12-07 receipt](../../data/postflop/performance-followup-2026-12-07.json)
+records the unchanged workload and policy identities. The implementation now
+retains regrets/averages only, normalizes exact f64 rows into bounded scratch,
+and hashes identical frozen bytes in blocks. Its solving preflight counts the
+actual retained-row/node layout and per-lane scratch rather than inflating M1's
+different proposed representation. Incomplete/over-budget games still refuse
+before policy allocation; no action, private combo or future card is removed.
+
+Optional shared-memory execution splits disjoint public chance subtrees and
+reduces their outputs in original card order. The browser selects bounded four/
+eight-lane plans only when capabilities, work size and the unchanged budget allow
+it; small/river games remain serial. Cancellation destroys the nested workers.
+Build provenance includes the pinned threaded toolchain and retained open-source
+license notices. DCFR parameters, target and full information-set response
+definition remain unchanged. A tested averaging-parameter change was rejected
+because it worsened a qualifying case; more iterations are not counted as an
+execution optimization.
+
+Same-host foreground pilots retained all three original frozen keys/NashConv
+values. Flop-trips, turn-two-tone and turn-paired changed from approximately
+15.2/25.8/30.0s to 6.7/11.8/12.9s (54–57% lower totals). Visibility was tracked
+throughout and competing test CPU quiesced. These are one fresh worker per case,
+not p90 qualification. The old binding used an equivalent QA adapter while the
+candidate used the real app worker; asset startup/transport are not an identical
+cold-load comparison. Earlier uncontrolled/background diagnostics are retained
+as such; the measurement helper now prevents hidden/unknown-visibility trials
+from qualifying the repeated foreground timing goal.
+
+Eighteen unchanged cases now fit the 2GB working projection (previously sixteen).
+Seventeen qualify within the 60s whole-workload diagnostic cap. Newly fitting
+flop-connected qualifies at 32 updates, using 1.404GB WASM memory in 35.5s;
+turn-monotone fits but remains unfinished at that measurement cap. Six large
+trees still refuse explicitly. Sampled whole-Chrome RSS totals 2.16GB; this is
+not a guaranteed physical-memory peak. Remaining slow cases, repeated foreground
+timing and large-tree memory are still blockers to universal qualification.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

@@ -1,0 +1,17 @@
+{
+  "name": "postflop-core",
+  "type": "module",
+  "description": "Portable exact-card postflop game and mathematical foundation",
+  "version": "0.1.0",
+  "license": "MIT",
+  "files": [
+    "postflop_core_bg.wasm",
+    "postflop_core.js",
+    "postflop_core.d.ts"
+  ],
+  "main": "postflop_core.js",
+  "types": "postflop_core.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

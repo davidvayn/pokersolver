@@ -17,6 +17,12 @@ export function postflop_request(json: string): string;
 
 export function postflop_reset_allocation_peak(): void;
 
+/**
+ * Solving-layout preflight, including bounded compute lanes, without creating
+ * policies, launching workers or conflating this with M1's proposed layout.
+ */
+export function postflop_solver_plan(json: string, workers: number): string;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -25,6 +31,7 @@ export interface InitOutput {
     readonly postflop_allocation_stats: () => [number, number];
     readonly postflop_request: (a: number, b: number) => [number, number];
     readonly postflop_reset_allocation_peak: () => void;
+    readonly postflop_solver_plan: (a: number, b: number, c: number) => [number, number];
     readonly riversession_check: (a: number) => [number, number, number, number];
     readonly riversession_game_key: (a: number) => [number, number];
     readonly riversession_new: (a: number, b: number) => [number, number, number];

@@ -11,6 +11,8 @@ pub mod rules;
 
 pub use game::{GameSpec, ValidatedGame};
 pub use protocol::request_json;
+#[cfg(all(feature = "wasm-threads", target_arch = "wasm32"))]
+pub use wasm_bindgen_rayon::init_thread_pool;
 
 #[cfg(feature = "wasm")]
 use wasm_bindgen::prelude::*;
@@ -18,6 +20,16 @@ use wasm_bindgen::prelude::*;
 #[cfg_attr(feature = "wasm", wasm_bindgen)]
 pub fn postflop_request(json: &str) -> String {
     request_json(json)
+}
+
+/// Solving-layout preflight, including bounded compute lanes, without creating
+/// policies, launching workers or conflating this with M1's proposed layout.
+#[cfg_attr(feature = "wasm", wasm_bindgen)]
+pub fn postflop_solver_plan(json: &str, workers: u32) -> String {
+    match river::RiverSolve::plan(json, workers as usize) {
+        Ok(plan) => serde_json::json!({"ok":true,"result":plan}).to_string(),
+        Err(error) => serde_json::json!({"ok":false,"error":error}).to_string(),
+    }
 }
 
 #[cfg_attr(feature = "wasm", wasm_bindgen)]

@@ -1,12 +1,16 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-06. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-07. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
 [performance assessment](../../data/postflop/performance-m6-validation.json) keeps
 heavy-tree memory refusals and latency misses explicit; full-workload timing
-qualification has not passed.
+qualification has not passed. The [M6 follow-up](../../data/postflop/performance-followup-2026-12-07.json)
+adds exact lazy f64 policy rows, an implementation-derived allocation preflight,
+buffered policy hashing and bounded shared-memory chance-branch execution. It
+changes neither the configured game nor the requested NashConv target. The
+original M6 evidence remains historical, not silently overwritten.
 
 ## Distinct strategy paths
 

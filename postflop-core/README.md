@@ -19,12 +19,12 @@ See [the frozen contract](../docs/solver/postflop-core-contract.md) and
 ## Build and verify (from repository root)
 
 ```bash
-npm run build:postflop-core
+npm run build:postflop-core:threaded
 npm run test:postflop-core
 ```
 
 The build produces a native stdin-JSON adapter and regenerates the committed
-web binding/WASM in `lib/postflop/pkg/`, with source/output SHA-256 provenance.
+web binding/WASM in `lib/postflop/pkg/` and `pkg-threaded/`, with source/output SHA-256 provenance.
 Generated files are edited only by this build. M7 retired the uncalled old
 one-street crate and its separate runtime copy; this crate and its artifact
 identities were not changed by that cleanup (see the architecture reference).
@@ -45,7 +45,7 @@ M1 inspection's memory layout is a projection, not allocated CFR arrays or an
 RSS guarantee. Solving enforces its additional working-layout projection.
 Optional `allocation-tracking` measures live/peak
 allocator requests; WASM linear memory and whole-browser/JS memory are distinct.
-Only the standalone adapters enable it; legacy Practice does not. Native adapter
+Only the standalone adapters enable it; legacy Practice does not. The M1 native adapter
 `--allocation-stats` writes those diagnostics to stderr without changing JSON.
 
 Fixtures include constant-sum study payoffs, effective caps/returned wagers,
@@ -95,12 +95,55 @@ for board-correct review. `protocol.ts` rejects malformed or mismatched values
 before rendering. These workflow additions change neither this crate nor its
 generated WASM. The contract's M5 section defines the recovery semantics.
 
-The native `river` binary reads `{game, options?, iterations?, dump?, path?}` on
+The native `river` binary reads `{game, options?, iterations?, checkpoints?, dump?, path?}` on
 stdin for deterministic audits. `dump` exports only the frozen policy, never
 regrets; it is an audit helper, not the browser serving format. Its JSON export
 overhead is separate from the bounded browser-view budget.
 Its `phases` report preparation, training, freeze/profile/response qualification
 and first-view times separately from the deterministic snapshot.
+Optional strictly increasing checkpoints must end at `iterations`; they inspect
+one uninterrupted training trajectory rather than restarting each solve.
+
+## Exact bounded execution backends
+
+The working layout retains two f64 tables (regrets/averages), not a third
+full-size normalized policy. Each visited node is normalized into depth-local
+scratch. Frozen views and hashes normalize the same average rows on demand;
+neither algorithm parameters, arithmetic order nor policy fingerprints change.
+The implementation-specific `postflop_solver_plan(json, 0|4|8)` export reports
+the complete retained-row/node/scratch bound and fit before table allocation.
+It is separate from M1 inspection's historical proposed-layout census. Native
+`river --solve-plan 0|4|8` exposes the same allocation-free preflight.
+
+Eligible larger browser games share one tree and two tables across bounded
+chance-branch lanes. Rust splits disjoint contiguous subtree slices; the parent
+reduces child values in original public-card order. No nested parallelism,
+private-hand abstraction, precision reduction or copied per-worker tables are
+used. Four/eight lanes use three/seven helper workers plus the coordinator.
+Small games, rivers, unsupported environments and jobs whose extra scratch
+cannot fit keep the exact serial path. The selected lane count is diagnostic,
+not a strategy quality claim. Cancel/replacement disposes the entire task-owned
+worker tree and its shared memory. Pool initialization failure is an error, not
+permission to substitute another game or serve an unchecked policy.
+
+Regeneration requires stable Rust/wasm-pack plus upstream's tested
+`nightly-2025-11-15`, `rust-src` and its `wasm32-unknown-unknown` target:
+
+```bash
+rustup toolchain install nightly-2025-11-15 --profile minimal --component rust-src --target wasm32-unknown-unknown
+npm run build:postflop-core:threaded
+```
+
+The script pins build flags/toolchain in its manifest; deployment builds consume
+committed assets and need no nightly compiler. The shared module's 4GiB virtual
+maximum is not a reservation or increased solve budget. Runtime counters and
+whole-browser RSS still measure different things. Cross-origin isolation headers
+remain mandatory for shared memory. Rayon is MIT/Apache-2.0; the generated
+wasm-bindgen-rayon helper is Apache-2.0. Full third-party notices are regenerated
+at [`public/licenses/postflop-core.txt`](../public/licenses/postflop-core.txt).
+Native feature `parallel` enables the same disjoint-subtree execution; use
+`RAYON_NUM_THREADS=1`, `3` or `7` to select serial, four or eight compute lanes
+when running the standalone binary outside a pool.
 
 ```bash
 POSTFLOP_RIVER_BENCHMARK=1 npx vitest run lib/postflop/river.benchmark.test.ts --disableConsoleIntercept --reporter=verbose
@@ -139,8 +182,9 @@ results do not establish M6's whole-browser memory or repeated latency target.
 Traversal scratch is reused by depth, including mandatory frozen-policy profile/
 best-response checks. Both checks share identical opponent reach and terminal
 kernels, retaining separate policy-expectation and best-response recurrences.
-Terminal kernels reuse tied-rank card marginals. Only the
-changed seat is renormalized between alternating traversals. Exact-zero training
+Terminal kernels reuse tied-rank card marginals. The follow-up layout normalizes
+each visited node into scratch instead of maintaining a full policy copy between
+alternating traversals. Exact-zero training
 subtrees are skipped only when **both** own averaging reach and opponent
 counterfactual reach vanish; a zero in either one alone is insufficient. These
 changes retain the f64 algorithm, arithmetic order, action tree and reference

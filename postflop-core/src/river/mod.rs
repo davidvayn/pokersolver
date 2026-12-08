@@ -1,7 +1,12 @@
 //! Complete exact-card postflop DCFR. Each public history and private combo has its
 //! own row. The average policy is frozen before evaluating or serving it.
 mod kernel;
+mod layout;
+#[cfg(feature = "parallel")]
+mod parallel_eval;
+mod policy_hash;
 mod scratch;
+mod training;
 mod tree;
 mod view;
 use crate::{
@@ -76,6 +81,19 @@ pub struct Snapshot {
     pub ev_basis: &'static str,
     pub quality: Quality,
 }
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SolvePlan {
+    pub schema_version: u32,
+    pub game_key: String,
+    pub estimated_peak_bytes: u64,
+    pub memory_budget_bytes: u64,
+    pub fits: bool,
+    pub worker_threads: usize,
+    pub combo_action_cells_upper_bound: u64,
+    pub public_nodes_upper_bound: u64,
+    pub maximum_private_rows: usize,
+}
 pub struct RiverSolve {
     pub(super) game: ValidatedGame,
     nodes: Vec<Node>,
@@ -84,24 +102,32 @@ pub struct RiverSolve {
     context_kernel: Vec<usize>,
     regrets: Vec<f64>,
     average: Vec<f64>,
-    policy: Vec<f64>,
     iterations: u32,
     estimate: u64,
     snapshot: Option<Snapshot>,
     options: SolveOptions,
     geometry_nodes: u64,
     scratch: Vec<scratch::Frame>,
+    parallel_scratch: Vec<scratch::ParallelFrame>,
 }
 impl RiverSolve {
-    pub fn from_json(json: &str) -> Result<Self, CoreError> {
+    fn request(json: &str) -> Result<SolveRequest, CoreError> {
         if json.len() > crate::game::MAX_REQUEST_BYTES {
             return Err(invalid("request-size", "river request exceeds 1MiB"));
         }
         let request: SolveRequest =
             serde_json::from_str(json).map_err(|e| invalid("request", e.to_string()))?;
+        Ok(request)
+    }
+    pub fn from_json(json: &str) -> Result<Self, CoreError> {
+        let request = Self::request(json)?;
         Self::new(request.game, request.options)
     }
-    pub fn new(spec: GameSpec, options: SolveOptions) -> Result<Self, CoreError> {
+    fn prepare(
+        spec: GameSpec,
+        options: &SolveOptions,
+        workers: usize,
+    ) -> Result<(ValidatedGame, crate::memory::MemoryPlan, u64), CoreError> {
         if !options.target_pot_fraction.is_finite()
             || options.target_pot_fraction <= 0.0
             || options.target_pot_fraction > 0.005
@@ -119,61 +145,49 @@ impl RiverSolve {
         }
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
-        // Three f64 arrays (current and frozen policy share storage). The census
-        // counts only board-legal rows; the flat layout retains blocked rows too,
-        // so round up for one or two arrivals. Include cached exact board kernels,
-        // recursive scratch and adapter/serialization allowance before allocation.
-        let flop = game.spec.board.len() == 3;
-        let (numerator, denominator) = if flop {
-            (49 * 48, 47 * 46)
-        } else if game.spec.board.len() == 4 {
-            (48, 46)
-        } else {
-            (1, 1)
-        };
-        let contexts = if flop { 1 + 49 + 49 * 48 / 2 } else { 1 };
-        let estimate = census
-            .combo_action_cells
-            .checked_mul(numerator)
-            .and_then(|v| v.checked_add(denominator - 1))
-            .map(|v| v / denominator)
-            .and_then(|v| v.checked_mul(64))
-            // Flops allow 256 bytes/public node plus 512/shared geometry node;
-            // older roots keep the conservative 1024/public node projection.
-            // Include Vec capacity growth even with tiny private supports.
-            .and_then(|v| v.checked_add(census.metadata_bytes * if flop { 2 } else { 8 }))
-            .and_then(|v| {
-                v.checked_add(if flop {
-                    census.visited_histories * 512
-                } else {
-                    0
-                })
-            })
-            .and_then(|v| {
-                v.checked_add(
-                    16_777_216
-                        + (game.spec.ranges[0].len() + game.spec.ranges[1].len()) as u64
-                            * (4096 + if flop { contexts * 24 } else { 0 }),
-                )
-            })
-            // Worst-case bounded-depth traversal storage (training plus one
-            // simultaneous evaluation workspace). At most 16 configured sizes,
-            // all-in and fold/call: 19 actions. The concrete pool is much smaller.
-            .and_then(|v| {
-                v.checked_add(
-                    2 * 129 * 22 * 8 * game.spec.ranges.iter().map(Vec::len).max().unwrap() as u64,
-                )
-            });
-        let Some(estimate) = estimate.filter(|_| census.complete) else {
+        let estimate = layout::peak(&game, &census, workers)?;
+        Ok((game, census, estimate))
+    }
+    pub fn plan(json: &str, workers: usize) -> Result<SolvePlan, CoreError> {
+        if workers != 0 && workers != 4 && workers != 8 {
             return Err(invalid(
-                "tree-limit",
-                "bounded census incomplete; revise the explicit tree before solving",
+                "threads",
+                "compute lanes must be 0 (serial), 4 or 8",
             ));
-        };
+        }
+        let request = Self::request(json)?;
+        let (game, census, estimate) = Self::prepare(request.game, &request.options, workers)?;
+        Ok(SolvePlan {
+            schema_version: 1,
+            game_key: game.key,
+            estimated_peak_bytes: estimate,
+            memory_budget_bytes: request.options.memory_budget_bytes,
+            fits: estimate <= request.options.memory_budget_bytes,
+            worker_threads: workers,
+            combo_action_cells_upper_bound: census.retained_cells,
+            public_nodes_upper_bound: census.tree_nodes,
+            maximum_private_rows: game.spec.ranges.iter().map(Vec::len).max().unwrap(),
+        })
+    }
+    pub fn new(spec: GameSpec, options: SolveOptions) -> Result<Self, CoreError> {
+        let workers = layout::workers();
+        let (game, census, estimate) = Self::prepare(spec, &options, workers)?;
         if estimate > options.memory_budget_bytes {
             return Err(invalid("memory-budget",format!("projected {estimate} bytes exceeds explicit budget {}; no actions or hands were removed",options.memory_budget_bytes)));
         }
-        let (nodes, boards, cells) = tree::build(&game)?;
+        let capacity = usize::try_from(census.tree_nodes).map_err(|_| {
+            invalid(
+                "tree-limit",
+                "public-node bound exceeds target address space",
+            )
+        })?;
+        let (nodes, boards, cells) = tree::build(&game, capacity)?;
+        if cells as u64 > census.retained_cells || nodes.len() as u64 > census.tree_nodes {
+            return Err(invalid(
+                "memory-budget",
+                "constructed tree exceeds its preflight bounds",
+            ));
+        }
         let support = Arc::new(Support::new(&game));
         let mut cache = HashMap::new();
         let mut hands = Vec::new();
@@ -197,7 +211,9 @@ impl RiverSolve {
             v.resize(cells, 0.0);
             Ok(v)
         };
-        let scratch = scratch::frames(&nodes, game.spec.ranges.iter().map(Vec::len).max().unwrap());
+        let rows = game.spec.ranges.iter().map(Vec::len).max().unwrap();
+        let scratch = scratch::frames(&nodes, rows, workers > 0);
+        let parallel_scratch = scratch::parallel_frames(&nodes, rows, workers);
         Ok(Self {
             game,
             nodes,
@@ -206,13 +222,13 @@ impl RiverSolve {
             context_kernel,
             regrets: array()?,
             average: array()?,
-            policy: array()?,
             iterations: 0,
             estimate,
             snapshot: None,
             options,
             geometry_nodes: census.visited_histories,
             scratch,
+            parallel_scratch,
         })
     }
     pub fn game_key(&self) -> &str {
@@ -232,30 +248,29 @@ impl RiverSolve {
     fn priors(&self, p: usize) -> Vec<f64> {
         self.game.spec.ranges[p].iter().map(|r| r.weight).collect()
     }
-    fn normalize_nodes(
-        nodes: &[Node],
-        g: &ValidatedGame,
-        source: &[f64],
-        out: &mut [f64],
-        actor: Option<u8>,
-    ) {
-        for n in nodes.iter().filter(|n| {
-            n.state.phase == Phase::Decision && (actor.is_none() || n.state.to_act == actor)
-        }) {
-            let count = n.actions.len();
-            let rows = g.spec.ranges[n.state.to_act.unwrap() as usize].len();
-            for h in 0..rows {
-                let row = n.offset + h * count;
-                let total: f64 = source[row..row + count].iter().map(|v| v.max(0.0)).sum();
-                for a in 0..count {
-                    out[row + a] = if total > 0.0 {
-                        source[row + a].max(0.0) / total
-                    } else {
-                        1.0 / count as f64
-                    };
-                }
+    fn normalize(source: &[f64], out: &mut [f64], count: usize) {
+        for h in 0..source.len() / count {
+            let row = h * count;
+            let total: f64 = source[row..row + count].iter().map(|v| v.max(0.0)).sum();
+            for a in 0..count {
+                out[row + a] = if total > 0.0 {
+                    source[row + a].max(0.0) / total
+                } else {
+                    1.0 / count as f64
+                };
             }
         }
+    }
+    fn average_policy(&self, node: &Node) -> Vec<f64> {
+        let length =
+            node.actions.len() * self.game.spec.ranges[node.state.to_act.unwrap() as usize].len();
+        let mut policy = vec![0.0; length];
+        Self::normalize(
+            &self.average[node.offset..node.offset + length],
+            &mut policy,
+            node.actions.len(),
+        );
+        policy
     }
     /// Bounded batch; the adapter yields between batches. Worker termination can
     /// also interrupt construction/evaluation without waiting for this method.
@@ -279,16 +294,6 @@ impl RiverSolve {
         let ones = vec![1.0; value.len()];
         for _ in 0..count {
             for p in 0..2 {
-                // The first traversal updates only seat 0's regrets. Seat 1's
-                // already-normalized rows are bit-identical until its own walk;
-                // neither discounting nor another check occurs between these.
-                Self::normalize_nodes(
-                    &self.nodes,
-                    &self.game,
-                    &self.regrets,
-                    &mut self.policy,
-                    if p == 0 { None } else { Some(0) },
-                );
                 self.train(
                     0,
                     p,
@@ -317,98 +322,35 @@ impl RiverSolve {
         value: &mut [f64],
         scratch: &mut [scratch::Frame],
     ) {
-        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
-        let next_own = &mut frame.own[..own.len()];
-        let next_other = &mut frame.other[..opponent.len()];
-        value.fill(0.0);
-        // Regret uses opponent reach; averaging uses own reach. Neither alone
-        // permits skipping a training subtree. Exact zeros in BOTH do: every
-        // descendant contribution is zero, with no epsilon/range/action pruning.
-        if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
-            return;
+        training::Training {
+            game: &self.game,
+            nodes: &self.nodes,
+            hands: &self.hands,
+            context_kernel: &self.context_kernel,
+            regrets: &mut self.regrets,
+            average: &mut self.average,
+            base: 0,
         }
-        let n = &self.nodes[id];
-        if n.state.phase == Phase::Chance {
-            let child_value = &mut frame.children[..own.len()];
-            for a in 0..n.children.len() {
-                let child = self.nodes[id].children[a];
-                let kernel = self.kernel(self.nodes[child].context);
-                for (h, w) in own.iter().enumerate() {
-                    next_own[h] = if kernel.valid[p][h] { *w } else { 0.0 };
-                }
-                // Exactly 45 turns / 44 rivers per compatible private deal.
-                // Mask both holdings, but apply chance probability only once.
-                for (h, w) in opponent.iter().enumerate() {
-                    next_other[h] = if kernel.valid[1 - p][h] {
-                        w / (48 - self.nodes[id].state.board.len()) as f64
-                    } else {
-                        0.0
-                    };
-                }
-                self.train(child, p, next_own, next_other, child_value, tail);
-                for h in 0..value.len() {
-                    value[h] += child_value[h];
-                }
-            }
-            return;
-        }
-        if n.state.phase != Phase::Decision {
-            self.kernel(n.context).values_into(
-                p,
-                opponent,
-                n.payoffs[p],
-                n.state.phase == Phase::Showdown,
-                value,
-                &mut frame.masses[..own.len()],
-            );
-            return;
-        }
-        let actor = n.state.to_act.unwrap() as usize;
-        let actions = n.children.len();
-        let offset = n.offset;
-        if actor == p {
-            let children = &mut frame.children[..actions * own.len()];
-            for a in 0..actions {
-                for (h, w) in own.iter().enumerate() {
-                    next_own[h] = w * self.policy[offset + h * actions + a];
-                }
-                let child = &mut children[a * own.len()..(a + 1) * own.len()];
-                self.train(
-                    self.nodes[id].children[a],
-                    p,
-                    next_own,
-                    opponent,
-                    child,
-                    tail,
-                );
-                for h in 0..own.len() {
-                    let sigma = self.policy[offset + h * actions + a];
-                    value[h] += sigma * child[h];
-                    self.average[offset + h * actions + a] += own[h] * sigma;
-                }
-            }
-            for (a, child) in children.chunks(own.len()).enumerate() {
-                for h in 0..own.len() {
-                    self.regrets[offset + h * actions + a] += child[h] - value[h];
-                }
-            }
-        } else {
-            let child = &mut frame.children[..own.len()];
-            for a in 0..actions {
-                for (h, w) in opponent.iter().enumerate() {
-                    next_other[h] = w * self.policy[offset + h * actions + a];
-                }
-                self.train(self.nodes[id].children[a], p, own, next_other, child, tail);
-                for h in 0..own.len() {
-                    value[h] += child[h];
-                }
-            }
-        }
+        .train(
+            id,
+            p,
+            own,
+            opponent,
+            value,
+            scratch,
+            if self.parallel_scratch.is_empty() {
+                None
+            } else {
+                Some(&mut self.parallel_scratch)
+            },
+        );
     }
     pub(super) fn evaluate(&self, id: usize, p: usize, opponent: &[f64]) -> Vec<f64> {
-        let mut scratch = scratch::evaluation(&self.scratch);
+        // Views evaluate arbitrary descendants, not a new depth-zero game.
+        // Lazy policy scratch widths belong to the actual public-tree depth.
+        let mut scratch = scratch::evaluation(&self.scratch[self.nodes[id].depth..], false);
         let mut value = vec![0.0; self.game.spec.ranges[p].len()];
-        self.evaluate_into(id, p, opponent, None, &mut value, &mut scratch);
+        self.evaluate_into(id, p, opponent, None, &mut value, &mut scratch, None);
         value
     }
     fn evaluate_into(
@@ -419,6 +361,7 @@ impl RiverSolve {
         mut response: Option<&mut [f64]>,
         value: &mut [f64],
         scratch: &mut [scratch::EvalFrame],
+        mut parallel: Option<&mut [scratch::ParallelFrame]>,
     ) {
         let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
         let reach = &mut frame.other[..opponent.len()];
@@ -434,6 +377,36 @@ impl RiverSolve {
         }
         let n = &self.nodes[id];
         if n.state.phase == Phase::Chance {
+            #[cfg(feature = "parallel")]
+            if n.children.len() >= 8 && value.len() >= 8 {
+                if let Some(workers) = parallel.as_deref_mut() {
+                    let width = value.len();
+                    let values = &mut frame.child[..n.children.len() * width];
+                    let responses = &mut frame.response[..n.children.len() * width];
+                    self.evaluate_chance(
+                        id,
+                        p,
+                        opponent,
+                        values,
+                        if certifying { Some(responses) } else { None },
+                        workers,
+                        tail.len(),
+                    );
+                    for child in values.chunks(width) {
+                        for h in 0..width {
+                            value[h] += child[h];
+                        }
+                    }
+                    if let Some(b) = response {
+                        for child in responses.chunks(width) {
+                            for h in 0..width {
+                                b[h] += child[h];
+                            }
+                        }
+                    }
+                    return;
+                }
+            }
             for &child in &n.children {
                 let kernel = self.kernel(self.nodes[child].context);
                 for (h, w) in opponent.iter().enumerate() {
@@ -454,6 +427,7 @@ impl RiverSolve {
                     },
                     child_value,
                     tail,
+                    parallel.as_deref_mut(),
                 );
                 for h in 0..value.len() {
                     value[h] += child_value[h];
@@ -482,6 +456,9 @@ impl RiverSolve {
         }
         let actor = n.state.to_act.unwrap() as usize;
         let count = n.actions.len();
+        let length = count * self.game.spec.ranges[actor].len();
+        let policy = &mut frame.policy[..length];
+        Self::normalize(&self.average[n.offset..n.offset + length], policy, count);
         if actor == p {
             if let Some(b) = response.as_deref_mut() {
                 b.fill(f64::NEG_INFINITY);
@@ -500,10 +477,11 @@ impl RiverSolve {
                     },
                     child_value,
                     tail,
+                    parallel.as_deref_mut(),
                 );
             } else {
                 for (h, w) in opponent.iter().enumerate() {
-                    reach[h] = w * self.policy[n.offset + h * count + a];
+                    reach[h] = w * policy[h * count + a];
                 }
                 self.evaluate_into(
                     child,
@@ -516,12 +494,13 @@ impl RiverSolve {
                     },
                     child_value,
                     tail,
+                    parallel.as_deref_mut(),
                 );
             }
             for h in 0..value.len() {
                 value[h] += child_value[h]
                     * if actor == p {
-                        self.policy[n.offset + h * count + a]
+                        policy[h * count + a]
                     } else {
                         1.0
                     };
@@ -541,16 +520,10 @@ impl RiverSolve {
         if self.iterations == 0 {
             return Err(invalid("unfinished", "no trained average policy exists"));
         }
-        Self::normalize_nodes(
-            &self.nodes,
-            &self.game,
-            &self.average,
-            &mut self.policy,
-            None,
-        );
         let mut profile = [0.0; 2];
         let mut br = [0.0; 2];
         let mut residual = 0.0f64;
+        let mut workers = std::mem::take(&mut self.parallel_scratch);
         for p in 0..2 {
             let prior = self.priors(p);
             let other = self.priors(1 - p);
@@ -559,29 +532,64 @@ impl RiverSolve {
             // information-set maximization separate, in the same sum order.
             let mut v = vec![0.0; prior.len()];
             let mut b = vec![0.0; prior.len()];
-            let mut scratch = scratch::evaluation(&self.scratch);
-            self.evaluate_into(0, p, &other, Some(&mut b), &mut v, &mut scratch);
+            let mut scratch = scratch::evaluation(&self.scratch, !workers.is_empty());
+            self.evaluate_into(
+                0,
+                p,
+                &other,
+                Some(&mut b),
+                &mut v,
+                &mut scratch,
+                if workers.is_empty() {
+                    None
+                } else {
+                    Some(&mut workers)
+                },
+            );
             profile[p] =
                 v.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
             br[p] =
                 b.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
         }
+        self.parallel_scratch = workers;
+        let mut identity = Sha256::new();
+        let algorithm = match self.game.spec.board.len() {
+            3 => FLOP_ALGORITHM,
+            4 => TURN_ALGORITHM,
+            _ => ALGORITHM,
+        };
+        identity.update(self.game.key.as_bytes());
+        identity.update(algorithm.as_bytes());
+        identity.update(self.iterations.to_le_bytes());
+        let mut policy = vec![
+            0.0;
+            self.scratch
+                .iter()
+                .map(|frame| frame.policy.len())
+                .max()
+                .unwrap()
+        ];
+        let mut policy_bytes = vec![0u8; 8192];
         for n in self
             .nodes
             .iter()
             .filter(|n| n.state.phase == Phase::Decision)
         {
-            for row in self.policy[n.offset
-                ..n.offset
-                    + n.actions.len()
-                        * self.game.spec.ranges[n.state.to_act.unwrap() as usize].len()]
-                .chunks(n.actions.len())
-            {
+            let length =
+                n.actions.len() * self.game.spec.ranges[n.state.to_act.unwrap() as usize].len();
+            let policy = &mut policy[..length];
+            Self::normalize(
+                &self.average[n.offset..n.offset + length],
+                policy,
+                n.actions.len(),
+            );
+            for row in policy.chunks(n.actions.len()) {
                 if row.iter().any(|p| !p.is_finite() || *p < 0.0 || *p > 1.0) {
                     return Err(invalid("numerics", "invalid frozen probability"));
                 }
                 residual = residual.max((row.iter().sum::<f64>() - 1.0).abs());
             }
+            policy_hash::append(&mut identity, policy, &mut policy_bytes);
         }
         let pot = self.game.starting_pot() as f64 / self.game.spec.units_per_bb as f64;
         let conservation = (profile.iter().sum::<f64>() - pot).abs();
@@ -604,18 +612,6 @@ impl RiverSolve {
         let gains = gains.map(|v| v.max(0.0));
         let nash = gains.iter().sum::<f64>();
         let target = pot * self.options.target_pot_fraction;
-        let algorithm = match self.game.spec.board.len() {
-            3 => FLOP_ALGORITHM,
-            4 => TURN_ALGORITHM,
-            _ => ALGORITHM,
-        };
-        let mut identity = Sha256::new();
-        identity.update(self.game.key.as_bytes());
-        identity.update(algorithm.as_bytes());
-        identity.update(self.iterations.to_le_bytes());
-        for p in &self.policy {
-            identity.update(p.to_le_bytes());
-        }
         let snapshot = Snapshot {
             schema_version: 1,
             algorithm,
@@ -626,8 +622,8 @@ impl RiverSolve {
             geometry_nodes: self.geometry_nodes,
             board_contexts: self.boards.len(),
             board_kernels: self.hands.len(),
-            layout: "shared-betting-geometry-distinct-history-f64-v1",
-            combo_action_cells: self.policy.len(),
+            layout: "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            combo_action_cells: self.average.len(),
             estimated_peak_bytes: self.estimate,
             ev_basis: "incremental-from-study-root",
             quality: Quality {
@@ -659,7 +655,7 @@ impl RiverSolve {
             .ok_or_else(|| invalid("unfinished", "check the frozen average first"))?;
         Ok(
             serde_json::json!({"snapshot":s,"game":self.game.spec,"nodes":self.nodes.iter().enumerate().map(|(id,n)|{
-            let rows=if let Some(p)=n.state.to_act{(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":self.policy[n.offset+h*n.actions.len()..n.offset+(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
+            let rows=if let Some(p)=n.state.to_act{let policy=self.average_policy(n);(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":policy[h*n.actions.len()..(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
             serde_json::json!({"id":id,"state":self.node_state(id),"actions":n.actions,"cards":n.cards,"children":n.children,"rows":rows})
         }).collect::<Vec<_>>()}),
         )
@@ -677,6 +673,70 @@ fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
 mod tests {
     use super::*;
     #[test]
+    #[cfg(feature = "parallel")]
+    fn chance_lanes_preserve_exact_policies_values_and_average_recall() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.board.truncate(4);
+        spec.stacks = [1000, 1000];
+        for seat in &mut spec.ranges {
+            *seat = (25..=50)
+                .map(|high| crate::game::ComboWeight {
+                    combo_key: high * (high - 1) / 2 + high - 1,
+                    weight: 1.0,
+                })
+                .collect();
+        }
+        let mut baseline = None;
+        for threads in [1, 3, 7] {
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap();
+            let value = pool.install(|| {
+                let mut solve = RiverSolve::new(spec.clone(), SolveOptions::default()).unwrap();
+                solve.step(8).unwrap();
+                let snapshot = solve.check().unwrap();
+                serde_json::json!({"key":snapshot.strategy_key,"quality":snapshot.quality})
+            });
+            if let Some(ref expected) = baseline {
+                assert_eq!(&value, expected);
+            } else {
+                baseline = Some(value);
+            }
+        }
+    }
+    #[test]
+    fn lazy_policy_views_use_the_subtrees_actual_depth() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.betting.max_raises = Some(1);
+        spec.betting.include_all_in = false;
+        spec.betting.streets[2].bets = [
+            vec![crate::rules::Size::Pot { basis_points: 3300 }],
+            vec![
+                crate::rules::Size::Pot { basis_points: 2500 },
+                crate::rules::Size::Pot { basis_points: 7500 },
+            ],
+        ];
+        let mut solve = RiverSolve::new(spec, SolveOptions::default()).unwrap();
+        let mut snapshot = None;
+        for _ in 0..64 {
+            solve.step(64).unwrap();
+            let checked = solve.check().unwrap();
+            if checked.quality.qualified {
+                snapshot = Some(checked);
+                break;
+            }
+        }
+        let snapshot = snapshot.expect("bounded asymmetric river fixture must qualify");
+        assert!(solve.view(&snapshot.strategy_key, &[]).is_ok());
+    }
+    #[test]
     fn dcfr_discounts_both_signs_and_average() {
         let mut r = [4.0, -4.0];
         let mut a = [2.0, 6.0];
@@ -692,13 +752,6 @@ mod tests {
             serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
         for (own_zero, other_zero) in [(true, true), (true, false), (false, true)] {
             let mut solve = RiverSolve::new(game.clone(), SolveOptions::default()).unwrap();
-            RiverSolve::normalize_nodes(
-                &solve.nodes,
-                &solve.game,
-                &solve.regrets,
-                &mut solve.policy,
-                None,
-            );
             let own = vec![if own_zero { 0.0 } else { 1.0 }; solve.game.spec.ranges[0].len()];
             let other = if other_zero {
                 vec![0.0; solve.game.spec.ranges[1].len()]
