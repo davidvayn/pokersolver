@@ -729,6 +729,60 @@ serving interface, and whole-game/native/browser qualification. A compact source
 recipe does not bootstrap an oversized game whose full source cannot yet fit.
 The original six memory refusals and slow monotone turn remain unresolved.
 
+### Source-free strategic decomposition, 2026-12-08
+
+The [native CFR-D receipt](../../data/postflop/source-free-cfrd-2026-12-08.json)
+records a source-free bootstrap, not regeneration from a pre-solved full policy.
+The adapter starts empty trunk regrets, trains disposable river children with
+the original exact support/reaches/payoff basis, and discards their policies.
+The original game rules/evaluator are reused; an independent private-pair
+profile/BR recurrence matches frozen production turn/flop policies. No posterior
+revalidation drops zero-own-reach hands. This remains native-only research.
+
+Two concrete corrections were necessary. Alternating child updates resolved
+unfinished child solves. Approximate profile CFVs were insufficient as safety
+constraints; stored safeguards now average conservative CBR envelopes, while
+trunk regret training still uses profile values. Trunk realization averages and
+safety summaries receive identical discounts. Ordinary uniform CFR-D is retained
+as a control; this weighted variant is assessed by its actual frozen whole-game
+NashConv, not claimed as a new general convergence proof. The child tolerance
+is a per-private-hand root counterfactual response gap, not a pointwise bound
+on every descendant information set.
+
+The default cut precedes river chance. Training still visits every river, but
+stores three boundaries rather than 144 in the turn fixture, and 245 rather
+than 11,760 in the flop fixture. Recovery's Take/Follow information set precedes
+the same public card. A regression checks that moving the cut preserves every
+trained trunk-policy bit. Bounded stack scratch reduces allocation churn without
+removing any represented hand. Both seats are recovered independently from a
+JSON-round-tripped, hash-pinned trunk/CFV recipe; changed recovery settings,
+missing records and attempts to resume frozen training fail closed.
+
+These are five explicit **two-holding/seat, 2bb-pot/2bb-stack** games, with a
+1bb bet plus all-in and no raises on each street, not the original 24 cases.
+All future public arrivals and configured strategic actions remain represented.
+At 1,024 trunk updates all three turn roots pass the unchanged 0.010bb target:
+NashConv 0.006288/0.007480/0.003829bb, in 21.39/24.26/23.70 native seconds.
+Their peak controlled allocation is about 0.863MB, native RSS 3.87–3.90MB.
+These are measured native costs, not browser timing/memory qualification.
+
+At 256 updates the dry and paired flops **fail** the same target: 0.010522 and
+0.015586bb, taking 172.01 and 219.66 seconds. Child root-error, recovery gadget
+and safety-excess checks all pass. Peak controlled allocation is about 2.15MB
+versus 17.38MB for dense solving; native RSS is about 5.2MB versus 20.3MB.
+The dense solver qualifies those same games in 0.28/0.47s. It also beats CFR-D
+on memory for these tiny turn games. Do not turn a memory result or a near miss
+into a quality/speed pass. Larger flop iteration runs were stopped at this
+pilot stage: repeated child solving, not missing source data, is the CPU blocker.
+
+Keep the current public backend. Next useful work is a cheaper exact-game child
+solve (for example a small sequence-form pilot with zero-own-reach correction),
+not another blind outer-iteration campaign. Generalization also requires the
+production compact terminal kernels instead of this capped private-pair oracle,
+recursive cuts where one child remains too large, a complete allocation ledger,
+and native/browser serving qualification. No website, WASM, accepted artifact,
+Practice model, quality threshold, neural training or paid compute was changed.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

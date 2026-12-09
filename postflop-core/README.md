@@ -267,4 +267,61 @@ it does **not** establish safety for a strategic turn trunk or general flop game
 Compact recipes pin source/game/summary identities, discard the replaced IP bet
 policy and all per-river pair tables, and regenerate only one child's exact
 payoff kernel at a time. Untouched policy rows stay explicit. Recursively
-training the trunk without a full source solution remains future work.
+training the trunk without a full source solution is investigated separately below.
+
+## Native source-free CFR-D pilot
+
+```bash
+cargo build --release --manifest-path postflop-core/Cargo.toml --example cfrd_trunk --features allocation-tracking
+node scripts/postflop/cfrd-pilot.mjs --spots turn-dry,turn-paired,turn-flush --updates 512 --repeats 2
+node scripts/postflop/cfrd-pilot.mjs --spots turn-dry,turn-paired,turn-flush --updates 1024 --repeats 1
+node scripts/postflop/cfrd-pilot.mjs --spots flop-dry --updates 32,128 --repeats 1
+node scripts/postflop/cfrd-pilot.mjs --spots flop-dry,flop-paired --updates 256 --repeats 1
+cargo test --release --manifest-path postflop-core/Cargo.toml --test cfrd_trunk --features allocation-tracking
+```
+
+This is a **native research adapter**, not the browser backend. The decomposed
+process starts from rules/payoffs and empty trunk regrets, never a full source
+policy. It retains flop/turn regrets and realization averages, streams one
+disposable river child at a time, and averages both seats' counterfactual safety
+values. Terminal rank/runout caching is exact and bounded to 64 board entries.
+All private rows, including zero-own-reach and future-card-blocked rows, remain
+represented. Child games keep the original root payoff basis and private prior;
+they are not separately validated posterior `GameSpec`s.
+
+The default cut is **before** public river chance. This removes a factor of 48
+in boundary-summary count, not any river or betting action. Recovery's Take/
+Follow decision is also before that card, so it cannot see a future arrival.
+Two separate safety gadgets reconstruct the two players; the complete configured
+game's independent pairwise evaluator measures their combined strategy. A
+SHA-pinned recipe contains the original input, trunk policy, CFV envelopes and
+recovery settings, but no regrets or child policies. JSON round-trip, missing
+records, settings changes and deterministic recovery are checked.
+
+Approximate child-profile CFVs can be infeasible safety constraints. The default
+stores conservative **counterfactual best-response envelopes**, while keeping
+profile CFVs for trunk regret training. The discounted-trunk pilot discounts
+realization averages and safety summaries identically. Ordinary uniform CFR-D
+remains a control (`--uniform-trunk`); `--profile-summaries` and `--after-river`
+isolate the old summary/cut choices. Pass those flags to the script or append
+them after numeric arguments to the native example. This is a measured algorithm
+variant, not a new general convergence/safety proof. The original-game frozen
+NashConv gate is unchanged at 0.5% of starting pot; unfinished local solves and
+safety residuals are reported separately, never silently counted as passing.
+
+Five explicit strategic fixtures use **two exact weighted holdings per seat,
+2bb pot/2bb stacks, a 1bb opening size plus all-in and no raises**, with every
+future public card and betting continuation. They are not replacements for the
+24 production workloads or unrestricted Hold'em. Native support is explicitly
+capped at eight holdings/seat and 250,000 public nodes; exceeding a cap refuses
+rather than pruning. General recursive cuts, a complete production memory
+ledger, scalable serving/cancellation and browser qualification remain required.
+
+The script checks source/binary freshness, matched game keys/targets and repeated
+recipe identities. It records construction/training/JSON round-trip/recovery/
+whole-game evaluation, separate fresh-process wall time, controlled peak
+allocation and macOS native RSS. No result implies a ten-second browser solve.
+Use serial measurements without competing compiles/tests.
+The [recorded receipt](../data/postflop/source-free-cfrd-2026-12-08.json) includes
+failed flop gates and the much faster dense baseline. The flop commands take
+several minutes; they are not recommended interactive settings.

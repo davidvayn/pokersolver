@@ -40,6 +40,19 @@ adapter remains a comparator. Neither adapter is wired to the website; the
 pilot's forced-check turn trunk and check/all-in river grid do not establish a
 general turn/flop solver or source-free CFR-D training.
 
+A separate **native source-free CFR-D research adapter** now starts with empty
+trunk regrets and exact terminal payoffs, streams disposable river solutions,
+and reconstructs both seats from a hash-pinned trunk/CFV recipe. Its default cut
+precedes river chance, with all future cards retained. Approximate child-profile
+values train regrets; conservative CBR envelopes protect reconstruction. Weighted
+trunk averages and safety summaries use identical discounts. This is a measured
+algorithm variant, not a new general convergence proof or an activated backend.
+The [native reproduction contract](../../postflop-core/README.md#native-source-free-cfr-d-pilot)
+states its small exact-support fixtures/caps and original-game quality checks.
+General recursive cuts, an oversized-game allocation ledger, practical latency
+and native/browser serving qualification remain required. Neither Practice nor
+saved studies nor the public solver is routed to this research adapter.
+
 ## Distinct strategy paths
 
 | Path | Callers | Execution and scope |
