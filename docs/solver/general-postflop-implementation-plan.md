@@ -676,6 +676,59 @@ including blocker correlation and zero-own-reach summaries, without worsening
 the exact whole-conditional-game bound. These are small correctness findings,
 not a trained blueprint, generalized value oracle or deployed memory solution.
 
+### Matched continuation selection, 2026-12-08
+
+The [matched comparison](../../data/postflop/continuation-comparison-2026-12-08.json)
+uses one shared exact payoff/response evaluator and the same safety summaries,
+DCFR parameters, requested thresholds and frozen source for both adapters.
+It includes the preceding four exact two-holding river spots, four fresh weighted
+8/16-holding configurations, and two public-chance families with 8/32 holdings
+per seat. Ten fresh native processes per adapter/configuration run serially in
+balanced ABBA order. The compact-layout follow-up adds 60 runs; 260 total.
+
+Both adapters qualify every measured game. Structured reconstruction wins six
+of the ten configurations, including three fresh wider-range cases and both
+48-river families. The complete local continuation menu saves only hundreds of
+optimizer bytes in the materialized comparison and often needs more updates;
+it remains useful as a comparator, not discarded as universally inferior.
+This menu is **complete for the declared check/all-in river game**, not an
+approximate four-policy flop leaf model. The public turn trunk is forced
+check/check; all river arrivals and configured river actions remain explicit.
+Neither restrictions nor these pilot fixtures replace the original 24 cases.
+
+The selected follow-up is one-sided safe reconstruction from a pinned summary
+recipe. It discards the replaced IP betting rows and every per-river pair table,
+retains untouched policy rows/CFV safeguards, and materializes one exact child
+at a time. Shared native rank evaluation now occurs once per holding/board;
+payoff caching uses the pure settlement seam for loss/tie/win rather than
+repeating evaluator/settlement work per private pair. Independent pairwise tests
+confirm exact payout bits, blocker handling, whole-game BRs and zero-own-reach
+safeguards. Dense/compact reconstruction produces identical frozen strategies.
+
+On the 32-holding/seat family, compact reconstruction uses **126,773 controlled
+peak bytes versus 1,310,069** (90.3% lower), at 24.89ms versus 24.05ms optimizer
+time (3.5% higher). Whole native process RSS peaks change from 5.54MB to 3.21MB;
+this is not browser memory. The same compact layout's multi-valued solve takes
+35.18ms. Original-game NashConv is 0.001135bb / 0.001068bb respectively, both
+below the identical 0.020000bb target. Source preparation and process startup
+are recorded separately; these times are **regeneration, not from-scratch solving**.
+Compact layout is not always better: the single-river follow-up increases both
+controlled memory and time, and the small eight-holding family's RSS increases
+slightly despite lower controlled allocation. Keep those costs visible.
+
+Eight new integration checks and a shared example check pass alongside existing
+release tests (39 serial / 40 parallel all-target passes). The unchanged portable
+artifact checks pass. There are no public/WASM/Practice/saved-policy changes;
+no browser QA, full app build, full npm suite or CI dispatch is claimed for this
+native-only milestone. Reproduction commands live in the
+[crate README](../../postflop-core/README.md#native-continuation-comparison).
+
+Next required work is source-free CFR-D trunk training, strategic turn/flop cuts
+with the original-root payoff/reach contract, a version-pinned reconstruction
+serving interface, and whole-game/native/browser qualification. A compact source
+recipe does not bootstrap an oversized game whose full source cannot yet fit.
+The original six memory refusals and slow monotone turn remain unresolved.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

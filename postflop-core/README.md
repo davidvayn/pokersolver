@@ -16,6 +16,10 @@ See [the frozen contract](../docs/solver/postflop-core-contract.md) and
 [implementation plan](../docs/solver/general-postflop-implementation-plan.md).
 `lib/postflop/types.ts` is the transport shape; the Rust parser validates inputs.
 
+The native-only [continuation comparison](../data/postflop/continuation-comparison-2026-12-08.json)
+is an experimental reconstruction benchmark, not an additional public solver.
+It does not change the WASM session, Practice or accepted studies.
+
 ## Build and verify (from repository root)
 
 ```bash
@@ -232,3 +236,35 @@ the task-owned Chrome process tree. RSS sums count shared pages repeatedly and
 can miss between-sample peaks; they are distinct from allocator/WASM diagnostics.
 All timing runs are serial with no competing compiles/tests. No foreign engine,
 license change, precision reduction or silent grid/range reduction is involved.
+
+## Native continuation comparison
+
+```bash
+cargo build --release --manifest-path postflop-core/Cargo.toml --example continuation_compare --features allocation-tracking
+node scripts/postflop/compare-continuations.mjs --repeats 10
+node scripts/postflop/compare-continuations.mjs --fixtures fresh-8-dry,fresh-8-monotone,fresh-16-connected,fresh-16-paired,turn-8-stream,turn-32-stream --repeats 10
+node scripts/postflop/compare-continuations.mjs --fixtures turn-8-stream,turn-32-stream --compact --repeats 10
+cargo test --release --manifest-path postflop-core/Cargo.toml --test continuation_compare --features allocation-tracking
+```
+
+The script emits JSON to stdout and short progress to stderr. It uses macOS
+`/usr/bin/time -l` for whole-native-process peak RSS and controlled allocation
+counters for the solve phase. Source preparation, fresh-process wall time and
+optimizer time are separate; regeneration from a prepared source is **not** a
+from-scratch solve. Tests/builds must not compete with latency measurements.
+
+Both adapters use the same exact all-in river game, safety summaries, DCFR
+parameters and whole-game response evaluator. The multi-valued adapter's menu
+is complete for this deliberately small game; this does not measure an
+approximate four-policy flop leaf model. Its protected player's contingent plans
+are Take, Follow/Fold and Follow/Call. A different action tree is rejected, not
+silently reduced to these choices.
+
+The turn pilots force check/check before the public river, then allow every
+declared river action. All 48 arrivals, exact card removal and blocked zero-mass
+private rows remain represented. This isolates public-chance reconstruction;
+it does **not** establish safety for a strategic turn trunk or general flop game.
+Compact recipes pin source/game/summary identities, discard the replaced IP bet
+policy and all per-river pair tables, and regenerate only one child's exact
+payoff kernel at a time. Untouched policy rows stay explicit. Recursively
+training the trunk without a full source solution remains future work.

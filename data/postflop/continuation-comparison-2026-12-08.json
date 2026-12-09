@@ -1,0 +1,4020 @@
+{
+  "schema": "exact-continuation-selection-v1",
+  "recordedAt": "2026-12-08",
+  "decision": {
+    "selected": "Structured safe reconstruction for the next native architecture pilot",
+    "reason": "Both adapters pass identical original-game and gadget targets. Reconstruction wins most nontrivial dry/wider-range cases and both 48-river families; the complete menu's small optimizer-state memory saving does not offset additional updates. Not blanket dominance: multi-valued wins several tiny/paired cases.",
+    "productionActivated": false
+  },
+  "scope": {
+    "primary": "Same four exact two-holding river roots as the preceding safety tests.",
+    "fresh": "Four new weighted exact 8/16-holding river configurations and two turn families with 8/32 holdings per seat, all 48 legal public arrivals.",
+    "actionTree": "Check/all-in river betting, no raises; the turn trunk is forced check/check. Unsupported extra actions are explicitly rejected, not silently omitted.",
+    "methodMeaning": "Two exact representations of the same safe reconstruction gadget: explicit Take/Follow and conditional Fold/Call versus complete contingent-plan macro-actions. This is a special-case complete multi-valued continuation menu, not a learned/four-policy approximation of general flop continuations.",
+    "metric": "NashConv in bb per original configured conditional game. Whole-game information-set responses integrate hidden holdings before maximizing; no full-hand exploitability claim.",
+    "cost": "Source construction is shared, qualified, measured and required. Reported optimizer times are reconstruction from that source, NOT from-scratch live Solver latency."
+  },
+  "host": {
+    "macOS": "26.5.1",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "cpu": "Apple M5",
+    "logicalCores": 10,
+    "memoryBytes": 17179869184,
+    "node": "v26.3.0"
+  },
+  "dense": {
+    "schema": "matched-exact-continuations-v1",
+    "recordedAt": "2026-12-08",
+    "baselineCommit": "5e4dabeb0dc9daab373c7b4acd837e2c32bdc927",
+    "targets": {
+      "gadgetTargetFraction": 0.0001,
+      "fullTargetFraction": 0.005,
+      "maxUpdates": 131072
+    },
+    "scope": "Native safe-subgame reconstruction from a common qualified exact source. Complete local response menu; not full-game CFR-D training or general flop depth-limited solving.",
+    "compactRecipe": false,
+    "methodology": {
+      "order": "ABBA repeated; reversed starting adapter on alternate fixtures; serial fresh processes, no concurrent builds/tests.",
+      "quality": "Identical exact cards, ranges, chip state, all original actions and common counterfactual safety values. Same DCFR(1.5,0,2), exact full-gadget and original-game BR stopping criteria.",
+      "time": "Native optimizer includes state construction/training/qualification/frozen result; separate fresh-process wall time and common source preparation. JSON output formatting excluded from optimizer timer.",
+      "memory": "Allocator live/peak includes immutable input plus one active child and retained results. Additional optimizer peak reported separately. /usr/bin/time -l supplies whole native process peak RSS in macOS bytes; not browser memory.",
+      "limits": "Small explicit all-in river games; neither production 24-case qualification nor a universal 2GB/10-second claim."
+    },
+    "provenance": {
+      "postflop-core/examples/continuation_compare.rs": "4f546310d0bb72961133f2c73e1024c38dc5b505fbeacd00800bab577455298e",
+      "postflop-core/examples/support/continuation.rs": "e9360e0638858e24baec9b23e93d48aaed53c56500641f079ea3ee25f8466aeb",
+      "postflop-core/examples/support/fixtures.rs": "a2290a5cee8aeb80a675d89d056ada804f21d6e4878ff6da7b1ee3fa9dde3041",
+      "postflop-core/examples/support/recipe.rs": "9f0ae60c0200870d1a81d9b61e3783f2e0e81eadd10cdf91a227f864fcf26f9a",
+      "scripts/postflop/compare-continuations.mjs": "96bc75f22af5d0a3722c8a430c634165ad0fbad827ec5f2d1473ef59303d42e1"
+    },
+    "cases": [
+      {
+        "id": "river-dry",
+        "gameKey": "df3df0c3e2ea945c1bf2060825657d6cd5cbaccfd33f12f415c765f02e1eb1de",
+        "sourceStrategyKey": "0d4f57a0f69b6ac6df681686326e5025d9e2d5c51337107ebb25c2ff28da7138",
+        "startingPotBb": 2,
+        "fullNashTargetBb": 0.01,
+        "gadgetTargetBb": 0.0002,
+        "sourceNashConvBb": 0.0008101596884085294,
+        "preparationMs": 1.666458,
+        "preparationPeakBytes": 204593,
+        "preparationProcessMs": 254.27083299999998,
+        "preparedPayloadBytes": 1208,
+        "publicChildren": 1,
+        "support": [
+          [
+            2,
+            2
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0008693197865645708,
+            "gadgetNashConvBb": 0.000059969322023345484,
+            "medianSolveMs": 0.052708,
+            "medianProcessMs": 3.5670630000000187,
+            "maxControlledPeakBytes": 11792,
+            "maxAdditionalBytes": 572,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "d4dae2f4c1b55a10ac7642d8cbcc352dcde3f7eb35b78fe0c18c1cfc05b499fa",
+            "totalUpdates": 1024,
+            "maxChildUpdates": 1024,
+            "maxChildNashConvBb": 0.0008693197865645708,
+            "maxChildGadgetNashConvBb": 0.000059969322023345484,
+            "maxChildPositiveCfvIncreaseBb": 0.000059160098156041396,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.0005265333464972155,
+            "gadgetNashConvBb": 0.00018562871321270435,
+            "medianSolveMs": 0.1995415,
+            "medianProcessMs": 5.263875000000013,
+            "maxControlledPeakBytes": 11742,
+            "maxAdditionalBytes": 524,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "9f446dcaa075973c0d56f1c6649129e4dc1899fe2b8ec841a4144b918d058fc8",
+            "totalUpdates": 4096,
+            "maxChildUpdates": 4096,
+            "maxChildNashConvBb": 0.0005265333464972155,
+            "maxChildGadgetNashConvBb": 0.00018562871321270435,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            0.082625,
+            16.470916999999986,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.281208,
+            7.141584000000023,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.21125000000000002,
+            13.129417000000046,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.06708299999999999,
+            6.17916699999995,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.079791,
+            5.6832919999999945,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.27758299999999997,
+            6.409541999999988,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.249291,
+            5.670084000000031,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.055042,
+            4.528750000000002,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.053625,
+            3.879292000000021,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.280542,
+            6.363166999999976,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.187833,
+            4.857665999999995,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.051292000000000004,
+            3.2548340000000167,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.051791,
+            3.050666999999976,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.17979199999999998,
+            2.803875000000005,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.166417,
+            2.573000000000036,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.046417,
+            2.5537499999999795,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.045791000000000005,
+            2.633874999999989,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.168084,
+            2.744209000000012,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.16712500000000002,
+            2.6525420000000395,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.046666,
+            2.444417000000044,
+            11792,
+            572,
+            1982464,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "river-trips",
+        "gameKey": "15640ae5154d5a12d4f6787b44630d09175dd5f738cee413ce3ebdfafbb0fb76",
+        "sourceStrategyKey": "eb79e356d0b538a1498a9cb4c71befae7777aaad9e8d7c890731735f0182fcf4",
+        "startingPotBb": 2,
+        "fullNashTargetBb": 0.01,
+        "gadgetTargetBb": 0.0002,
+        "sourceNashConvBb": 0.00005590339892625514,
+        "preparationMs": 0.26025000000000004,
+        "preparationPeakBytes": 204595,
+        "preparationProcessMs": 1.5672500000000014,
+        "preparedPayloadBytes": 1236,
+        "publicChildren": 1,
+        "support": [
+          [
+            2,
+            2
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.00008741258741284952,
+            "gadgetNashConvBb": 0.00008706931409818708,
+            "medianSolveMs": 0.003459,
+            "medianProcessMs": 2.3652705000000083,
+            "maxControlledPeakBytes": 11748,
+            "maxAdditionalBytes": 526,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "040c67bf4abf09ddd86e796f02b97142895281007827b57e3493526de44f53cf",
+            "totalUpdates": 32,
+            "maxChildUpdates": 32,
+            "maxChildNashConvBb": 0.00008741258741284952,
+            "maxChildGadgetNashConvBb": 0.00008706931409818708,
+            "maxChildPositiveCfvIncreaseBb": 0.000031509188486045225,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.000055903398926471226,
+            "gadgetNashConvBb": 0.00005548977035552127,
+            "medianSolveMs": 0.005687,
+            "medianProcessMs": 2.3692709999999977,
+            "maxControlledPeakBytes": 11798,
+            "maxAdditionalBytes": 574,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "1ddd3a61800be7ec8d3689fb39f4cefa70839f4c641af07ca5a571ae9859d6f7",
+            "totalUpdates": 64,
+            "maxChildUpdates": 64,
+            "maxChildNashConvBb": 0.000055903398926471226,
+            "maxChildGadgetNashConvBb": 0.00005548977035552127,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            0.0036669999999999997,
+            2.3215419999999654,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005958000000000001,
+            2.379292000000021,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005666,
+            2.3123749999999745,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003459,
+            2.503250000000037,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003417,
+            2.357208000000014,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005416000000000001,
+            2.4166250000000105,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005541,
+            2.3526669999999967,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003333,
+            2.277749999999969,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003459,
+            2.3733330000000024,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005833,
+            2.283124999999984,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005582999999999999,
+            2.4108329999999683,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003417,
+            2.3988750000000323,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003459,
+            2.212291999999991,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005833,
+            2.3592499999999745,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0053750000000000004,
+            2.2770419999999945,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003541,
+            2.2445829999999773,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003417,
+            2.396500000000003,
+            11748,
+            526,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.00575,
+            2.761666000000048,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.005708,
+            2.534750000000031,
+            11798,
+            574,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003792,
+            2.405790999999965,
+            11748,
+            526,
+            1982464,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "river-king",
+        "gameKey": "0bd7846302e164399750ddf23adbd246c3ebefd85af62940723e06fe5ce35370",
+        "sourceStrategyKey": "1d496eeeaac5a9483114a0ede121dcd1d5a12b3b364f424c8976c7c9066d1166",
+        "startingPotBb": 2,
+        "fullNashTargetBb": 0.01,
+        "gadgetTargetBb": 0.0002,
+        "sourceNashConvBb": 0.00011879472271967592,
+        "preparationMs": 0.25254200000000004,
+        "preparationPeakBytes": 204594,
+        "preparationProcessMs": 1.572499999999991,
+        "preparedPayloadBytes": 1168,
+        "publicChildren": 1,
+        "support": [
+          [
+            2,
+            2
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.00011879472271913608,
+            "gadgetNashConvBb": 0.000043706293706293727,
+            "medianSolveMs": 0.0033125,
+            "medianProcessMs": 2.3396664999999928,
+            "maxControlledPeakBytes": 11795,
+            "maxAdditionalBytes": 573,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "650b179e41f38bc518e70f9c0ce7ba39489d68287bb95f9f415a9e76d7a280cc",
+            "totalUpdates": 32,
+            "maxChildUpdates": 32,
+            "maxChildNashConvBb": 0.00011879472271913608,
+            "maxChildGadgetNashConvBb": 0.000043706293706293727,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.00011879472271913608,
+            "gadgetNashConvBb": 0.0000582750582750583,
+            "medianSolveMs": 0.003083,
+            "medianProcessMs": 2.3287915000000226,
+            "maxControlledPeakBytes": 11745,
+            "maxAdditionalBytes": 525,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "5c654b459fa62f59bc11da1c513d3dbfc0b987e8395add9c9a6b2c9b545712db",
+            "totalUpdates": 32,
+            "maxChildUpdates": 32,
+            "maxChildNashConvBb": 0.00011879472271913608,
+            "maxChildGadgetNashConvBb": 0.0000582750582750583,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            0.003375,
+            2.295708999999988,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003167,
+            2.3672500000000127,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003,
+            2.5672500000000014,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003541,
+            2.4695420000000468,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0037500000000000003,
+            2.507417000000032,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.00325,
+            2.324333000000024,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003083,
+            2.280750000000012,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003125,
+            2.317916999999966,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.00325,
+            2.2934159999999792,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.002916,
+            2.314290999999969,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003125,
+            2.333250000000021,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003542,
+            2.3572090000000117,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003167,
+            2.372250000000008,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003083,
+            2.359874999999988,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003,
+            2.276124999999979,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003167,
+            2.3539159999999697,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003375,
+            2.325417000000016,
+            11795,
+            573,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003959,
+            2.3079590000000394,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003042,
+            2.3891669999999863,
+            11745,
+            525,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003166,
+            2.301583999999991,
+            11795,
+            573,
+            1982464,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "river-ace",
+        "gameKey": "88e60c3740d8f6516e2ebb91eb1a5bdd408120f0375955def383b816297327bd",
+        "sourceStrategyKey": "f62acddb93342eac38b31322311dc2aa2fd6c4af42584d8408cabc309bca638e",
+        "startingPotBb": 2,
+        "fullNashTargetBb": 0.01,
+        "gadgetTargetBb": 0.0002,
+        "sourceNashConvBb": 0.00007167316369827148,
+        "preparationMs": 0.259083,
+        "preparationPeakBytes": 204593,
+        "preparationProcessMs": 1.5779589999999644,
+        "preparedPayloadBytes": 1190,
+        "publicChildren": 1,
+        "support": [
+          [
+            2,
+            2
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.00005651780534621231,
+            "gadgetNashConvBb": 0.00008115176750911335,
+            "medianSolveMs": 0.003313,
+            "medianProcessMs": 2.310312500000009,
+            "maxControlledPeakBytes": 11742,
+            "maxAdditionalBytes": 524,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "74e67acd8a8de5801d13457964659750b7e9013ed7114fa6543d4403558c7239",
+            "totalUpdates": 32,
+            "maxChildUpdates": 32,
+            "maxChildNashConvBb": 0.00005651780534621231,
+            "maxChildGadgetNashConvBb": 0.00008115176750911335,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.00018472394492008437,
+            "gadgetNashConvBb": 0.0001899291252094315,
+            "medianSolveMs": 0.0036875,
+            "medianProcessMs": 2.3013540000000035,
+            "maxControlledPeakBytes": 11792,
+            "maxAdditionalBytes": 572,
+            "maxProcessRssBytes": 1982464,
+            "strategyKey": "78238012468d03a9e8257769ba913d8852f300830abf136b8386f558c7f3dcbb",
+            "totalUpdates": 32,
+            "maxChildUpdates": 32,
+            "maxChildNashConvBb": 0.00018472394492008437,
+            "maxChildGadgetNashConvBb": 0.0001899291252094315,
+            "maxChildPositiveCfvIncreaseBb": 0.00011305078122181289,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            0.003625,
+            2.2847919999999817,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003792,
+            2.3117500000000746,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003875,
+            2.3082500000000437,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.00325,
+            2.321499999999901,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.00325,
+            2.3120420000000195,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003541,
+            2.2975000000000136,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0035,
+            2.2201669999999467,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003334,
+            2.2798749999999472,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003292,
+            2.2774590000000217,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003709,
+            2.1757920000000013,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003541,
+            2.2657910000000356,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003584,
+            2.4864160000000766,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003417,
+            2.346125000000029,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0038330000000000005,
+            2.3052079999999933,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003584,
+            2.313083000000006,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003208,
+            2.3085829999999987,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003125,
+            2.2734159999999974,
+            11742,
+            524,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0037500000000000003,
+            2.252834000000007,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "reconstruction",
+            0.003666,
+            2.3912500000000136,
+            11792,
+            572,
+            1982464,
+            true
+          ],
+          [
+            "multi-valued",
+            0.003417,
+            2.332499999999982,
+            11742,
+            524,
+            1982464,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "fresh-8-dry",
+        "gameKey": "99386db51d7f79d2e2ef004b0912c602d19bdb09d19fabffdb7df1048d3c87fb",
+        "sourceStrategyKey": "d1b3348f6c646bb34b34e2ed078acf3d7d8b0f4c7704d0ba3c247b543f5ac145",
+        "startingPotBb": 4,
+        "fullNashTargetBb": 0.02,
+        "gadgetTargetBb": 0.0004,
+        "sourceNashConvBb": 0.0014809405637568052,
+        "preparationMs": 0.35770799999999997,
+        "preparationPeakBytes": 204595,
+        "preparationProcessMs": 1.6427079999999705,
+        "preparedPayloadBytes": 4097,
+        "publicChildren": 1,
+        "support": [
+          [
+            8,
+            8
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.00117618938336006,
+            "gadgetNashConvBb": 0.00006902465705083127,
+            "medianSolveMs": 0.1522295,
+            "medianProcessMs": 2.4928334999999606,
+            "maxControlledPeakBytes": 14742,
+            "maxAdditionalBytes": 1918,
+            "maxProcessRssBytes": 2048000,
+            "strategyKey": "dd7fb9ba72d087136d03b5706407d67cc7e6033cecbc5ab0c92a358af933f910",
+            "totalUpdates": 1024,
+            "maxChildUpdates": 1024,
+            "maxChildNashConvBb": 0.00117618938336006,
+            "maxChildGadgetNashConvBb": 0.00006902465705083127,
+            "maxChildPositiveCfvIncreaseBb": 0.000008514934234593596,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.0008939463214191479,
+            "gadgetNashConvBb": 0.0003283340719330008,
+            "medianSolveMs": 0.29393749999999996,
+            "medianProcessMs": 2.631458500000008,
+            "maxControlledPeakBytes": 14548,
+            "maxAdditionalBytes": 1726,
+            "maxProcessRssBytes": 2031616,
+            "strategyKey": "9c83c8016e151738df5dfce4562850120f44b5c7123cad613eea9b628ab47d4c",
+            "totalUpdates": 2048,
+            "maxChildUpdates": 2048,
+            "maxChildNashConvBb": 0.0008939463214191479,
+            "maxChildGadgetNashConvBb": 0.0003283340719330008,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            0.15275,
+            2.5225840000000517,
+            14742,
+            1918,
+            1998848,
+            true
+          ],
+          [
+            "multi-valued",
+            0.288375,
+            2.642500000000041,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.294,
+            2.620416999999975,
+            14548,
+            1726,
+            1998848,
+            true
+          ],
+          [
+            "reconstruction",
+            0.154416,
+            2.4856669999999212,
+            14742,
+            1918,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.15225,
+            2.52795900000001,
+            14742,
+            1918,
+            1998848,
+            true
+          ],
+          [
+            "multi-valued",
+            0.30079199999999995,
+            2.702833000000055,
+            14548,
+            1726,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.289625,
+            2.659958000000074,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.151333,
+            2.3918330000000196,
+            14742,
+            1918,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.15220899999999998,
+            2.461500000000001,
+            14742,
+            1918,
+            2048000,
+            true
+          ],
+          [
+            "multi-valued",
+            0.293875,
+            2.522999999999911,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.29025,
+            2.510084000000006,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.15204199999999998,
+            2.6380830000000515,
+            14742,
+            1918,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.15154099999999998,
+            2.461332999999968,
+            14742,
+            1918,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.299333,
+            2.700375000000008,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.292958,
+            2.5589579999999614,
+            14548,
+            1726,
+            1998848,
+            true
+          ],
+          [
+            "reconstruction",
+            0.151667,
+            2.5,
+            14742,
+            1918,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.153833,
+            2.4056659999999965,
+            14742,
+            1918,
+            2048000,
+            true
+          ],
+          [
+            "multi-valued",
+            0.30200000000000005,
+            2.6809999999999263,
+            14548,
+            1726,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.294042,
+            2.5995830000000524,
+            14548,
+            1726,
+            2031616,
+            true
+          ],
+          [
+            "reconstruction",
+            0.152583,
+            2.5065419999999676,
+            14742,
+            1918,
+            2015232,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "fresh-8-monotone",
+        "gameKey": "bd65f64af4b366adfdaca9f3cc8d52d607fd87916d45f156f43f260378295cbe",
+        "sourceStrategyKey": "7d405e1f2665a280e1bae1ec4a86f0a4fed14aba070e42b90516f49d5bd7c84a",
+        "startingPotBb": 10,
+        "fullNashTargetBb": 0.05,
+        "gadgetTargetBb": 0.001,
+        "sourceNashConvBb": 0.003087173870368609,
+        "preparationMs": 0.360458,
+        "preparationPeakBytes": 204600,
+        "preparationProcessMs": 1.6937079999999014,
+        "preparedPayloadBytes": 4109,
+        "publicChildren": 1,
+        "support": [
+          [
+            8,
+            8
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.0016343405858827431,
+            "gadgetNashConvBb": 0.0008438138832720377,
+            "medianSolveMs": 0.148062,
+            "medianProcessMs": 2.452833499999997,
+            "maxControlledPeakBytes": 14563,
+            "maxAdditionalBytes": 1731,
+            "maxProcessRssBytes": 2031616,
+            "strategyKey": "690a92b81d1678b1207c5d879b5a5d70f18722d7e2fa56efb40f70c8317fe2a6",
+            "totalUpdates": 1024,
+            "maxChildUpdates": 1024,
+            "maxChildNashConvBb": 0.0016343405858827431,
+            "maxChildGadgetNashConvBb": 0.0008438138832720377,
+            "maxChildPositiveCfvIncreaseBb": 0,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0013171412257082515,
+            "gadgetNashConvBb": 0.0008561603208043778,
+            "medianSolveMs": 0.043082999999999996,
+            "medianProcessMs": 2.3978329999999914,
+            "maxControlledPeakBytes": 14757,
+            "maxAdditionalBytes": 1923,
+            "maxProcessRssBytes": 2048000,
+            "strategyKey": "5571edc075e4d3134ca2e37cb7c53455c2fa7e926ad38aa628e7f4239ed4b9b1",
+            "totalUpdates": 256,
+            "maxChildUpdates": 256,
+            "maxChildNashConvBb": 0.0013171412257082515,
+            "maxChildGadgetNashConvBb": 0.0008561603208043778,
+            "maxChildPositiveCfvIncreaseBb": 0.00006932476525800535,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            0.14908400000000002,
+            2.468958999999927,
+            14563,
+            1731,
+            2031616,
+            true
+          ],
+          [
+            "reconstruction",
+            0.043207999999999996,
+            2.365792000000056,
+            14757,
+            1923,
+            2031616,
+            true
+          ],
+          [
+            "reconstruction",
+            0.041208999999999996,
+            2.475665999999933,
+            14757,
+            1923,
+            1998848,
+            true
+          ],
+          [
+            "multi-valued",
+            0.150375,
+            2.612542000000076,
+            14563,
+            1731,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.14716600000000002,
+            2.488125000000082,
+            14563,
+            1731,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.042624999999999996,
+            2.4016249999999673,
+            14757,
+            1923,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.041832999999999995,
+            2.364958999999999,
+            14757,
+            1923,
+            2015232,
+            true
+          ],
+          [
+            "multi-valued",
+            0.14720799999999998,
+            2.4512919999999667,
+            14563,
+            1731,
+            1998848,
+            true
+          ],
+          [
+            "multi-valued",
+            0.148291,
+            2.4358330000000024,
+            14563,
+            1731,
+            2031616,
+            true
+          ],
+          [
+            "reconstruction",
+            0.041208,
+            2.3940410000000156,
+            14757,
+            1923,
+            1998848,
+            true
+          ],
+          [
+            "reconstruction",
+            0.0435,
+            2.465332999999987,
+            14757,
+            1923,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.149834,
+            2.514750000000049,
+            14563,
+            1731,
+            1998848,
+            true
+          ],
+          [
+            "multi-valued",
+            0.147125,
+            2.4470420000000104,
+            14563,
+            1731,
+            2015232,
+            true
+          ],
+          [
+            "reconstruction",
+            0.042957999999999996,
+            2.3208329999999933,
+            14757,
+            1923,
+            2031616,
+            true
+          ],
+          [
+            "reconstruction",
+            0.043375,
+            2.4112499999999955,
+            14757,
+            1923,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.15329199999999998,
+            2.4543750000000273,
+            14563,
+            1731,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.146375,
+            2.4312499999999773,
+            14563,
+            1731,
+            1998848,
+            true
+          ],
+          [
+            "reconstruction",
+            0.044333,
+            2.464334000000008,
+            14757,
+            1923,
+            2048000,
+            true
+          ],
+          [
+            "reconstruction",
+            0.043958000000000004,
+            2.384166999999934,
+            14757,
+            1923,
+            2031616,
+            true
+          ],
+          [
+            "multi-valued",
+            0.147833,
+            2.417915999999991,
+            14563,
+            1731,
+            2031616,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "fresh-16-connected",
+        "gameKey": "1474b8d7d4146181082929056a1770316a081ddee3027b22d4c3425315c74c07",
+        "sourceStrategyKey": "34c98552cb3c904f76c0a344a47bf0ce9579a4ead9969f9ac6c8888d9dae7cc1",
+        "startingPotBb": 30,
+        "fullNashTargetBb": 0.15,
+        "gadgetTargetBb": 0.003,
+        "sourceNashConvBb": 0.006860758227119845,
+        "preparationMs": 0.481625,
+        "preparationPeakBytes": 204602,
+        "preparationProcessMs": 1.780208000000016,
+        "preparedPayloadBytes": 11315,
+        "publicChildren": 1,
+        "support": [
+          [
+            16,
+            16
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.005507545418730331,
+            "gadgetNashConvBb": 0.0020892843833451025,
+            "medianSolveMs": 0.11570849999999999,
+            "medianProcessMs": 2.5121669999999767,
+            "maxControlledPeakBytes": 21483,
+            "maxAdditionalBytes": 3717,
+            "maxProcessRssBytes": 2113536,
+            "strategyKey": "7c523fe24dc48ce4cdfb9e2d6af6f3af0c6ea31fb3844bf223341eb6671cd998",
+            "totalUpdates": 256,
+            "maxChildUpdates": 256,
+            "maxChildNashConvBb": 0.005507545418730331,
+            "maxChildGadgetNashConvBb": 0.0020892843833451025,
+            "maxChildPositiveCfvIncreaseBb": 0.0008996536719738379,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.005297337615154163,
+            "gadgetNashConvBb": 0.0012344202326879383,
+            "medianSolveMs": 0.20629199999999998,
+            "medianProcessMs": 2.541500000000042,
+            "maxControlledPeakBytes": 21097,
+            "maxAdditionalBytes": 3333,
+            "maxProcessRssBytes": 2097152,
+            "strategyKey": "df0a780c4f2f2f6d1810f64764ee34d01b090411dcf8f21606963ece95ed3447",
+            "totalUpdates": 512,
+            "maxChildUpdates": 512,
+            "maxChildNashConvBb": 0.005297337615154163,
+            "maxChildGadgetNashConvBb": 0.0012344202326879383,
+            "maxChildPositiveCfvIncreaseBb": 0.000011960728846682755,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            0.121875,
+            2.4637500000000045,
+            21483,
+            3717,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.206042,
+            2.5168749999999136,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.20637499999999998,
+            2.547375000000102,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.116291,
+            2.5475420000000213,
+            21483,
+            3717,
+            2064384,
+            true
+          ],
+          [
+            "reconstruction",
+            0.113459,
+            2.5974590000000717,
+            21483,
+            3717,
+            2080768,
+            true
+          ],
+          [
+            "multi-valued",
+            0.21225000000000002,
+            2.5380420000000186,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.204042,
+            2.634708000000046,
+            21097,
+            3333,
+            2064384,
+            true
+          ],
+          [
+            "reconstruction",
+            0.112917,
+            2.509166999999934,
+            21483,
+            3717,
+            2113536,
+            true
+          ],
+          [
+            "reconstruction",
+            0.114375,
+            2.512833999999998,
+            21483,
+            3717,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.206209,
+            2.5447920000000295,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.2075,
+            2.530666999999994,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.11733299999999999,
+            2.5114999999999554,
+            21483,
+            3717,
+            2113536,
+            true
+          ],
+          [
+            "reconstruction",
+            0.115125,
+            2.573458999999957,
+            21483,
+            3717,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.21229199999999998,
+            2.5345420000001013,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.19908299999999998,
+            2.538208000000054,
+            21097,
+            3333,
+            2064384,
+            true
+          ],
+          [
+            "reconstruction",
+            0.116166,
+            2.4522920000000568,
+            21483,
+            3717,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.115667,
+            2.598707999999988,
+            21483,
+            3717,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.205583,
+            2.632708999999977,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.207083,
+            2.627124999999978,
+            21097,
+            3333,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.11574999999999999,
+            2.433915999999954,
+            21483,
+            3717,
+            2113536,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "fresh-16-paired",
+        "gameKey": "4452172fcd4b4b0c706d5a41696711332a3221c6d4445fe8079f42df7a978b9c",
+        "sourceStrategyKey": "703291874124befda08cb1a357c43d22d347d2ce56079f3384ba67dd1ba3017f",
+        "startingPotBb": 10,
+        "fullNashTargetBb": 0.05,
+        "gadgetTargetBb": 0.001,
+        "sourceNashConvBb": 0.0043902001087836595,
+        "preparationMs": 0.691834,
+        "preparationPeakBytes": 204599,
+        "preparationProcessMs": 2.02212499999996,
+        "preparedPayloadBytes": 11126,
+        "publicChildren": 1,
+        "support": [
+          [
+            16,
+            16
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.003991581832539559,
+            "gadgetNashConvBb": 0.0009525588462278023,
+            "medianSolveMs": 0.107875,
+            "medianProcessMs": 2.4753540000000385,
+            "maxControlledPeakBytes": 21088,
+            "maxAdditionalBytes": 3330,
+            "maxProcessRssBytes": 2097152,
+            "strategyKey": "f6e1adb3f4553574f498d6bcf1b70b471e919dd43e1d3eea953569766b114931",
+            "totalUpdates": 256,
+            "maxChildUpdates": 256,
+            "maxChildNashConvBb": 0.003991581832539559,
+            "maxChildGadgetNashConvBb": 0.0009525588462278023,
+            "maxChildPositiveCfvIncreaseBb": 0.00022623666313228985,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.004303793671605938,
+            "gadgetNashConvBb": 0.00025967667212789536,
+            "medianSolveMs": 0.11675,
+            "medianProcessMs": 2.4799584999999524,
+            "maxControlledPeakBytes": 21474,
+            "maxAdditionalBytes": 3714,
+            "maxProcessRssBytes": 2113536,
+            "strategyKey": "5353ceeaaf48d57db0b9d95b36dce4d57948d30f8d9cd166c3c88beed000ca47",
+            "totalUpdates": 256,
+            "maxChildUpdates": 256,
+            "maxChildNashConvBb": 0.004303793671605938,
+            "maxChildGadgetNashConvBb": 0.00025967667212789536,
+            "maxChildPositiveCfvIncreaseBb": 0.00011931450073546235,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            0.104083,
+            2.4530409999999847,
+            21088,
+            3330,
+            2048000,
+            true
+          ],
+          [
+            "reconstruction",
+            0.129583,
+            2.5288340000000744,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.11808300000000001,
+            2.504957999999988,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.10450000000000001,
+            2.425958000000037,
+            21088,
+            3330,
+            2080768,
+            true
+          ],
+          [
+            "multi-valued",
+            0.110792,
+            2.4495829999999614,
+            21088,
+            3330,
+            2080768,
+            true
+          ],
+          [
+            "reconstruction",
+            0.118667,
+            2.3935000000000173,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.112125,
+            2.3993749999999636,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.107,
+            2.475541000000021,
+            21088,
+            3330,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.11608399999999999,
+            2.491708000000017,
+            21088,
+            3330,
+            2080768,
+            true
+          ],
+          [
+            "reconstruction",
+            0.11787500000000001,
+            2.497541999999953,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.1145,
+            2.3997920000000477,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.108542,
+            2.412166999999954,
+            21088,
+            3330,
+            2080768,
+            true
+          ],
+          [
+            "multi-valued",
+            0.135292,
+            2.475167000000056,
+            21088,
+            3330,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.11474999999999999,
+            2.462374999999952,
+            21474,
+            3714,
+            2080768,
+            true
+          ],
+          [
+            "reconstruction",
+            0.115625,
+            2.55929100000003,
+            21474,
+            3714,
+            2113536,
+            true
+          ],
+          [
+            "multi-valued",
+            0.10475,
+            2.606999999999971,
+            21088,
+            3330,
+            2080768,
+            true
+          ],
+          [
+            "multi-valued",
+            0.107208,
+            2.622874999999908,
+            21088,
+            3330,
+            2097152,
+            true
+          ],
+          [
+            "reconstruction",
+            0.120417,
+            2.5203749999999445,
+            21474,
+            3714,
+            2113536,
+            true
+          ],
+          [
+            "reconstruction",
+            0.115,
+            2.4420840000000226,
+            21474,
+            3714,
+            2097152,
+            true
+          ],
+          [
+            "multi-valued",
+            0.10933399999999999,
+            2.502040999999963,
+            21088,
+            3330,
+            2097152,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "turn-8-stream",
+        "gameKey": "9a3824483d265e01db6469d4526fb72bd4db1f1a4eac5c770354b26275a35de3",
+        "sourceStrategyKey": "a443904f9b6de278548de4ccdf83b5c9aa5caae90e89ba2e89620ef13470ec90",
+        "startingPotBb": 4,
+        "fullNashTargetBb": 0.02,
+        "gadgetTargetBb": 0.0004,
+        "sourceNashConvBb": 0.0017023091101500132,
+        "preparationMs": 10.220042000000001,
+        "preparationPeakBytes": 4568619,
+        "preparationProcessMs": 12.09454100000005,
+        "preparedPayloadBytes": 174120,
+        "publicChildren": 48,
+        "support": [
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0016527055164044654,
+            "gadgetNashConvBb": 0.00019714726469853534,
+            "medianSolveMs": 2.277792,
+            "medianProcessMs": 5.311062499999991,
+            "maxControlledPeakBytes": 143572,
+            "maxAdditionalBytes": 10936,
+            "maxProcessRssBytes": 2752512,
+            "strategyKey": "f6fe911e0eb2637cd1bf1d913213eadffe798d5698b4cdd636cfa6d03db7fb59",
+            "totalUpdates": 14528,
+            "maxChildUpdates": 1024,
+            "maxChildNashConvBb": 0.00500509941913263,
+            "maxChildGadgetNashConvBb": 0.000374382108566107,
+            "maxChildPositiveCfvIncreaseBb": 0.0002838389230013366,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.0014689253128748994,
+            "gadgetNashConvBb": 0.00027426102345053316,
+            "medianSolveMs": 14.1988125,
+            "medianProcessMs": 17.159667000000013,
+            "maxControlledPeakBytes": 143378,
+            "maxAdditionalBytes": 10744,
+            "maxProcessRssBytes": 2768896,
+            "strategyKey": "c46be00f69c14d91b406ab31408e0b5ef81d2106608ca7b68db029217858aba6",
+            "totalUpdates": 99136,
+            "maxChildUpdates": 8192,
+            "maxChildNashConvBb": 0.004584481050843081,
+            "maxChildGadgetNashConvBb": 0.000395389243954547,
+            "maxChildPositiveCfvIncreaseBb": 0.00025023102433278585,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            2.25825,
+            5.238666999999964,
+            143572,
+            10936,
+            2703360,
+            true
+          ],
+          [
+            "multi-valued",
+            14.199167000000001,
+            17.133749999999964,
+            143378,
+            10744,
+            2719744,
+            true
+          ],
+          [
+            "multi-valued",
+            14.198458,
+            17.190375000000017,
+            143378,
+            10744,
+            2736128,
+            true
+          ],
+          [
+            "reconstruction",
+            2.2985420000000003,
+            5.374332999999979,
+            143572,
+            10936,
+            2752512,
+            true
+          ],
+          [
+            "reconstruction",
+            2.261417,
+            5.264999999999986,
+            143572,
+            10936,
+            2736128,
+            true
+          ],
+          [
+            "multi-valued",
+            14.167292,
+            17.04387500000007,
+            143378,
+            10744,
+            2736128,
+            true
+          ],
+          [
+            "multi-valued",
+            14.075958,
+            17.029916999999955,
+            143378,
+            10744,
+            2768896,
+            true
+          ],
+          [
+            "reconstruction",
+            2.245792,
+            5.233042000000069,
+            143572,
+            10936,
+            2703360,
+            true
+          ],
+          [
+            "reconstruction",
+            2.32325,
+            5.2024169999999685,
+            143572,
+            10936,
+            2686976,
+            true
+          ],
+          [
+            "multi-valued",
+            14.134667,
+            17.102958000000058,
+            143378,
+            10744,
+            2736128,
+            true
+          ],
+          [
+            "multi-valued",
+            14.174125,
+            17.13920900000005,
+            143378,
+            10744,
+            2736128,
+            true
+          ],
+          [
+            "reconstruction",
+            2.2498750000000003,
+            5.357124999999996,
+            143572,
+            10936,
+            2736128,
+            true
+          ],
+          [
+            "reconstruction",
+            2.2362089999999997,
+            5.183208000000036,
+            143572,
+            10936,
+            2736128,
+            true
+          ],
+          [
+            "multi-valued",
+            14.224416999999999,
+            17.180124999999975,
+            143378,
+            10744,
+            2719744,
+            true
+          ],
+          [
+            "multi-valued",
+            14.278875,
+            17.50745900000004,
+            143378,
+            10744,
+            2752512,
+            true
+          ],
+          [
+            "reconstruction",
+            2.448709,
+            5.826915999999983,
+            143572,
+            10936,
+            2736128,
+            true
+          ],
+          [
+            "reconstruction",
+            2.373959,
+            5.704666999999972,
+            143572,
+            10936,
+            2703360,
+            true
+          ],
+          [
+            "multi-valued",
+            14.863583,
+            18.151499999999942,
+            143378,
+            10744,
+            2768896,
+            true
+          ],
+          [
+            "multi-valued",
+            14.607875,
+            18.135875000000055,
+            143378,
+            10744,
+            2736128,
+            true
+          ],
+          [
+            "reconstruction",
+            2.2941670000000003,
+            5.540124999999989,
+            143572,
+            10936,
+            2736128,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "turn-32-stream",
+        "gameKey": "c439fd2e891bc6335efedaf1e1e5b9e98a83e1d97a3f5d88382c3570d69ff1cc",
+        "sourceStrategyKey": "d4734d2eda6f3291d346984f9489f2ba407a7425e0a27bbe7eea528cd14cf3c1",
+        "startingPotBb": 4,
+        "fullNashTargetBb": 0.02,
+        "gadgetTargetBb": 0.0004,
+        "sourceNashConvBb": 0.0011667217117015127,
+        "preparationMs": 34.552,
+        "preparationPeakBytes": 11762428,
+        "preparationProcessMs": 39.71704100000011,
+        "preparedPayloadBytes": 1687562,
+        "publicChildren": 48,
+        "support": [
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.001068218081901326,
+            "gadgetNashConvBb": 0.00027895127227629075,
+            "medianSolveMs": 34.298375,
+            "medianProcessMs": 40.83937500000002,
+            "maxControlledPeakBytes": 1309299,
+            "maxAdditionalBytes": 24616,
+            "maxProcessRssBytes": 5570560,
+            "strategyKey": "3bb59d3cf993bb10d36e94088f2a15025f18a398a079af07d118c11b951463c2",
+            "totalUpdates": 25984,
+            "maxChildUpdates": 2048,
+            "maxChildNashConvBb": 0.0022108035675802995,
+            "maxChildGadgetNashConvBb": 0.0003991921565815737,
+            "maxChildPositiveCfvIncreaseBb": 0.00029175578644282524,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0011346405021497585,
+            "gadgetNashConvBb": 0.0002376356770121519,
+            "medianSolveMs": 24.052374999999998,
+            "medianProcessMs": 30.644792000000052,
+            "maxControlledPeakBytes": 1310069,
+            "maxAdditionalBytes": 25384,
+            "maxProcessRssBytes": 5537792,
+            "strategyKey": "909d0c9b4dc1c0ebb19c6b41553bd000ec37305cd80deea70dc04cb73ce6f303",
+            "totalUpdates": 16896,
+            "maxChildUpdates": 2048,
+            "maxChildNashConvBb": 0.0024989170130544913,
+            "maxChildGadgetNashConvBb": 0.00038795748565156885,
+            "maxChildPositiveCfvIncreaseBb": 0.00028188348549958815,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            34.558749999999996,
+            41.50883299999987,
+            1309299,
+            24616,
+            5554176,
+            true
+          ],
+          [
+            "reconstruction",
+            24.978583,
+            32.01204100000018,
+            1310069,
+            25384,
+            5488640,
+            true
+          ],
+          [
+            "reconstruction",
+            24.181209,
+            30.989707999999837,
+            1310069,
+            25384,
+            5488640,
+            true
+          ],
+          [
+            "multi-valued",
+            34.556416999999996,
+            41.46408300000007,
+            1309299,
+            24616,
+            5554176,
+            true
+          ],
+          [
+            "multi-valued",
+            34.47425,
+            41.206957999999986,
+            1309299,
+            24616,
+            5554176,
+            true
+          ],
+          [
+            "reconstruction",
+            24.177833,
+            30.835417000000007,
+            1310069,
+            25384,
+            5505024,
+            true
+          ],
+          [
+            "reconstruction",
+            32.818833999999995,
+            59.260749999999916,
+            1310069,
+            25384,
+            5537792,
+            true
+          ],
+          [
+            "multi-valued",
+            34.740375,
+            45.469125000000076,
+            1309299,
+            24616,
+            5570560,
+            true
+          ],
+          [
+            "multi-valued",
+            34.477833,
+            41.16274999999996,
+            1309299,
+            24616,
+            5521408,
+            true
+          ],
+          [
+            "reconstruction",
+            24.227666,
+            30.93450000000007,
+            1310069,
+            25384,
+            5521408,
+            true
+          ],
+          [
+            "reconstruction",
+            23.90175,
+            30.454167000000098,
+            1310069,
+            25384,
+            5472256,
+            true
+          ],
+          [
+            "multi-valued",
+            34.096667,
+            40.368625000000065,
+            1309299,
+            24616,
+            5537792,
+            true
+          ],
+          [
+            "multi-valued",
+            34.075416999999995,
+            40.516000000000076,
+            1309299,
+            24616,
+            5537792,
+            true
+          ],
+          [
+            "reconstruction",
+            23.874333,
+            30.117250000000013,
+            1310069,
+            25384,
+            5472256,
+            true
+          ],
+          [
+            "reconstruction",
+            23.926917,
+            30.04120899999998,
+            1310069,
+            25384,
+            5521408,
+            true
+          ],
+          [
+            "multi-valued",
+            34.1225,
+            40.340958,
+            1309299,
+            24616,
+            5521408,
+            true
+          ],
+          [
+            "multi-valued",
+            34.040375,
+            40.19300000000021,
+            1309299,
+            24616,
+            5537792,
+            true
+          ],
+          [
+            "reconstruction",
+            23.92275,
+            30.074124999999867,
+            1310069,
+            25384,
+            5505024,
+            true
+          ],
+          [
+            "reconstruction",
+            23.892375,
+            30.064542000000074,
+            1310069,
+            25384,
+            5505024,
+            true
+          ],
+          [
+            "multi-valued",
+            34.055917,
+            40.076458,
+            1309299,
+            24616,
+            5521408,
+            true
+          ]
+        ]
+      }
+    ],
+    "trialColumns": [
+      "method",
+      "solveMs",
+      "processMs",
+      "totalControlledPeakBytes",
+      "optimizerPeakAdditionalBytes",
+      "processPeakRssBytes",
+      "qualified"
+    ]
+  },
+  "compact": {
+    "schema": "matched-exact-continuations-v1",
+    "recordedAt": "2026-12-08",
+    "baselineCommit": "5e4dabeb0dc9daab373c7b4acd837e2c32bdc927",
+    "targets": {
+      "gadgetTargetFraction": 0.0001,
+      "fullTargetFraction": 0.005,
+      "maxUpdates": 131072
+    },
+    "scope": "Native safe-subgame reconstruction from a common qualified exact source. Complete local response menu; not full-game CFR-D training or general flop depth-limited solving.",
+    "compactRecipe": true,
+    "methodology": {
+      "order": "ABBA repeated; reversed starting adapter on alternate fixtures; serial fresh processes, no concurrent builds/tests.",
+      "quality": "Identical exact cards, ranges, chip state, all original actions and common counterfactual safety values. Same DCFR(1.5,0,2), exact full-gadget and original-game BR stopping criteria.",
+      "time": "Native optimizer includes state construction/training/qualification/frozen result; separate fresh-process wall time and common source preparation. JSON output formatting excluded from optimizer timer.",
+      "memory": "Allocator live/peak includes immutable input plus one active child and retained results. Additional optimizer peak reported separately. /usr/bin/time -l supplies whole native process peak RSS in macOS bytes; not browser memory.",
+      "limits": "Small explicit all-in river games; neither production 24-case qualification nor a universal 2GB/10-second claim."
+    },
+    "provenance": {
+      "postflop-core/examples/continuation_compare.rs": "4f546310d0bb72961133f2c73e1024c38dc5b505fbeacd00800bab577455298e",
+      "postflop-core/examples/support/continuation.rs": "e9360e0638858e24baec9b23e93d48aaed53c56500641f079ea3ee25f8466aeb",
+      "postflop-core/examples/support/fixtures.rs": "a2290a5cee8aeb80a675d89d056ada804f21d6e4878ff6da7b1ee3fa9dde3041",
+      "postflop-core/examples/support/recipe.rs": "9f0ae60c0200870d1a81d9b61e3783f2e0e81eadd10cdf91a227f864fcf26f9a",
+      "scripts/postflop/compare-continuations.mjs": "96bc75f22af5d0a3722c8a430c634165ad0fbad827ec5f2d1473ef59303d42e1"
+    },
+    "cases": [
+      {
+        "id": "turn-8-stream",
+        "gameKey": "9a3824483d265e01db6469d4526fb72bd4db1f1a4eac5c770354b26275a35de3",
+        "sourceStrategyKey": "a443904f9b6de278548de4ccdf83b5c9aa5caae90e89ba2e89620ef13470ec90",
+        "startingPotBb": 4,
+        "fullNashTargetBb": 0.02,
+        "gadgetTargetBb": 0.0004,
+        "sourceNashConvBb": 0.0017023091101500132,
+        "preparationMs": 10.073167,
+        "preparationPeakBytes": 4568627,
+        "preparationProcessMs": 12.106290999999999,
+        "preparedPayloadBytes": 39670,
+        "publicChildren": 48,
+        "support": [
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ],
+          [
+            8,
+            8
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0016527055164044654,
+            "gadgetNashConvBb": 0.00019714726469853534,
+            "medianSolveMs": 2.5527705000000003,
+            "medianProcessMs": 5.461854500000015,
+            "maxControlledPeakBytes": 47765,
+            "maxAdditionalBytes": 14149,
+            "maxProcessRssBytes": 2818048,
+            "strategyKey": "f6fe911e0eb2637cd1bf1d913213eadffe798d5698b4cdd636cfa6d03db7fb59",
+            "totalUpdates": 14528,
+            "maxChildUpdates": 1024,
+            "maxChildNashConvBb": 0.00500509941913263,
+            "maxChildGadgetNashConvBb": 0.000374382108566107,
+            "maxChildPositiveCfvIncreaseBb": 0.0002838389230013366,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.0014689253128748994,
+            "gadgetNashConvBb": 0.00027426102345053316,
+            "medianSolveMs": 14.4498545,
+            "medianProcessMs": 17.3796465,
+            "maxControlledPeakBytes": 47763,
+            "maxAdditionalBytes": 14149,
+            "maxProcessRssBytes": 2850816,
+            "strategyKey": "c46be00f69c14d91b406ab31408e0b5ef81d2106608ca7b68db029217858aba6",
+            "totalUpdates": 99136,
+            "maxChildUpdates": 8192,
+            "maxChildNashConvBb": 0.004584481050843081,
+            "maxChildGadgetNashConvBb": 0.000395389243954547,
+            "maxChildPositiveCfvIncreaseBb": 0.00025023102433278585,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            2.602125,
+            5.766292,
+            47765,
+            14149,
+            2801664,
+            true
+          ],
+          [
+            "multi-valued",
+            14.427875,
+            17.405417000000007,
+            47763,
+            14149,
+            2850816,
+            true
+          ],
+          [
+            "multi-valued",
+            14.451917,
+            17.50808400000001,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "reconstruction",
+            2.5534160000000004,
+            5.603708999999995,
+            47765,
+            14149,
+            2801664,
+            true
+          ],
+          [
+            "reconstruction",
+            2.5372500000000002,
+            5.442082999999997,
+            47765,
+            14149,
+            2818048,
+            true
+          ],
+          [
+            "multi-valued",
+            14.416459,
+            17.37833400000001,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "multi-valued",
+            14.492333,
+            17.38208300000001,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "reconstruction",
+            2.560959,
+            5.489833000000004,
+            47765,
+            14149,
+            2818048,
+            true
+          ],
+          [
+            "reconstruction",
+            2.545125,
+            5.4463750000000175,
+            47765,
+            14149,
+            2818048,
+            true
+          ],
+          [
+            "multi-valued",
+            14.493041,
+            17.586832999999984,
+            47763,
+            14149,
+            2850816,
+            true
+          ],
+          [
+            "multi-valued",
+            14.514667,
+            17.38095899999999,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "reconstruction",
+            2.605,
+            5.487625000000008,
+            47765,
+            14149,
+            2801664,
+            true
+          ],
+          [
+            "reconstruction",
+            2.5135829999999997,
+            5.3535420000000045,
+            47765,
+            14149,
+            2818048,
+            true
+          ],
+          [
+            "multi-valued",
+            14.431042,
+            17.219833000000023,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "multi-valued",
+            14.507083,
+            17.327583000000004,
+            47763,
+            14149,
+            2850816,
+            true
+          ],
+          [
+            "reconstruction",
+            2.552125,
+            5.4669999999999845,
+            47765,
+            14149,
+            2801664,
+            true
+          ],
+          [
+            "reconstruction",
+            2.5175829999999997,
+            5.33166700000001,
+            47765,
+            14149,
+            2818048,
+            true
+          ],
+          [
+            "multi-valued",
+            14.433833,
+            17.24049999999997,
+            47763,
+            14149,
+            2834432,
+            true
+          ],
+          [
+            "multi-valued",
+            14.447792,
+            17.28158400000001,
+            47763,
+            14149,
+            2850816,
+            true
+          ],
+          [
+            "reconstruction",
+            2.580125,
+            5.456709000000046,
+            47765,
+            14149,
+            2818048,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "turn-32-stream",
+        "gameKey": "c439fd2e891bc6335efedaf1e1e5b9e98a83e1d97a3f5d88382c3570d69ff1cc",
+        "sourceStrategyKey": "d4734d2eda6f3291d346984f9489f2ba407a7425e0a27bbe7eea528cd14cf3c1",
+        "startingPotBb": 4,
+        "fullNashTargetBb": 0.02,
+        "gadgetTargetBb": 0.0004,
+        "sourceNashConvBb": 0.0011667217117015127,
+        "preparationMs": 33.828334,
+        "preparationPeakBytes": 11762436,
+        "preparationProcessMs": 36.510583,
+        "preparedPayloadBytes": 131967,
+        "publicChildren": 48,
+        "support": [
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ],
+          [
+            32,
+            32
+          ]
+        ],
+        "arms": {
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.001068218081901326,
+            "gadgetNashConvBb": 0.00027895127227629075,
+            "medianSolveMs": 35.182125,
+            "medianProcessMs": 38.63081249999999,
+            "maxControlledPeakBytes": 126771,
+            "maxAdditionalBytes": 54708,
+            "maxProcessRssBytes": 3227648,
+            "strategyKey": "3bb59d3cf993bb10d36e94088f2a15025f18a398a079af07d118c11b951463c2",
+            "totalUpdates": 25984,
+            "maxChildUpdates": 2048,
+            "maxChildNashConvBb": 0.0022108035675802995,
+            "maxChildGadgetNashConvBb": 0.0003991921565815737,
+            "maxChildPositiveCfvIncreaseBb": 0.00029175578644282524,
+            "failedChildren": []
+          },
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.0011346405021497585,
+            "gadgetNashConvBb": 0.0002376356770121519,
+            "medianSolveMs": 24.890146,
+            "medianProcessMs": 28.361187500000028,
+            "maxControlledPeakBytes": 126773,
+            "maxAdditionalBytes": 54708,
+            "maxProcessRssBytes": 3211264,
+            "strategyKey": "909d0c9b4dc1c0ebb19c6b41553bd000ec37305cd80deea70dc04cb73ce6f303",
+            "totalUpdates": 16896,
+            "maxChildUpdates": 2048,
+            "maxChildNashConvBb": 0.0024989170130544913,
+            "maxChildGadgetNashConvBb": 0.00038795748565156885,
+            "maxChildPositiveCfvIncreaseBb": 0.00028188348549958815,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "multi-valued",
+            35.246667,
+            38.847166999999956,
+            126771,
+            54708,
+            3211264,
+            true
+          ],
+          [
+            "reconstruction",
+            24.867666,
+            28.387166000000036,
+            126773,
+            54708,
+            3162112,
+            true
+          ],
+          [
+            "reconstruction",
+            24.9065,
+            28.400541000000032,
+            126773,
+            54708,
+            3211264,
+            true
+          ],
+          [
+            "multi-valued",
+            35.099166000000004,
+            38.567957999999976,
+            126771,
+            54708,
+            3227648,
+            true
+          ],
+          [
+            "multi-valued",
+            35.179625,
+            38.801874999999995,
+            126771,
+            54708,
+            3227648,
+            true
+          ],
+          [
+            "reconstruction",
+            24.853165999999998,
+            28.284291999999994,
+            126773,
+            54708,
+            3162112,
+            true
+          ],
+          [
+            "reconstruction",
+            24.914708,
+            28.30208300000004,
+            126773,
+            54708,
+            3178496,
+            true
+          ],
+          [
+            "multi-valued",
+            40.289417,
+            43.78829099999996,
+            126771,
+            54708,
+            3194880,
+            true
+          ],
+          [
+            "multi-valued",
+            35.184625,
+            38.669667000000004,
+            126771,
+            54708,
+            3227648,
+            true
+          ],
+          [
+            "reconstruction",
+            24.875,
+            28.36641599999996,
+            126773,
+            54708,
+            3145728,
+            true
+          ],
+          [
+            "reconstruction",
+            24.77325,
+            28.161166999999978,
+            126773,
+            54708,
+            3162112,
+            true
+          ],
+          [
+            "multi-valued",
+            35.211125,
+            38.59195799999998,
+            126771,
+            54708,
+            3227648,
+            true
+          ],
+          [
+            "multi-valued",
+            39.939792000000004,
+            43.32858399999998,
+            126771,
+            54708,
+            3227648,
+            true
+          ],
+          [
+            "reconstruction",
+            24.905292,
+            28.355959000000098,
+            126773,
+            54708,
+            3162112,
+            true
+          ],
+          [
+            "reconstruction",
+            24.830208,
+            28.339958000000024,
+            126773,
+            54708,
+            3178496,
+            true
+          ],
+          [
+            "multi-valued",
+            35.145042000000004,
+            38.54787500000009,
+            126771,
+            54708,
+            3211264,
+            true
+          ],
+          [
+            "multi-valued",
+            35.098041,
+            38.49958400000003,
+            126771,
+            54708,
+            3194880,
+            true
+          ],
+          [
+            "reconstruction",
+            26.781166,
+            30.198957999999948,
+            126773,
+            54708,
+            3178496,
+            true
+          ],
+          [
+            "reconstruction",
+            26.783917000000002,
+            30.273916999999983,
+            126773,
+            54708,
+            3178496,
+            true
+          ],
+          [
+            "multi-valued",
+            35.08429099999999,
+            38.574457999999936,
+            126771,
+            54708,
+            3178496,
+            true
+          ]
+        ]
+      },
+      {
+        "id": "fresh-16-connected",
+        "gameKey": "1474b8d7d4146181082929056a1770316a081ddee3027b22d4c3425315c74c07",
+        "sourceStrategyKey": "34c98552cb3c904f76c0a344a47bf0ce9579a4ead9969f9ac6c8888d9dae7cc1",
+        "startingPotBb": 30,
+        "fullNashTargetBb": 0.15,
+        "gadgetTargetBb": 0.003,
+        "sourceNashConvBb": 0.006860758227119845,
+        "preparationMs": 0.495,
+        "preparationPeakBytes": 204610,
+        "preparationProcessMs": 2.101458999999977,
+        "preparedPayloadBytes": 3638,
+        "publicChildren": 1,
+        "support": [
+          [
+            16,
+            16
+          ]
+        ],
+        "arms": {
+          "reconstruction": {
+            "qualified": true,
+            "nashConvBb": 0.005507545418730331,
+            "gadgetNashConvBb": 0.0020892843833451025,
+            "medianSolveMs": 0.1358745,
+            "medianProcessMs": 2.5821880000000874,
+            "maxControlledPeakBytes": 23013,
+            "maxAdditionalBytes": 11530,
+            "maxProcessRssBytes": 2277376,
+            "strategyKey": "7c523fe24dc48ce4cdfb9e2d6af6f3af0c6ea31fb3844bf223341eb6671cd998",
+            "totalUpdates": 256,
+            "maxChildUpdates": 256,
+            "maxChildNashConvBb": 0.005507545418730331,
+            "maxChildGadgetNashConvBb": 0.0020892843833451025,
+            "maxChildPositiveCfvIncreaseBb": 0.0008996536719738379,
+            "failedChildren": []
+          },
+          "multi-valued": {
+            "qualified": true,
+            "nashConvBb": 0.005297337615154163,
+            "gadgetNashConvBb": 0.0012344202326879383,
+            "medianSolveMs": 0.226083,
+            "medianProcessMs": 2.688209000000029,
+            "maxControlledPeakBytes": 23011,
+            "maxAdditionalBytes": 11530,
+            "maxProcessRssBytes": 2260992,
+            "strategyKey": "df0a780c4f2f2f6d1810f64764ee34d01b090411dcf8f21606963ece95ed3447",
+            "totalUpdates": 512,
+            "maxChildUpdates": 512,
+            "maxChildNashConvBb": 0.005297337615154163,
+            "maxChildGadgetNashConvBb": 0.0012344202326879383,
+            "maxChildPositiveCfvIncreaseBb": 0.000011960728846682755,
+            "failedChildren": []
+          }
+        },
+        "trials": [
+          [
+            "reconstruction",
+            0.143709,
+            2.6834590000000844,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.227333,
+            2.730042000000026,
+            23011,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.225916,
+            2.7027500000000373,
+            23011,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "reconstruction",
+            0.135083,
+            2.548958999999968,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "reconstruction",
+            0.134625,
+            2.656749999999988,
+            23013,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "multi-valued",
+            0.224167,
+            2.7287500000001046,
+            23011,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "multi-valued",
+            0.225291,
+            2.6834590000000844,
+            23011,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "reconstruction",
+            0.138583,
+            2.5848340000000007,
+            23013,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "reconstruction",
+            0.135958,
+            2.6399160000000848,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.223375,
+            2.730624999999918,
+            23011,
+            11530,
+            2211840,
+            true
+          ],
+          [
+            "multi-valued",
+            0.2275,
+            2.662417000000005,
+            23011,
+            11530,
+            2228224,
+            true
+          ],
+          [
+            "reconstruction",
+            0.13625,
+            2.579542000000174,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "reconstruction",
+            0.135791,
+            2.5501250000002074,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.226708,
+            2.6929589999999735,
+            23011,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.232542,
+            2.647666999999956,
+            23011,
+            11530,
+            2228224,
+            true
+          ],
+          [
+            "reconstruction",
+            0.13425,
+            2.5599999999999454,
+            23013,
+            11530,
+            2228224,
+            true
+          ],
+          [
+            "reconstruction",
+            0.135208,
+            2.5172500000001037,
+            23013,
+            11530,
+            2260992,
+            true
+          ],
+          [
+            "multi-valued",
+            0.224667,
+            2.5646670000000995,
+            23011,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "multi-valued",
+            0.22625,
+            2.669125000000122,
+            23011,
+            11530,
+            2244608,
+            true
+          ],
+          [
+            "reconstruction",
+            0.136834,
+            2.5931670000002214,
+            23013,
+            11530,
+            2277376,
+            true
+          ]
+        ]
+      }
+    ],
+    "trialColumns": [
+      "method",
+      "solveMs",
+      "processMs",
+      "totalControlledPeakBytes",
+      "optimizerPeakAdditionalBytes",
+      "processPeakRssBytes",
+      "qualified"
+    ]
+  },
+  "followup": [
+    {
+      "id": "turn-8-stream",
+      "frozenStrategiesUnchanged": true,
+      "payloadReduction": 0.7721686193429819,
+      "controlledPeakReduction": 0.6673097818516145,
+      "nativeRssChange": 0.023809523809523725,
+      "optimizerTimeChange": 0.12072151451932411,
+      "before": {
+        "timeMs": 2.277792,
+        "controlledPeakBytes": 143572,
+        "processRssBytes": 2752512
+      },
+      "after": {
+        "timeMs": 2.5527705000000003,
+        "controlledPeakBytes": 47765,
+        "processRssBytes": 2818048
+      }
+    },
+    {
+      "id": "turn-32-stream",
+      "frozenStrategiesUnchanged": true,
+      "payloadReduction": 0.921800206451674,
+      "controlledPeakReduction": 0.9032318145074801,
+      "nativeRssChange": -0.4201183431952663,
+      "optimizerTimeChange": 0.03483111335159217,
+      "before": {
+        "timeMs": 24.052374999999998,
+        "controlledPeakBytes": 1310069,
+        "processRssBytes": 5537792
+      },
+      "after": {
+        "timeMs": 24.890146,
+        "controlledPeakBytes": 126773,
+        "processRssBytes": 3211264
+      }
+    },
+    {
+      "id": "fresh-16-connected",
+      "frozenStrategiesUnchanged": true,
+      "payloadReduction": 0.6784798939460892,
+      "controlledPeakReduction": -0.07121910347716809,
+      "nativeRssChange": 0.07751937984496116,
+      "optimizerTimeChange": 0.17428278821348497,
+      "before": {
+        "timeMs": 0.11570849999999999,
+        "controlledPeakBytes": 21483,
+        "processRssBytes": 2113536
+      },
+      "after": {
+        "timeMs": 0.1358745,
+        "controlledPeakBytes": 23013,
+        "processRssBytes": 2277376
+      }
+    }
+  ],
+  "verification": {
+    "testSourceSha256": "023e0bcaee78acc965f95c46d46186a21d73dd3ffcc0007edfd6207a0b792ad0",
+    "scalarManifestSha256": "c8bcd1f13b5276f80778ab694ea52d5c6e15ed4144e5cee96c0150c61812d48c",
+    "threadedManifestSha256": "d4e8b024ab428114df7766ca62c24751c91c02bd549fe00d80de3035a8d37657",
+    "rustReleaseAllTargetsSerialPassed": 39,
+    "rustReleaseAllTargetsParallelPassed": 40,
+    "newIntegrationChecks": 8,
+    "portableArtifactChecksPassed": 2,
+    "wasmRegenerated": false,
+    "wasmReason": "No postflop-core/src, interfaces or production code changed; examples/tests are not part of the portable artifacts. Committed provenance checks pass.",
+    "appBuildAndFullNpmSuite": "Not rerun for native-only examples/tests and docs; no browser-facing changes.",
+    "ciDispatched": false
+  },
+  "remaining": [
+    "CFR-D trunk training without bootstrapping a full source solution",
+    "Strategic turn betting and full flop continuation cuts",
+    "Production version-pinned reconstruction/serving interface and browser resource validation",
+    "The original frozen 24-case latency/memory failures remain unchanged"
+  ]
+}

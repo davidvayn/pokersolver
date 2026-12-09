@@ -32,6 +32,14 @@ six layouts still refuse and the monotone turn takes 37.8s. Test-only safe
 reconstruction and multi-valued-leaf pilots are **not** a production CFR-D
 implementation, new user model or general memory/latency certificate.
 
+The [matched native continuation pilot](../../data/postflop/continuation-comparison-2026-12-08.json)
+selects structured safe reconstruction for further work. Native-only examples
+now regenerate one river from compact CFV/untouched-policy summaries, with
+identity checks and full original-game response tests. The complete-menu
+adapter remains a comparator. Neither adapter is wired to the website; the
+pilot's forced-check turn trunk and check/all-in river grid do not establish a
+general turn/flop solver or source-free CFR-D training.
+
 ## Distinct strategy paths
 
 | Path | Callers | Execution and scope |
