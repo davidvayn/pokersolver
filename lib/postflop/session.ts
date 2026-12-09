@@ -1,6 +1,7 @@
 import { RiverClient, type RiverUpdate } from './client';
 import { addStudySize, initialRiverDraft, riverGame, streetCards, streetName, StudyInputError, type RiverDraft, type StudyStreet } from './study';
 import type { RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import { DEFAULT_STUDY_TARGET } from './quality';
 
 type Transport = Pick<RiverClient, 'start' | 'view' | 'cancel' | 'dispose'>;
 export interface StudyState {
@@ -16,7 +17,7 @@ export const studyBusy = (s: StudyState) => s.phase === 'solving' || s.phase ===
  * no model/manifest, storage, React or private hand is needed. */
 export class PostflopStudy {
   private state: StudyState = {
-    draft: structuredClone(initialRiverDraft), street: 'river', options: { targetPotFraction: 0.005, memoryBudgetBytes: 536870912 },
+    draft: structuredClone(initialRiverDraft), street: 'river', options: { targetPotFraction: DEFAULT_STUDY_TARGET, memoryBudgetBytes: 536870912 },
     phase: 'idle', snapshot: null, view: null, display: null, path: [], unapplied: [], runtime: null, iterations: 0, overrun: false,
     status: 'Configure a postflop game, then solve', notice: '', error: null,
   };

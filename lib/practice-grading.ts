@@ -18,6 +18,32 @@ export interface GradeResult {
 
 export const MIN_PRACTICE_ACTION_FREQUENCY_GAP = 0.05;
 
+/** Frequencies and action values are different measurements, not interchangeable
+ * rankings. In particular, the legacy continuation oracle has model bias not
+ * covered by its chance-sampling SE. Never manufacture a mix from these EVs. */
+export function policyValueComparison(actions: readonly PolicyAction[]) {
+  const valued = actions.filter(
+    (a): a is PolicyAction & { evBb: number } => a.evBb !== null && Number.isFinite(a.evBb)
+  );
+  const best = valued.reduce<(typeof valued)[number] | null>(
+    (a, b) => !a || b.evBb > a.evBb ? b : a, null
+  );
+  const topProbability = Math.max(0, ...actions.map(a => a.probability));
+  const top = valued.filter(a => a.probability >= topProbability - 1e-9)
+    .reduce<(typeof valued)[number] | null>((a, b) => !a || b.evBb < a.evBb ? b : a, null);
+  const gapBb = best && top ? Math.max(0, best.evBb - top.evBb) : null;
+  // A diagnostic noise screen, NOT a confidence interval or equilibrium test.
+  // A small ordering reversal inside sampling noise is not evidence of a bug.
+  const noiseBb = best && top ? 2 * ((best.standardErrorBb ?? 0) + (top.standardErrorBb ?? 0)) : 0;
+  const disagreement = gapBb !== null && gapBb > Math.max(0.01, noiseBb) + 1e-9;
+  return {
+    bestEvBb: best?.evBb ?? null,
+    gapBb,
+    disagreement,
+    complete: valued.length === actions.length && actions.length > 0,
+  };
+}
+
 export function gradePolicyFrequency(
   chosenProbability: number,
   bestProbability: number,
@@ -62,20 +88,17 @@ export function gradePolicyChoice(
       lowConfidence: true,
     };
   }
-  const finiteValues = node.actions.filter(
-    (action): action is PolicyAction & { evBb: number } =>
-      action.evBb !== null && Number.isFinite(action.evBb)
-  );
-  const best =
-    node.bestActionEvBb ??
-    (finiteValues.length > 0
-      ? Math.max(...finiteValues.map((action) => action.evBb))
-      : null);
+  const comparison = policyValueComparison(node.actions);
+  const best = comparison.bestEvBb;
   const loss =
     chosen.evBb === null || best === null
       ? null
       : Math.max(0, best - chosen.evBb);
-  const confidence = chosen.confidence;
+  // Loss is a comparison with the entire action set. A certain fold payoff
+  // cannot certify the estimated continuation values it is compared against.
+  const confidence: ConfidenceLevel = chosen.evBb === null ? 'unavailable'
+    : comparison.disagreement || !comparison.complete || node.actions.some(a => a.confidence !== 'high')
+      ? 'low' : chosen.confidence;
   return {
     chosenActionEvBb: chosen.evBb,
     bestActionEvBb: best,

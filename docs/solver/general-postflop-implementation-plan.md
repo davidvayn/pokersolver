@@ -522,6 +522,41 @@ trees still refuse explicitly. Sampled whole-Chrome RSS totals 2.16GB; this is
 not a guaranteed physical-memory peak. Remaining slow cases, repeated foreground
 timing and large-tree memory are still blockers to universal qualification.
 
+### Interactive speed/quality follow-up, 2026-12-08
+
+With the user's approval for modest strategy-error trade-offs, new interactive
+studies default to **Quick study, 2% starting-pot NashConv**. Balanced (1%) and
+the original Standard (0.5%), plus tighter settings, remain explicit choices.
+The core/audit default and frozen benchmark acceptance target are unchanged.
+Overruns never silently relax the selected tolerance. All cards, exact ranges,
+actions, f64 arithmetic and both full information-set responses are retained.
+
+The [measured receipt](../../data/postflop/interactive-speed-2026-12-08.json)
+separates this looser target from the original protocol. Earlier qualification
+checkpoints avoid overshooting fast convergence; large layouts spend 12 updates
+training before their first expensive check. Same-host exploratory totals changed
+from 25.34/5.80/10.15/11.19s to median 7.89/2.22/5.24/5.85s for flop-connected,
+flop-trips, turn-two-tone and turn-paired respectively. These compare one baseline
+trial with three quick trials, not a randomized p90 qualification experiment.
+Attained quick NashConv is 1.60–1.80% of pot, not the original <=0.5% gate.
+
+One foreground pass over all 24 unchanged input configurations at the explicit
+2% target qualified 17, all within ten seconds. Six oversized layouts still
+refuse; turn-monotone remains unqualified at a 30s measurement cap (last check:
+3.650% at 128 updates). Those seven cases stay in the denominator. The app itself
+continues on overrun; the cap belongs only to the benchmark. The full-workload
+timing/memory goal remains **not passed**. No Practice policy or accepted saved
+study was retrained, relabeled, or replaced by this interactive setting.
+
+Verification: portable release tests pass in serial (25) and parallel (26)
+configurations; native/WASM and independent response/view checks pass (140).
+Vitest passes 454 tests with the unchanged exhaustive saved-flop oracle file
+excluded; it is not reported as a full-suite rerun. The production build verifies
+all saved artifacts and pinned model components. Headless desktop/mobile QA
+checks Quick/Standard selection, requested/attained quality, Practice's actual
+22 disagreement, light/dark layouts, reduced motion, keyboard focus, overflow
+and console errors. No CI was dispatched.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

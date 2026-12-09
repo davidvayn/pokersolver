@@ -7,6 +7,7 @@ import { cardToStr } from '@/lib/cards';
 import { StrategyView, colorForActions } from '@/components/solver/SolverResults';
 import { Select } from '@/components/ui/Select';
 import { PostflopStudy, studyBusy } from '@/lib/postflop/session';
+import { STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
 import { actionLabel, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
 
 const control = 'min-h-11 w-full min-w-0 rounded border border-border bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
@@ -94,9 +95,10 @@ export function RiverWorkspace() {
         </div>
       </details>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Select label="NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={[{ value: '0.005', label: '0.5% of starting pot' }, { value: '0.001', label: '0.1% of starting pot' }, { value: '0.0001', label: '0.01% of starting pot' }]} />
+        <Select label="Solve quality · NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={STUDY_QUALITY_PRESETS} />
         <Select label="Explicit working-memory budget" value={String(state.options.memoryBudgetBytes)} onChange={value => study.edit({}, street, { memoryBudgetBytes: Number(value) })} options={[{ value: '268435456', label: '256 MiB' }, { value: '536870912', label: '512 MiB (default)' }, { value: '1073741824', label: '1 GiB' }, { value: '2147483648', label: '2 GiB · above the 2GB soft goal' }]} />
       </div>
+      <p className="text-xs text-muted">Quick study stops at a looser measured NashConv (2% of the starting pot) to reduce waiting. Standard keeps the original 0.5% target. Both solve the same complete game; lower targets take longer. The attained error is shown with the result, not a claim about full-hand exploitability.</p>
       <p className="text-xs text-muted">Precision 0.001bb. All legal future cards and configured actions are solved together. Large trees may exceed the budget; nothing is silently pruned. No trained depth, neural model or database is used by this study.</p>
       <button type="submit" className={`${button} bg-accent text-accent-fg`} disabled={studyBusy(state)}>Solve {street === 'flop' ? 'flop + turn + river' : street === 'turn' ? 'turn + river' : 'river'} game</button>
     </form>

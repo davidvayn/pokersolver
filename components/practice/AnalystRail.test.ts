@@ -134,7 +134,7 @@ describe('AnalystRail decision feedback', () => {
     expect(html).toContain('Inaccuracy');
     expect(html).toContain('Your policy frequency');
     expect(html).toContain('Top policy frequency');
-    expect(html).toContain('Best EV action');
+    expect(html).toContain('Highest estimated EV');
     expect(html).toContain('Best action by estimated EV');
     expect(html).toContain('Bet 50%');
     expect(html).toContain('Your estimated EV loss');
@@ -167,10 +167,24 @@ describe('AnalystRail decision feedback', () => {
       })),
     };
     const html = renderFeedback(mismatch);
-    expect(html).toContain(
-      'frozen policy and approximate continuation-value oracle disagree'
-    );
-    expect(html).toContain('frequency grade as the strategy target');
+    expect(html).toContain('Policy / EV disagreement');
+    expect(html).toContain('frequency grade measures policy matching only');
+    expect(html).not.toContain('frequency grade as the strategy target');
+  });
+
+  it('surfaces conflicts in older records even when their chosen-action flag says high confidence', () => {
+    const html = renderFeedback({ ...feedback, grade: 'perfect',
+      policyActions: feedback.policyActions.map((a,i) => ({...a, probability:i === 0 ? 0.75 : 0.25})) });
+    expect(html).toContain('Policy / EV disagreement');
+    expect(html).toContain('0.150bb below the highest available EV estimate');
+    expect(html).toContain('policy-match grade, not an EV or GTO guarantee');
+    expect(html).not.toContain('Best EV action');
+  });
+
+  it('labels sampling SE explicitly instead of implying total model uncertainty', () => {
+    const html = renderFeedback(feedback);
+    expect(html).toContain('sampling SE 0.020bb');
+    expect(html).not.toContain('EV ±');
   });
 
   it('preserves small policy frequencies and renders true zero as zero', () => {

@@ -173,7 +173,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       expect(() => a.step(0)).toThrow(); expect(() => a.step(65)).toThrow();
     } finally { a.free(); b.free(); }
     expect(() => new wasm.RiverSession(JSON.stringify({ game: benchmarkGame('flop-stress-deep-full') }))).toThrow(/memory-budget|tree-limit/);
-    expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.01, memoryBudgetBytes: 536870912 } }))).toThrow();
+    expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.020001, memoryBudgetBytes: 536870912 } }))).toThrow();
     expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.005, memoryBudgetBytes: 16777216 } }))).toThrow();
     const unfinished = new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 1e-15, memoryBudgetBytes: 536870912 } }));
     try { expect(() => unfinished.check()).toThrow(); unfinished.step(1); const s: RiverSnapshot = JSON.parse(unfinished.check()); expect(s.quality.qualified).toBe(false); expect(() => unfinished.view(s.strategyKey, '[]')).toThrow(); } finally { unfinished.free(); }

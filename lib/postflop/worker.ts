@@ -3,12 +3,14 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
+import { shouldCheckPolicy } from './quality';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
 // replacement or unmount, including during synchronous WASM preparation/checks.
 let engine: Pick<typeof portable, 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'> = portable;
 let session: InstanceType<typeof portable.RiverSession> | null = null;
 let computeThreads: 1 | 4 | 8 = 1;
+let largeTree = false;
 let jobId = 0;
 let gameKey: string | null = null;
 let strategyKey: string | null = null;
@@ -33,9 +35,9 @@ function advance() {
   try {
     let mark = performance.now(); session!.step(1); iteration++;
     phases.trainingMs += performance.now() - mark;
-    // Short early checks, then bounded 32-update evaluation intervals. No wall
+    // Short early checks, then bounded evaluation intervals. No wall
     // clock deadline discards the solve or silently changes its target.
-    const checking = iteration === 1 || iteration === 8 || iteration % 32 === 0;
+    const checking = shouldCheckPolicy(iteration, largeTree);
     let snapshot: RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.check()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot?.quality.qualified) {
@@ -83,6 +85,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]));
     const plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
       request.game.board.length, shared, self.navigator.hardwareConcurrency);
+    largeTree = plan.comboActionCellsUpperBound >= 5_000_000;
     phases.preparationMs += performance.now() - mark;
     if (plan.workerThreads) {
       mark = performance.now();

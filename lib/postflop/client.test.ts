@@ -13,6 +13,12 @@ function setup() {
 }
 afterEach(()=>vi.useRealTimers());
 describe('postflop worker lifecycle and fail-closed decoding',()=>{
+  it('accepts the explicitly requested quick tolerance without changing identity checks',()=>{
+    const f=setup(), options={...testOptions,targetPotFraction:0.02};
+    f.client.start(testGame(),options,e=>f.events.push(e));
+    f.send({kind:'complete',snapshot:testSnapshot(testGame(),options),view:testView(),runtime:testRuntime});
+    expect(f.events.at(-1)?.kind).toBe('complete');f.client.dispose();
+  });
   it('warns without cancelling or relaxing the requested target',()=>{
     vi.useFakeTimers();const f=setup();f.start();vi.advanceTimersByTime(10001);
     expect(f.events.at(-1)?.kind).toBe('overrun');expect(f.ports[0].terminate).not.toHaveBeenCalled();

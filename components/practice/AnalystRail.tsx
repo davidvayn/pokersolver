@@ -22,6 +22,7 @@ import type {
 import { pushFoldDepths } from '@/lib/push-fold-policy';
 import { Select } from '@/components/ui/Select';
 import { summarizePracticeDecisions } from '@/lib/practice-stats';
+import { policyValueComparison } from '@/lib/practice-grading';
 import {
   DEFAULT_ONLINE_CASH_REFERENCE,
   REQUESTED_PRACTICE_STACK_DEPTHS_BB,
@@ -105,8 +106,9 @@ function FeedbackPanel({
       </div>
     );
   }
+  const comparison = policyValueComparison(feedback.policyActions);
   const bestActions = feedback.policyActions.filter((action) => {
-    const loss = estimatedActionLoss(feedback.bestActionEvBb, action.evBb);
+    const loss = estimatedActionLoss(comparison.bestEvBb, action.evBb);
     return loss !== null && loss <= 1e-9;
   });
   const bestActionLabel = bestActions.length
@@ -121,15 +123,20 @@ function FeedbackPanel({
   const bestProbability =
     feedback.bestActionProbability ??
     Math.max(0, ...feedback.policyActions.map((action) => action.probability));
-  const policyValueDisagreement = bestActions.some(
-    (action) => action.probability < bestProbability - 1e-9
-  );
+  const policyValueDisagreement = comparison.disagreement;
   const offered = new Set(
     feedback.offeredActionIds ??
       feedback.policyActions.map((action) => action.id)
   );
   return (
     <div className="space-y-5 p-4">
+      {policyValueDisagreement && (
+        <div role="status" className="rounded-md border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-5">
+          <p className="font-semibold">Policy / EV disagreement</p>
+          <p className="mt-1">A top-frequency action is {comparison.gapBb!.toFixed(3)}bb below the highest available EV estimate. This is a limitation of the approximate model, not proof that either ranking is optimal. The frequency grade measures policy matching only.</p>
+          <p className="mt-1">For independently checked decisions, try <a className="underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" href="/practice/spots">Solved spots</a>.</p>
+        </div>
+      )}
       <div className={`rounded-lg border p-4 ${gradeStyle(feedback.grade)}`}>
         <p className="text-[11px] font-semibold uppercase tracking-wide opacity-75">
           Frequency grade
@@ -142,7 +149,7 @@ function FeedbackPanel({
         </div>
         <p className="mt-2 text-xs leading-5 opacity-80">
           You chose {feedback.chosenAction.label} at {pct(chosenProbability)}.
-          The most-played action appears at {pct(bestProbability)}.
+          The most-played action appears at {pct(bestProbability)}. This is a policy-match grade, not an EV or GTO guarantee.
         </p>
       </div>
 
@@ -164,7 +171,7 @@ function FeedbackPanel({
         </div>
         {feedback.policyActions.map((action) => {
           const loss = estimatedActionLoss(
-            feedback.bestActionEvBb,
+            comparison.bestEvBb,
             action.evBb
           );
           const isBestEstimate = loss !== null && loss <= 1e-9;
@@ -187,7 +194,7 @@ function FeedbackPanel({
                   )}
                   {isBestEstimate && (
                     <span className="rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                      Best EV action
+                      Highest estimated EV
                     </span>
                   )}
                   {!offered.has(action.id) && (
@@ -210,7 +217,7 @@ function FeedbackPanel({
                   : `${action.evBb.toFixed(3)}bb EV${
                       action.standardErrorBb === null
                         ? ' · uncertainty unavailable'
-                        : ` ± ${action.standardErrorBb.toFixed(3)}bb`
+                        : ` · sampling SE ${action.standardErrorBb.toFixed(3)}bb`
                     } · Estimated loss ${loss?.toFixed(3) ?? '—'}bb`}
               </p>
             </div>
@@ -254,7 +261,7 @@ function FeedbackPanel({
           How frequency grades work
         </summary>
         <p className="pb-3 leading-5 text-muted">
-          The highest-frequency action is Perfect. Other actions are Excellent
+          Perfect means matching the highest-frequency action, not necessarily the highest EV. A converged equilibrium can mix actions with equal EV; finite training and approximate continuation values can disagree. Other actions are Excellent
           at 80%, Good at 50%, Inaccuracy at 25%, or Mistake at 10% of the top
           action&apos;s frequency. Actions at 1% or less, below 10% of the top
           frequency, or absent from the policy are Blunders. EV loss remains a
@@ -262,7 +269,7 @@ function FeedbackPanel({
         </p>
       </details>
 
-      {feedback.lowConfidence && (
+      {(feedback.lowConfidence || feedback.policyActions.some(a => a.confidence !== 'high')) && (
         <div className="flex gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 p-3 text-xs leading-5">
           <AlertTriangle
             className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300"
@@ -271,9 +278,7 @@ function FeedbackPanel({
           <p>
             {feedback.confidence === 'unavailable'
               ? 'This model version does not contain a usable EV estimate. The frequency grade is still available.'
-              : policyValueDisagreement
-                ? 'The frozen policy and approximate continuation-value oracle disagree at this low-confidence node. Use the frequency grade as the strategy target; treat the EV ordering as diagnostic only.'
-                : 'This action value has a wider sampling or low-reach uncertainty bound. Treat the EV-loss estimate as approximate; the frequency grade uses the frozen policy mix.'}
+              : 'EVs are approximate. Sampling SE measures chance-sampling noise only; it does not include continuation-model bias or prove the policy is optimal. Treat EV ordering and loss as diagnostic, not a second grade.'}
           </p>
         </div>
       )}

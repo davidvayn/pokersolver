@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-07. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-08. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -11,6 +11,18 @@ adds exact lazy f64 policy rows, an implementation-derived allocation preflight,
 buffered policy hashing and bounded shared-memory chance-branch execution. It
 changes neither the configured game nor the requested NashConv target. The
 original M6 evidence remains historical, not silently overwritten.
+
+Interactive studies now offer explicit speed/accuracy tolerances: Quick study
+starts at **2% of starting pot**, Balanced at 1%, and Standard retains 0.5%.
+The core/audit default and frozen benchmark stay at 0.5%; historical gates are
+not relaxed or relabeled. Every served result still passes its displayed target
+using full profile/best-response evaluation of its actual frozen f64 policy.
+Changing a tolerance changes stopping time, not ranges, cards, actions or rules.
+It cannot make an oversized tree fit in memory. No ten-second guarantee follows
+from this setting.
+The [2026-12-08 timing receipt](../../data/postflop/interactive-speed-2026-12-08.json)
+records the measured trade-off and retains all 24 input cases, including refusals
+and the remaining slow monotone turn.
 
 ## Distinct strategy paths
 
@@ -75,6 +87,16 @@ not a dated training report. Its current version is
 - Canonical preflop sampling-error coverage is 95.239% at 0.02bb standard error.
   That does not calibrate learned postflop continuation error; those EVs remain
   approximate and low-confidence. Missing values remain unavailable.
+- Practice grades **frequency matching**, not EV optimality. The served 22 opening
+  row, for example, folds 44.1018% while the continuation estimator favors calling
+  by 1.2712bb over folding. These exact values also exist together in the pinned
+  v104 artifact; the observed reversal is not an action-label/display swap.
+  Finite training and biased approximate continuation values can disagree;
+  sampling SE does not cover that bias. Feedback flags material disagreements,
+  labels the highest *estimated* EV separately, and propagates comparison
+  uncertainty even when the chosen fold payoff alone is certain. Neither mix
+  nor EVs are rewritten to force agreement. Fixing the strategy itself requires
+  separately validated training/re-solving, not a feedback presentation change.
 - The recorded losslessly compressed component footprint is 42,853,624 bytes.
   These are embedded files, not millions of database documents.
 - The historical [v102](../validation/20bb-v102-cross-seed-consensus.md) and

@@ -152,11 +152,19 @@ and probability residuals are measured on the actual served f64 representation.
 The strategy fingerprint includes the algorithm, game, update count and frozen
 policy bytes. It contains neither training regrets nor requested resource limits.
 
-Only snapshots passing the requested target (default 0.5% of starting pot) serve
+Only snapshots passing the requested target (core/audit default 0.5% of starting pot) serve
 views. Training again invalidates the old key. Views preserve the full public
 line, report posterior reach and exact conditional action EVs under that frozen
 continuation, and expose terminal range values rather than invented hole cards.
 Zero-reach paths remain explorable; unavailable conditioned EVs stay null.
+
+Interactive studies may explicitly request Quick study (2%) or Balanced (1%)
+instead of Standard (0.5%). The request ceiling is 2%, not an automatic relaxation
+on overrun. The frozen benchmark's original 0.5% gate remains unchanged. Tolerance
+is excluded from policy identity: equal update counts produce identical strategy
+keys and NashConv irrespective of the requested stopping tolerance. The UI shows
+both requested and attained error; qualification at 2% is not qualification at
+0.5% or a statement about full-hand exploitability.
 
 `lib/postflop/types.ts` versions start/progress/completion/view/error messages.
 The client rejects stale jobs, changed game/strategy keys and out-of-order views.

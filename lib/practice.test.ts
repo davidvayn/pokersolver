@@ -255,7 +255,7 @@ describe('EV grading and settings', () => {
       chosenActionProbability: 0.2,
       bestActionProbability: 0.8,
       grade: 'inaccuracy',
-      lowConfidence: false,
+      lowConfidence: true,
     });
     expect(gradePolicyChoice(node, 'raise')).toMatchObject({
       evLossBb: 0,

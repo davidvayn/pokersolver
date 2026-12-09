@@ -130,11 +130,11 @@ impl RiverSolve {
     ) -> Result<(ValidatedGame, crate::memory::MemoryPlan, u64), CoreError> {
         if !options.target_pot_fraction.is_finite()
             || options.target_pot_fraction <= 0.0
-            || options.target_pot_fraction > 0.005
+            || options.target_pot_fraction > 0.02
         {
             return Err(invalid(
                 "accuracy",
-                "target must be positive and no looser than 0.5% of starting pot",
+                "target must be positive and no looser than 2% of starting pot",
             ));
         }
         if !(16_777_216..=4_000_000_000).contains(&options.memory_budget_bytes) {
@@ -672,6 +672,46 @@ fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn interactive_tolerance_does_not_change_the_frozen_policy_or_core_default() {
+        assert_eq!(SolveOptions::default().target_pot_fraction, 0.005);
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let spec: GameSpec = serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        let mut keys = Vec::new();
+        let mut metrics = Vec::new();
+        for target in [0.005, 0.01, 0.02] {
+            let mut solve = RiverSolve::new(
+                spec.clone(),
+                SolveOptions {
+                    target_pot_fraction: target,
+                    ..SolveOptions::default()
+                },
+            )
+            .unwrap();
+            solve.step(8).unwrap();
+            let snapshot = solve.check().unwrap();
+            assert_eq!(snapshot.quality.requested_pot_fraction, target);
+            assert_eq!(
+                snapshot.quality.qualified,
+                snapshot.quality.nash_conv_bb <= snapshot.quality.starting_pot_bb * target
+            );
+            keys.push(snapshot.strategy_key);
+            metrics.push(snapshot.quality.nash_conv_bb);
+        }
+        assert!(keys.windows(2).all(|w| w[0] == w[1]));
+        assert!(metrics.windows(2).all(|w| w[0] == w[1]));
+        for target in [0.0, -0.01, 0.020001, f64::NAN, f64::INFINITY] {
+            assert!(RiverSolve::new(
+                spec.clone(),
+                SolveOptions {
+                    target_pot_fraction: target,
+                    ..SolveOptions::default()
+                }
+            )
+            .is_err());
+        }
+    }
     #[test]
     #[cfg(feature = "parallel")]
     fn chance_lanes_preserve_exact_policies_values_and_average_recall() {
