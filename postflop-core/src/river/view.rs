@@ -102,11 +102,21 @@ impl RiverSolve {
             let p = p as usize;
             let policy = self.average_policy(n);
             let masses = kernel.masses(p, &reach[1 - p]);
-            let action_values: Vec<_> = n
-                .children
-                .iter()
-                .map(|&child| self.evaluate(child, p, &reach[1 - p]))
-                .collect();
+            // The qualification walk already evaluated every root action with
+            // exactly these opponent priors. Reuse it only at this frozen root;
+            // descendant posteriors require their own traversal as before.
+            let computed;
+            let action_values = match self.root_action_values.as_deref().filter(|_| id == 0) {
+                Some(values) => values,
+                None => {
+                    computed = n
+                        .children
+                        .iter()
+                        .map(|&child| self.evaluate(child, p, &reach[1 - p]))
+                        .collect::<Vec<_>>();
+                    &computed
+                }
+            };
             for h in 0..reach[p].len() {
                 if !kernel.valid[p][h] {
                     continue;

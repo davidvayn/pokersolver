@@ -16,6 +16,9 @@ pub(super) struct EvalFrame {
     pub child: Vec<f64>,
     pub response: Vec<f64>,
     pub masses: Vec<f64>,
+    // Opt-in only for the root actor during qualification. These are exact
+    // profile child values, not best responses or a cache of all descendants.
+    pub root_action_values: Option<Vec<Vec<f64>>>,
 }
 pub(super) fn evaluation(training: &[Frame], parallel: bool) -> Vec<EvalFrame> {
     training
@@ -40,6 +43,7 @@ pub(super) fn evaluation(training: &[Frame], parallel: bool) -> Vec<EvalFrame> {
                 }
             ],
             masses: vec![0.0; frame.masses.len()],
+            root_action_values: None,
         })
         .collect()
 }

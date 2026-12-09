@@ -1,0 +1,1963 @@
+{
+  "schema": "postflop-exact-speed-reconstruction-pilot-v1",
+  "recordedAt": "2026-12-08",
+  "baselineCommit": "b6f6711bbacef7b33c5a888c70a3237e705281c4",
+  "status": "Execution changes verified; full-workload latency NOT passed; production bounded-memory algorithm NOT implemented",
+  "provenance": {
+    "data/postflop/benchmark-v1.json": "35874dd46b5223925e767021110667d3d6fbe684a7092caf5212c22edd07f67f",
+    "postflop-core/src/river/kernel.rs": "6f994b5ef9de3229c4be35f89173442b2859d205af5d7b81118a9bd7e16a5251",
+    "postflop-core/src/river/mod.rs": "14a2e17a9d27128ab7e8bd56e72fa09ad730cc7eb775183ba719054f9bdf7f01",
+    "postflop-core/src/river/scratch.rs": "f398405b6b01dcb5db482e5cd0bf6d2c81b235ae49b9d0d2ca162c6d9fb31363",
+    "postflop-core/src/river/view.rs": "5e50e0e6ffa165499cbf17861c120bff0627249905cf16df3bb046537e93f221",
+    "postflop-core/tests/reconstruction.rs": "51d878481288da697c9bdd7e5a7f3f8caa1d214c7c7b171a32a0c98d9cfe241c",
+    "lib/postflop/pkg/manifest.json": "c8bcd1f13b5276f80778ab694ea52d5c6e15ed4144e5cee96c0150c61812d48c",
+    "lib/postflop/pkg-threaded/manifest.json": "d4e8b024ab428114df7766ca62c24751c91c02bd549fe00d80de3035a8d37657",
+    "lib/postflop/worker.ts": "3a7d3888a7ce7bd17ebfb4683d21454b9b755289acc5807f803414e88a633b48"
+  },
+  "methodology": {
+    "native": "Release f64; candidate/baseline/baseline/candidate; fixed updates and identical explicit 2% target. Process startup excluded. Identical keys, quality and complete root views asserted during collection.",
+    "browser": "Real app workers with release WASM, fresh worker/session per result, isolated muted headless Chrome, foreground throughout. No concurrent builds/tests during latency trials. Matrix first threaded assets potentially cold; follow-up repeats warm assets.",
+    "timer": "Worker creation through usable qualified view delivery; excludes form parsing and React paint. Native phase totals use a different timer.",
+    "limits": "Exploratory, not 30-run p90 qualification. Personal applications remained open; native monotone timing drift/regression prevents any universal CPU gain claim.",
+    "unchanged": "All exact cards, positive hands, actions, f64 arithmetic/update order, DCFR parameters, both complete information-set responses and selected tolerance retained."
+  },
+  "accepted": [
+    "Lazy exact integer support proof avoids repeated direct scans proving zero blocker mass; tiny positive values retain original-order cancellation-protected sums and signed-zero handling.",
+    "Shared two-card masks accelerate rare direct collision scans.",
+    "Root action profile EVs reuse the qualification traversal only for the current frozen root; training invalidates them and descendants keep independent posterior evaluation."
+  ],
+  "native": {
+    "order": "candidate-baseline-baseline-candidate",
+    "cases": [
+      {
+        "id": "turn-monotone",
+        "iterations": 224,
+        "key": "7ebcbc5da2b6363806b9187e2da08e9e98a384c47e54853e0dcacbd5ba8f61db",
+        "quality": {
+          "attainedPotFraction": 0.013631586064567446,
+          "bestResponseValueBb": [
+            6.823646842365829,
+            3.3126690182798315
+          ],
+          "conservationResidualBb": 1.4210854715202004e-14,
+          "exploitabilityBb": 0.06815793032283723,
+          "nashConvBb": 0.13631586064567447,
+          "probabilityResidual": 5.551115123125783e-16,
+          "profileValueBb": [
+            6.735419490477388,
+            3.264580509522598
+          ],
+          "qualified": true,
+          "requestedPotFraction": 0.02,
+          "requestedTargetBb": 0.2,
+          "responseGainBb": [
+            0.08822735188844089,
+            0.04808850875723358
+          ],
+          "startingPotBb": 10
+        },
+        "baselineMedianTotalMs": 27540.2832705,
+        "candidateMedianTotalMs": 29964.8162075,
+        "baselineMedianFirstViewMs": 258.0989165,
+        "candidateMedianFirstViewMs": 0.033604,
+        "trials": [
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.034125,
+            "preparationMs": 155.557666,
+            "qualificationMs": 616.8344999999999,
+            "trainingMs": 22719.6665
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 269.871291,
+            "preparationMs": 32.002207999999996,
+            "qualificationMs": 643.434667,
+            "trainingMs": 24539.326542000003
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 246.32654200000002,
+            "preparationMs": 37.860125000000004,
+            "qualificationMs": 700.825666,
+            "trainingMs": 28610.9195
+          },
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.033083,
+            "preparationMs": 34.699374999999996,
+            "qualificationMs": 870.41775,
+            "trainingMs": 35532.389416
+          }
+        ]
+      },
+      {
+        "id": "flop-connected",
+        "iterations": 12,
+        "key": "4e6a86aa5053e62386ff1e4f04cd9439e8a15a2505e53962660e12fec3f0dd51",
+        "quality": {
+          "attainedPotFraction": 0.017964697095708998,
+          "bestResponseValueBb": [
+            20.763167835144575,
+            30.135067019640783
+          ],
+          "conservationResidualBb": 9.237055564881302e-14,
+          "exploitabilityBb": 0.449117427392725,
+          "nashConvBb": 0.89823485478545,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "profileValueBb": [
+            20.454000069978264,
+            29.545999930021644
+          ],
+          "qualified": true,
+          "requestedPotFraction": 0.02,
+          "requestedTargetBb": 1,
+          "responseGainBb": [
+            0.30916776516631117,
+            0.5890670896191388
+          ],
+          "startingPotBb": 50
+        },
+        "baselineMedianTotalMs": 8582.342771,
+        "candidateMedianTotalMs": 8094.8526255,
+        "baselineMedianFirstViewMs": 575.413125,
+        "candidateMedianFirstViewMs": 0.0890215,
+        "trials": [
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.08858400000000001,
+            "preparationMs": 247.79875,
+            "qualificationMs": 2124.951667,
+            "trainingMs": 5374.345082999999
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 594.5055,
+            "preparationMs": 160.1935,
+            "qualificationMs": 2181.5640420000004,
+            "trainingMs": 5440.115083000001
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 556.32075,
+            "preparationMs": 190.099417,
+            "qualificationMs": 2097.1071669999997,
+            "trainingMs": 5944.780083000001
+          },
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.089459,
+            "preparationMs": 163.77666599999998,
+            "qualificationMs": 2244.705083,
+            "trainingMs": 6033.9499590000005
+          }
+        ]
+      },
+      {
+        "id": "turn-paired",
+        "iterations": 96,
+        "key": "26566576c3442ffae1568b55d4cf47d297f1e0c33abfee853b81555aedb79ba0",
+        "quality": {
+          "attainedPotFraction": 0.017535952180603716,
+          "bestResponseValueBb": [
+            6.530296689745229,
+            23.995781875672886
+          ],
+          "conservationResidualBb": 3.552713678800501e-15,
+          "exploitabilityBb": 0.26303928270905574,
+          "nashConvBb": 0.5260785654181115,
+          "probabilityResidual": 5.551115123125783e-16,
+          "profileValueBb": [
+            6.3447838186586125,
+            23.65521618134139
+          ],
+          "qualified": true,
+          "requestedPotFraction": 0.02,
+          "requestedTargetBb": 0.6,
+          "responseGainBb": [
+            0.1855128710866163,
+            0.3405656943314952
+          ],
+          "startingPotBb": 30
+        },
+        "baselineMedianTotalMs": 4832.945937500001,
+        "candidateMedianTotalMs": 4728.685541,
+        "baselineMedianFirstViewMs": 61.3268745,
+        "candidateMedianFirstViewMs": 0.12008350000000001,
+        "trials": [
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.113292,
+            "preparationMs": 10.378290999999999,
+            "qualificationMs": 266.38250000000005,
+            "trainingMs": 4791.000333
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 64.80404100000001,
+            "preparationMs": 15.104917,
+            "qualificationMs": 284.844,
+            "trainingMs": 4545.881833
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 57.849708,
+            "preparationMs": 16.284042,
+            "qualificationMs": 266.245375,
+            "trainingMs": 4414.877959
+          },
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.12687500000000002,
+            "preparationMs": 15.395083,
+            "qualificationMs": 262.627333,
+            "trainingMs": 4111.347375
+          }
+        ]
+      },
+      {
+        "id": "flop-trips",
+        "iterations": 24,
+        "key": "53993ce5e7f25efcf88c091a4611b42b3ee31319603d74c2d0282f386647a29a",
+        "quality": {
+          "attainedPotFraction": 0.017190412491265385,
+          "bestResponseValueBb": [
+            10.635746550090525,
+            70.73948644921074
+          ],
+          "conservationResidualBb": 4.263256414560601e-14,
+          "exploitabilityBb": 0.6876164996506153,
+          "nashConvBb": 1.3752329993012307,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            10.119317818876137,
+            69.8806821811239
+          ],
+          "qualified": true,
+          "requestedPotFraction": 0.02,
+          "requestedTargetBb": 1.6,
+          "responseGainBb": [
+            0.516428731214388,
+            0.8588042680868426
+          ],
+          "startingPotBb": 80
+        },
+        "baselineMedianTotalMs": 1846.0298324999999,
+        "candidateMedianTotalMs": 1650.3688745,
+        "baselineMedianFirstViewMs": 92.4941455,
+        "candidateMedianFirstViewMs": 0.023833,
+        "trials": [
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.025707999999999998,
+            "preparationMs": 65.810542,
+            "qualificationMs": 348.85262500000005,
+            "trainingMs": 1251.8445410000002
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 93.10816600000001,
+            "preparationMs": 61.760667,
+            "qualificationMs": 350.333541,
+            "trainingMs": 1330.8485409999998
+          },
+          {
+            "arm": "baseline",
+            "firstViewMs": 91.880125,
+            "preparationMs": 58.384083000000004,
+            "qualificationMs": 354.426417,
+            "trainingMs": 1351.318125
+          },
+          {
+            "arm": "candidate",
+            "firstViewMs": 0.021958,
+            "preparationMs": 59.29925,
+            "qualificationMs": 374.112958,
+            "trainingMs": 1200.770167
+          }
+        ]
+      }
+    ]
+  },
+  "browser": {
+    "options": {
+      "targetPotFraction": 0.02,
+      "memoryBudgetBytes": 2000000000
+    },
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "summary": {
+      "inputs": 24,
+      "qualified": 18,
+      "under10s": 17,
+      "refused": 6,
+      "fullWorkloadQualified": false
+    },
+    "matrix": [
+      {
+        "id": "flop-rainbow",
+        "status": "refused",
+        "elapsedMs": 14.285000324249268,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 5566392192 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "flop-two-tone",
+        "status": "refused",
+        "elapsedMs": 10.579999923706055,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 27720405440 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "flop-paired",
+        "status": "refused",
+        "elapsedMs": 9.630000114440918,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 17864647104 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "flop-monotone",
+        "status": "refused",
+        "elapsedMs": 22.09500026702881,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 144906940224 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "flop-connected",
+        "status": "qualified",
+        "elapsedMs": 7035.015000343323,
+        "foregroundThroughout": true,
+        "gameKey": "30598691584cefc9f3dd4d8abebfe9ec79a9772fc7293fe799986d424fb4b572",
+        "strategyKey": "4e6a86aa5053e62386ff1e4f04cd9439e8a15a2505e53962660e12fec3f0dd51",
+        "iterations": 12,
+        "quality": {
+          "profileValueBb": [
+            20.454000069978264,
+            29.545999930021644
+          ],
+          "bestResponseValueBb": [
+            20.763167835144575,
+            30.135067019640783
+          ],
+          "responseGainBb": [
+            0.30916776516631117,
+            0.5890670896191388
+          ],
+          "nashConvBb": 0.89823485478545,
+          "exploitabilityBb": 0.449117427392725,
+          "startingPotBb": 50,
+          "requestedTargetBb": 1,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.017964697095708998,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 9.237055564881302e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 1564662912,
+        "runtime": {
+          "elapsedMs": 7029.909999847412,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 1401973508,
+          "wasmMemoryBytes": 1403846656,
+          "phases": {
+            "assetInitializationMs": 34.46499967575073,
+            "preparationMs": 348.8050003051758,
+            "trainingMs": 4366.255000114441,
+            "qualificationMs": 2272.4450001716614,
+            "firstViewMs": 1.7299995422363281
+          }
+        }
+      },
+      {
+        "id": "flop-trips",
+        "status": "qualified",
+        "elapsedMs": 2096.3099999427795,
+        "foregroundThroughout": true,
+        "gameKey": "c0d15204b4dbe915efda5e50c9e1103cab7afd06de7f493993165fbdba24985b",
+        "strategyKey": "53993ce5e7f25efcf88c091a4611b42b3ee31319603d74c2d0282f386647a29a",
+        "iterations": 24,
+        "quality": {
+          "profileValueBb": [
+            10.119317818876137,
+            69.8806821811239
+          ],
+          "bestResponseValueBb": [
+            10.635746550090525,
+            70.73948644921074
+          ],
+          "responseGainBb": [
+            0.516428731214388,
+            0.8588042680868426
+          ],
+          "nashConvBb": 1.3752329993012307,
+          "exploitabilityBb": 0.6876164996506153,
+          "startingPotBb": 80,
+          "requestedTargetBb": 1.6,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.017190412491265385,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 4.263256414560601e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 324752192,
+        "runtime": {
+          "elapsedMs": 2086.8399996757507,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 195829428,
+          "wasmMemoryBytes": 197656576,
+          "phases": {
+            "assetInitializationMs": 24.40999984741211,
+            "preparationMs": 83.44999980926514,
+            "trainingMs": 1172.0099992752075,
+            "qualificationMs": 805.4400000572205,
+            "firstViewMs": 0.26000022888183594
+          }
+        }
+      },
+      {
+        "id": "turn-rainbow",
+        "status": "qualified",
+        "elapsedMs": 1726.3899998664856,
+        "foregroundThroughout": true,
+        "gameKey": "344ea0c19ec33f44cf4f8ea5f4c48d7ed88b5c790bf898be1c5d318f4b513833",
+        "strategyKey": "767cdde8ec73201c65491156727b613e0e95542e509570f337bd346771a4c69f",
+        "iterations": 128,
+        "quality": {
+          "profileValueBb": [
+            2.588870238797889,
+            1.4111297612021114
+          ],
+          "bestResponseValueBb": [
+            2.628059546826559,
+            1.4326894608316465
+          ],
+          "responseGainBb": [
+            0.039189308028670045,
+            0.02155969962953508
+          ],
+          "nashConvBb": 0.06074900765820512,
+          "exploitabilityBb": 0.03037450382910256,
+          "startingPotBb": 4,
+          "requestedTargetBb": 0.08,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.01518725191455128,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 118615936,
+        "runtime": {
+          "elapsedMs": 1721.6150002479553,
+          "computeThreads": 4,
+          "allocatorPeakBytes": 35059372,
+          "wasmMemoryBytes": 36372480,
+          "phases": {
+            "assetInitializationMs": 12.12999963760376,
+            "preparationMs": 5.369999885559082,
+            "trainingMs": 1302.2799973487854,
+            "qualificationMs": 398.87000036239624,
+            "firstViewMs": 0.14499998092651367
+          }
+        }
+      },
+      {
+        "id": "turn-two-tone",
+        "status": "qualified",
+        "elapsedMs": 4864.75,
+        "foregroundThroughout": true,
+        "gameKey": "d81e997cf866a86ba914f28fff2851871cd804edf2a16c9c1480d7161ddd56c3",
+        "strategyKey": "1c0feccd52ce2eaa8f360edddea08791bc598c70e4627383834a29dcc9ea915b",
+        "iterations": 64,
+        "quality": {
+          "profileValueBb": [
+            8.69230253855073,
+            3.30769746144928
+          ],
+          "bestResponseValueBb": [
+            8.822014051689091,
+            3.3699607836511625
+          ],
+          "responseGainBb": [
+            0.1297115131383606,
+            0.06226332220188269
+          ],
+          "nashConvBb": 0.1919748353402433,
+          "exploitabilityBb": 0.09598741767012164,
+          "startingPotBb": 12,
+          "requestedTargetBb": 0.24,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.015997902945020275,
+          "probabilityResidual": 5.551115123125783e-16,
+          "conservationResidualBb": 1.0658141036401503e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 302442432,
+        "runtime": {
+          "elapsedMs": 4859.920000076294,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 205516123,
+          "wasmMemoryBytes": 206831616,
+          "phases": {
+            "assetInitializationMs": 16.639999866485596,
+            "preparationMs": 20.554999828338623,
+            "trainingMs": 3212.5449986457825,
+            "qualificationMs": 1607.390001296997,
+            "firstViewMs": 0.2649998664855957
+          }
+        }
+      },
+      {
+        "id": "turn-paired",
+        "status": "qualified",
+        "elapsedMs": 5059.444999694824,
+        "foregroundThroughout": true,
+        "gameKey": "01c40618c001b2a402182ced6ba3a1e64ef7e51da9557581e0e226aaebb11d9b",
+        "strategyKey": "26566576c3442ffae1568b55d4cf47d297f1e0c33abfee853b81555aedb79ba0",
+        "iterations": 96,
+        "quality": {
+          "profileValueBb": [
+            6.3447838186586125,
+            23.65521618134139
+          ],
+          "bestResponseValueBb": [
+            6.530296689745229,
+            23.995781875672886
+          ],
+          "responseGainBb": [
+            0.1855128710866163,
+            0.3405656943314952
+          ],
+          "nashConvBb": 0.5260785654181115,
+          "exploitabilityBb": 0.26303928270905574,
+          "startingPotBb": 30,
+          "requestedTargetBb": 0.6,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.017535952180603716,
+          "probabilityResidual": 5.551115123125783e-16,
+          "conservationResidualBb": 3.552713678800501e-15,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 254726944,
+        "runtime": {
+          "elapsedMs": 5054.534999847412,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 159163747,
+          "wasmMemoryBytes": 160432128,
+          "phases": {
+            "assetInitializationMs": 14.550000190734863,
+            "preparationMs": 15.130000114440918,
+            "trainingMs": 3630.1400017738342,
+            "qualificationMs": 1390.5549998283386,
+            "firstViewMs": 1.1550002098083496
+          }
+        }
+      },
+      {
+        "id": "turn-monotone",
+        "status": "qualified",
+        "elapsedMs": 37809.15500020981,
+        "foregroundThroughout": true,
+        "gameKey": "1f088b8d088e6eabf809c61af3b4f13e992faecf7b0c636fdaa37118406169c4",
+        "strategyKey": "f59e4aaa7eacc9fd82dcce45ab07a5d36d4641daefeef96e143da6f2c8013fb2",
+        "iterations": 192,
+        "quality": {
+          "profileValueBb": [
+            6.727021164658457,
+            3.2729788353415707
+          ],
+          "bestResponseValueBb": [
+            6.846165097739992,
+            3.334169177293133
+          ],
+          "responseGainBb": [
+            0.11914393308153493,
+            0.06119034195156203
+          ],
+          "nashConvBb": 0.18033427503309696,
+          "exploitabilityBb": 0.09016713751654848,
+          "startingPotBb": 10,
+          "requestedTargetBb": 0.2,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.018033427503309697,
+          "probabilityResidual": 6.661338147750939e-16,
+          "conservationResidualBb": 2.842170943040401e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 648782576,
+        "runtime": {
+          "elapsedMs": 37804.55499982834,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 543320345,
+          "wasmMemoryBytes": 544735232,
+          "phases": {
+            "assetInitializationMs": 14.269999980926514,
+            "preparationMs": 38.519999980926514,
+            "trainingMs": 29720.634999752045,
+            "qualificationMs": 8016.074999332428,
+            "firstViewMs": 0.26999998092651367
+          }
+        }
+      },
+      {
+        "id": "turn-connected",
+        "status": "qualified",
+        "elapsedMs": 361.69000005722046,
+        "foregroundThroughout": true,
+        "gameKey": "f98d737beeac8b905882228bbbf21fcf5325f4d313db451cdf29894d2c1e40af",
+        "strategyKey": "ae28daaaeb0e6c9cc615917b461ad457ecb08044b6985d0ed7ab047ebbca362c",
+        "iterations": 24,
+        "quality": {
+          "profileValueBb": [
+            17.659589705862455,
+            32.34041029413766
+          ],
+          "bestResponseValueBb": [
+            17.824058560446048,
+            32.67677899539609
+          ],
+          "responseGainBb": [
+            0.16446885458359262,
+            0.3363687012584293
+          ],
+          "nashConvBb": 0.5008375558420219,
+          "exploitabilityBb": 0.25041877792101097,
+          "startingPotBb": 50,
+          "requestedTargetBb": 1,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.01001675111684044,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 1.1368683772161603e-13,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 119287424,
+        "runtime": {
+          "elapsedMs": 348.9700002670288,
+          "computeThreads": 4,
+          "allocatorPeakBytes": 34646753,
+          "wasmMemoryBytes": 35913728,
+          "phases": {
+            "assetInitializationMs": 14.34499979019165,
+            "preparationMs": 7.929999828338623,
+            "trainingMs": 190.72999954223633,
+            "qualificationMs": 133.5950002670288,
+            "firstViewMs": 1.065000057220459
+          }
+        }
+      },
+      {
+        "id": "turn-trips",
+        "status": "qualified",
+        "elapsedMs": 95.60500001907349,
+        "foregroundThroughout": true,
+        "gameKey": "5032850cd65fd7cf421ecc8aefbf6271d1aa92670a35d506487d1f554d642c60",
+        "strategyKey": "eb668ca01b1aef2ed2e0684c17ee221f607144b2fbf8aa96062c40d1d54845fa",
+        "iterations": 32,
+        "quality": {
+          "profileValueBb": [
+            10.290689494622612,
+            69.70931050537735
+          ],
+          "bestResponseValueBb": [
+            10.806963987208443,
+            70.38716681829159
+          ],
+          "responseGainBb": [
+            0.5162744925858309,
+            0.6778563129142441
+          ],
+          "nashConvBb": 1.194130805500075,
+          "exploitabilityBb": 0.5970654027500375,
+          "startingPotBb": 80,
+          "requestedTargetBb": 1.6,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.014926635068750938,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 4.263256414560601e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 89079088,
+        "runtime": {
+          "elapsedMs": 90.17500019073486,
+          "computeThreads": 4,
+          "allocatorPeakBytes": 10039277,
+          "wasmMemoryBytes": 11272192,
+          "phases": {
+            "assetInitializationMs": 14.625,
+            "preparationMs": 2.1349997520446777,
+            "trainingMs": 48.05999994277954,
+            "qualificationMs": 24.474998950958252,
+            "firstViewMs": 0.2350001335144043
+          }
+        }
+      },
+      {
+        "id": "river-rainbow",
+        "status": "qualified",
+        "elapsedMs": 15.255000114440918,
+        "foregroundThroughout": true,
+        "gameKey": "1c172d5f8df76ed307c6b3d4fcdf2cf20f523c7213a2c484d28f9eecb7a88452",
+        "strategyKey": "990a0e76791e60e7d3747249f29d71ebf2075c024a3e61588dd133f311bd1bac",
+        "iterations": 64,
+        "quality": {
+          "profileValueBb": [
+            2.60940802527897,
+            1.390591974721031
+          ],
+          "bestResponseValueBb": [
+            2.635656367437224,
+            1.4121341403304215
+          ],
+          "responseGainBb": [
+            0.026248342158254,
+            0.021542165609390596
+          ],
+          "nashConvBb": 0.0477905077676446,
+          "exploitabilityBb": 0.0238952538838223,
+          "startingPotBb": 4,
+          "requestedTargetBb": 0.08,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.01194762694191115,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 8.881784197001252e-16,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 68161376,
+        "runtime": {
+          "elapsedMs": 10.639999866485596,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 244676,
+          "wasmMemoryBytes": 1376256,
+          "phases": {
+            "assetInitializationMs": 2.2799997329711914,
+            "preparationMs": 0.7249999046325684,
+            "trainingMs": 5.460000038146973,
+            "qualificationMs": 1.6199994087219238,
+            "firstViewMs": 0.14499998092651367
+          }
+        }
+      },
+      {
+        "id": "river-two-tone",
+        "status": "qualified",
+        "elapsedMs": 59.40000009536743,
+        "foregroundThroughout": true,
+        "gameKey": "dacd154756b17562201c192c1df97b789fa9f051aa0f8aae9008390f45e7ab78",
+        "strategyKey": "6d22e80171c8db26da7e5974d4b4d60df15570dbd8231c0770282fa9ed769c9a",
+        "iterations": 48,
+        "quality": {
+          "profileValueBb": [
+            7.450073128181879,
+            4.549926871818121
+          ],
+          "bestResponseValueBb": [
+            7.572189566823818,
+            4.649674793010016
+          ],
+          "responseGainBb": [
+            0.12211643864193888,
+            0.09974792119189502
+          ],
+          "nashConvBb": 0.2218643598338339,
+          "exploitabilityBb": 0.11093217991691695,
+          "startingPotBb": 12,
+          "requestedTargetBb": 0.24,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.018488696652819492,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 73918704,
+        "runtime": {
+          "elapsedMs": 54.92999982833862,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 1682951,
+          "wasmMemoryBytes": 2818048,
+          "phases": {
+            "assetInitializationMs": 2.255000114440918,
+            "preparationMs": 2.4549999237060547,
+            "trainingMs": 38.75999689102173,
+            "qualificationMs": 10.65999984741211,
+            "firstViewMs": 0.2950000762939453
+          }
+        }
+      },
+      {
+        "id": "river-paired",
+        "status": "qualified",
+        "elapsedMs": 84.67999982833862,
+        "foregroundThroughout": true,
+        "gameKey": "c2f15e922f6bede8ea00a0602c3359d5950d32f8da49c49c219c491e7dba668e",
+        "strategyKey": "2335d815debf42f31c036d3224c63d4888e269ae1f305624e9a297d4eacddf87",
+        "iterations": 96,
+        "quality": {
+          "profileValueBb": [
+            7.278910785576687,
+            22.721089214423248
+          ],
+          "bestResponseValueBb": [
+            7.376470487257695,
+            22.86698847646117
+          ],
+          "responseGainBb": [
+            0.09755970168100792,
+            0.14589926203792203
+          ],
+          "nashConvBb": 0.24345896371892994,
+          "exploitabilityBb": 0.12172948185946497,
+          "startingPotBb": 30,
+          "requestedTargetBb": 0.6,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.008115298790630998,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 6.394884621840902e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 73484400,
+        "runtime": {
+          "elapsedMs": 78.61999988555908,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 1927494,
+          "wasmMemoryBytes": 3670016,
+          "phases": {
+            "assetInitializationMs": 2.5900001525878906,
+            "preparationMs": 2.304999828338623,
+            "trainingMs": 60.320000648498535,
+            "qualificationMs": 11.305000305175781,
+            "firstViewMs": 1.450000286102295
+          }
+        }
+      },
+      {
+        "id": "river-monotone",
+        "status": "qualified",
+        "elapsedMs": 245.47499990463257,
+        "foregroundThroughout": true,
+        "gameKey": "d33c36e60cb70630422c7b6b9f950cd519fbc7a08cc279d23e1a84defecf1454",
+        "strategyKey": "2ea9ffbd43f6164b17d32df0a660f5a280e703035220bab2b50e22a86de66c36",
+        "iterations": 192,
+        "quality": {
+          "profileValueBb": [
+            8.067025014789245,
+            1.9329749852107483
+          ],
+          "bestResponseValueBb": [
+            8.171005126172343,
+            1.9890047964162532
+          ],
+          "responseGainBb": [
+            0.10398011138309826,
+            0.056029811205504876
+          ],
+          "nashConvBb": 0.16000992258860314,
+          "exploitabilityBb": 0.08000496129430157,
+          "startingPotBb": 10,
+          "requestedTargetBb": 0.2,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.016000992258860314,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 7.105427357601002e-15,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 73990408,
+        "runtime": {
+          "elapsedMs": 239.19000005722046,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 1954950,
+          "wasmMemoryBytes": 3145728,
+          "phases": {
+            "assetInitializationMs": 3.9200000762939453,
+            "preparationMs": 2.3350000381469727,
+            "trainingMs": 205.30499839782715,
+            "qualificationMs": 25.84999942779541,
+            "firstViewMs": 0.21500015258789062
+          }
+        }
+      },
+      {
+        "id": "river-connected",
+        "status": "qualified",
+        "elapsedMs": 18.365000247955322,
+        "foregroundThroughout": true,
+        "gameKey": "1cac84c546afd5df2222c43a3be0f952e85d6fb8bb77feaa53a2aa29cdd4c17a",
+        "strategyKey": "70428d194606498b39ef1763bb26429932e6c9c8a989ea66dbcade0412f02668",
+        "iterations": 24,
+        "quality": {
+          "profileValueBb": [
+            15.952359322364863,
+            34.04764067763517
+          ],
+          "bestResponseValueBb": [
+            16.192166872429482,
+            34.22436208497315
+          ],
+          "responseGainBb": [
+            0.23980755006461862,
+            0.17672140733797903
+          ],
+          "nashConvBb": 0.41652895740259765,
+          "exploitabilityBb": 0.20826447870129883,
+          "startingPotBb": 50,
+          "requestedTargetBb": 1,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.008330579148051954,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 3.552713678800501e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 73078392,
+        "runtime": {
+          "elapsedMs": 13.385000228881836,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 1098956,
+          "wasmMemoryBytes": 2686976,
+          "phases": {
+            "assetInitializationMs": 2.8350000381469727,
+            "preparationMs": 2.4749999046325684,
+            "trainingMs": 4.889998912811279,
+            "qualificationMs": 1.9850001335144043,
+            "firstViewMs": 0.880000114440918
+          }
+        }
+      },
+      {
+        "id": "river-trips",
+        "status": "qualified",
+        "elapsedMs": 9.059999942779541,
+        "foregroundThroughout": true,
+        "gameKey": "405b1f356b6b23a32d0ff79fb5760c9e2b25c19add5e51a3eb867720bae4e9ef",
+        "strategyKey": "92e1aa34cc342cd05b49e35ddef0fc4c51bf47823a9c127413172540ebe093d8",
+        "iterations": 24,
+        "quality": {
+          "profileValueBb": [
+            10.840031253339639,
+            69.15996874666041
+          ],
+          "bestResponseValueBb": [
+            11.210665625590254,
+            69.67092630262823
+          ],
+          "responseGainBb": [
+            0.37063437225061513,
+            0.5109575559678206
+          ],
+          "nashConvBb": 0.8815919282184357,
+          "exploitabilityBb": 0.44079596410921784,
+          "startingPotBb": 80,
+          "requestedTargetBb": 1.6,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.011019899102730445,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 5.684341886080802e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 67927432,
+        "runtime": {
+          "elapsedMs": 4.670000076293945,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 181561,
+          "wasmMemoryBytes": 1441792,
+          "phases": {
+            "assetInitializationMs": 2.7400002479553223,
+            "preparationMs": 0.6649999618530273,
+            "trainingMs": 0.5450000762939453,
+            "qualificationMs": 0.2949995994567871,
+            "firstViewMs": 0.18499994277954102
+          }
+        }
+      },
+      {
+        "id": "flop-stress-facing-short",
+        "status": "qualified",
+        "elapsedMs": 1435.0999999046326,
+        "foregroundThroughout": true,
+        "gameKey": "14976afa485251d48427cdefb2d5a5154a72550ea88129ced1f8b9dfd7fb05eb",
+        "strategyKey": "7f85a2be265dae7fc1d67b05ca7ade65d95054d10bc2b4c867a7691cb334f9ea",
+        "iterations": 12,
+        "quality": {
+          "profileValueBb": [
+            24.778140804697074,
+            15.221859195303162
+          ],
+          "bestResponseValueBb": [
+            24.793756103038433,
+            15.236761438943224
+          ],
+          "responseGainBb": [
+            0.015615298341359107,
+            0.014902243640062096
+          ],
+          "nashConvBb": 0.030517541981421203,
+          "exploitabilityBb": 0.015258770990710602,
+          "startingPotBb": 40,
+          "requestedTargetBb": 0.8,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.00076293854953553,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 2.3447910280083306e-13,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 592141504,
+        "runtime": {
+          "elapsedMs": 1430.380000114441,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 429314085,
+          "wasmMemoryBytes": 430833664,
+          "phases": {
+            "assetInitializationMs": 17.274999618530273,
+            "preparationMs": 209.22499990463257,
+            "trainingMs": 552.4850001335144,
+            "qualificationMs": 644.6149997711182,
+            "firstViewMs": 0.934999942779541
+          }
+        }
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "status": "refused",
+        "elapsedMs": 38.75,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 2530748601856 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "turn-stress-facing-short",
+        "status": "qualified",
+        "elapsedMs": 78.72000026702881,
+        "foregroundThroughout": true,
+        "gameKey": "ee83b31155c19b08fb6c4af69853a4e5b94d07544b8f3444cb5b32b15c613e21",
+        "strategyKey": "cec6c77dce87a57c170410556b040dd3fb523f8d10bf70a6bc7c96c1fe8542f6",
+        "iterations": 8,
+        "quality": {
+          "profileValueBb": [
+            24.22309902753318,
+            15.776900972466922
+          ],
+          "bestResponseValueBb": [
+            24.295721072521857,
+            15.893038388234467
+          ],
+          "responseGainBb": [
+            0.07262204498867675,
+            0.116137415767545
+          ],
+          "nashConvBb": 0.18875946075622174,
+          "exploitabilityBb": 0.09437973037811087,
+          "startingPotBb": 40,
+          "requestedTargetBb": 0.8,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.004718986518905543,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 9.947598300641403e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 110211072,
+        "runtime": {
+          "elapsedMs": 74.03499984741211,
+          "computeThreads": 4,
+          "allocatorPeakBytes": 21083766,
+          "wasmMemoryBytes": 22282240,
+          "phases": {
+            "assetInitializationMs": 11.260000228881836,
+            "preparationMs": 15.855000019073486,
+            "trainingMs": 20.484999656677246,
+            "qualificationMs": 25.260000228881836,
+            "firstViewMs": 0.8550000190734863
+          }
+        }
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "status": "refused",
+        "elapsedMs": 18.074999809265137,
+        "foregroundThroughout": true,
+        "message": "memory-budget: projected 6896343936 bytes exceeds explicit budget 2000000000; no actions or hands were removed"
+      },
+      {
+        "id": "river-stress-facing-short",
+        "status": "qualified",
+        "elapsedMs": 17.579999923706055,
+        "foregroundThroughout": true,
+        "gameKey": "d77fa628754d2b4206a9f09efbc6d3d94d886869ab19b78e0c27ab66aa0675da",
+        "strategyKey": "f77375a77268c3bf2bbfda1cca5086d37f7b1921fd4840ec3cea329b7a0a1a14",
+        "iterations": 8,
+        "quality": {
+          "profileValueBb": [
+            23.29302099415176,
+            16.70697900584825
+          ],
+          "bestResponseValueBb": [
+            23.56209113160607,
+            16.87612932039459
+          ],
+          "responseGainBb": [
+            0.2690701374543103,
+            0.16915031454633933
+          ],
+          "nashConvBb": 0.43822045200064963,
+          "exploitabilityBb": 0.21911022600032481,
+          "startingPotBb": 40,
+          "requestedTargetBb": 0.8,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.01095551130001624,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 1.4210854715202004e-14,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 76476296,
+        "runtime": {
+          "elapsedMs": 11.779999732971191,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 884692,
+          "wasmMemoryBytes": 2424832,
+          "phases": {
+            "assetInitializationMs": 2.4549999237060547,
+            "preparationMs": 6.930000305175781,
+            "trainingMs": 0.8500003814697266,
+            "qualificationMs": 0.505000114440918,
+            "firstViewMs": 0.7599997520446777
+          }
+        }
+      },
+      {
+        "id": "river-stress-deep-full",
+        "status": "qualified",
+        "elapsedMs": 2478.3449997901917,
+        "foregroundThroughout": true,
+        "gameKey": "89efcd62439f9e8a30b17571e848b7150c2663caf0b29cac8ab1a62b102c193f",
+        "strategyKey": "7dff7e3b8b996858b9c0b59c3aaab5114a2c84442dde9e0ba5fd07a71ab68558",
+        "iterations": 288,
+        "quality": {
+          "profileValueBb": [
+            2.3324266470868134,
+            2.667573352913183
+          ],
+          "bestResponseValueBb": [
+            2.3872030069723498,
+            2.695964794892952
+          ],
+          "responseGainBb": [
+            0.05477635988553642,
+            0.02839144197976884
+          ],
+          "nashConvBb": 0.08316780186530526,
+          "exploitabilityBb": 0.04158390093265263,
+          "startingPotBb": 5,
+          "requestedTargetBb": 0.1,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.016633560373061053,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 3.552713678800501e-15,
+          "qualified": true
+        },
+        "estimatedPeakBytes": 84996104,
+        "runtime": {
+          "elapsedMs": 2473.635000228882,
+          "computeThreads": 1,
+          "allocatorPeakBytes": 8614688,
+          "wasmMemoryBytes": 10682368,
+          "phases": {
+            "assetInitializationMs": 1.9850001335144043,
+            "preparationMs": 7.524999618530273,
+            "trainingMs": 2239.49999666214,
+            "qualificationMs": 220.3849983215332,
+            "firstViewMs": 1.0450000762939453
+          }
+        }
+      }
+    ],
+    "repeats": [
+      {
+        "id": "flop-connected",
+        "n": 3,
+        "medianMs": 8330.94000005722,
+        "trials": [
+          {
+            "elapsedMs": 7889.590000152588,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 7884.155000209808,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 1401973508,
+              "wasmMemoryBytes": 1403846656,
+              "phases": {
+                "assetInitializationMs": 21.539999961853027,
+                "preparationMs": 287.8200001716614,
+                "trainingMs": 5396.474999427795,
+                "qualificationMs": 2175.295000076294,
+                "firstViewMs": 1.1050000190734863
+              }
+            }
+          },
+          {
+            "elapsedMs": 8382.139999866486,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 8365.405000209808,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 1401973508,
+              "wasmMemoryBytes": 1403846656,
+              "phases": {
+                "assetInitializationMs": 20.110000133514404,
+                "preparationMs": 290.4199995994568,
+                "trainingMs": 5903.309999465942,
+                "qualificationMs": 2148.5999999046326,
+                "firstViewMs": 1.0149998664855957
+              }
+            }
+          },
+          {
+            "elapsedMs": 8330.94000005722,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 8324.079999923706,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 1401973508,
+              "wasmMemoryBytes": 1403846656,
+              "phases": {
+                "assetInitializationMs": 15.485000133514404,
+                "preparationMs": 359.78000020980835,
+                "trainingMs": 5697.795000076294,
+                "qualificationMs": 2246.4299998283386,
+                "firstViewMs": 1.0300002098083496
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "flop-trips",
+        "n": 3,
+        "medianMs": 2420.215000152588,
+        "trials": [
+          {
+            "elapsedMs": 2239.364999771118,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 2233.045000076294,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 195829428,
+              "wasmMemoryBytes": 197656576,
+              "phases": {
+                "assetInitializationMs": 16.860000133514404,
+                "preparationMs": 61.55000066757202,
+                "trainingMs": 1224.0749998092651,
+                "qualificationMs": 929.1849994659424,
+                "firstViewMs": 0.25
+              }
+            }
+          },
+          {
+            "elapsedMs": 2420.215000152588,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 2415.5549998283386,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 195829428,
+              "wasmMemoryBytes": 197656576,
+              "phases": {
+                "assetInitializationMs": 15.895000457763672,
+                "preparationMs": 69.88499975204468,
+                "trainingMs": 1347.8899993896484,
+                "qualificationMs": 980.4800004959106,
+                "firstViewMs": 0.25499963760375977
+              }
+            }
+          },
+          {
+            "elapsedMs": 2529.079999923706,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 2524.074999809265,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 195829428,
+              "wasmMemoryBytes": 197656576,
+              "phases": {
+                "assetInitializationMs": 18.244999885559082,
+                "preparationMs": 74.09499979019165,
+                "trainingMs": 1435.2250003814697,
+                "qualificationMs": 994.8399996757507,
+                "firstViewMs": 0.2349996566772461
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "turn-two-tone",
+        "n": 3,
+        "medianMs": 6412.869999885559,
+        "trials": [
+          {
+            "elapsedMs": 6040.170000076294,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 6035.659999847412,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 205516123,
+              "wasmMemoryBytes": 206831616,
+              "phases": {
+                "assetInitializationMs": 16.384999752044678,
+                "preparationMs": 20.875,
+                "trainingMs": 3949.2600016593933,
+                "qualificationMs": 2045.909999847412,
+                "firstViewMs": 0.3000001907348633
+              }
+            }
+          },
+          {
+            "elapsedMs": 6412.869999885559,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 6407.599999904633,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 205516123,
+              "wasmMemoryBytes": 206831616,
+              "phases": {
+                "assetInitializationMs": 17.984999656677246,
+                "preparationMs": 21.580000400543213,
+                "trainingMs": 4201.30500125885,
+                "qualificationMs": 2163.1799998283386,
+                "firstViewMs": 0.315000057220459
+              }
+            }
+          },
+          {
+            "elapsedMs": 6595.369999885559,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 6589.5,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 205516123,
+              "wasmMemoryBytes": 206831616,
+              "phases": {
+                "assetInitializationMs": 19.84999990463257,
+                "preparationMs": 23.144999980926514,
+                "trainingMs": 4244.099999904633,
+                "qualificationMs": 2298.930000305176,
+                "firstViewMs": 0.33500003814697266
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "turn-paired",
+        "n": 3,
+        "medianMs": 7406.154999732971,
+        "trials": [
+          {
+            "elapsedMs": 7406.154999732971,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 7399.364999771118,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 159163747,
+              "wasmMemoryBytes": 160432128,
+              "phases": {
+                "assetInitializationMs": 19.84500026702881,
+                "preparationMs": 19.585000038146973,
+                "trainingMs": 5291.54499912262,
+                "qualificationMs": 2062.5099992752075,
+                "firstViewMs": 1.614999771118164
+              }
+            }
+          },
+          {
+            "elapsedMs": 7230.1050000190735,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 7221.764999866486,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 159163747,
+              "wasmMemoryBytes": 160432128,
+              "phases": {
+                "assetInitializationMs": 20.93499994277954,
+                "preparationMs": 19.71999979019165,
+                "trainingMs": 5113.640000343323,
+                "qualificationMs": 2062.130000114441,
+                "firstViewMs": 1.6999998092651367
+              }
+            }
+          },
+          {
+            "elapsedMs": 7513.375,
+            "foregroundThroughout": true,
+            "runtime": {
+              "elapsedMs": 7505.625,
+              "computeThreads": 8,
+              "allocatorPeakBytes": 159163747,
+              "wasmMemoryBytes": 160432128,
+              "phases": {
+                "assetInitializationMs": 22.40000057220459,
+                "preparationMs": 22.889999866485596,
+                "trainingMs": 5284.199999332428,
+                "qualificationMs": 2170.664999485016,
+                "firstViewMs": 1.5450000762939453
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "ui": {
+      "responsive": [
+        {
+          "theme": "light",
+          "width": 1440,
+          "documentWidth": 1429,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": false
+        },
+        {
+          "theme": "light",
+          "width": 1024,
+          "documentWidth": 1013,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": false
+        },
+        {
+          "theme": "light",
+          "width": 768,
+          "documentWidth": 757,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": false
+        },
+        {
+          "theme": "light",
+          "width": 375,
+          "documentWidth": 375,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": false
+        },
+        {
+          "theme": "dark",
+          "width": 1440,
+          "documentWidth": 1429,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": true
+        },
+        {
+          "theme": "dark",
+          "width": 1024,
+          "documentWidth": 1013,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": true
+        },
+        {
+          "theme": "dark",
+          "width": 768,
+          "documentWidth": 757,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": true
+        },
+        {
+          "theme": "dark",
+          "width": 375,
+          "documentWidth": 375,
+          "overflow": false,
+          "reducedMotion": true,
+          "dark": true
+        }
+      ],
+      "errors": [],
+      "finalStatuses": [
+        "Showdown · conditional range values, not a private-hand winner",
+        "Select a hand to inspect its mix"
+      ],
+      "keyboard": "Tab exposed a visible focus outline; Enter activated the IP Check and reached showdown",
+      "flow": "Solved fresh river; OOP Check; IP Check by keyboard; same qualified conditional-game banner throughout"
+    },
+    "production": {
+      "defaultRiverQualified": true,
+      "threadedFlop": {
+        "id": "flop-connected",
+        "strategyKey": "4e6a86aa5053e62386ff1e4f04cd9439e8a15a2505e53962660e12fec3f0dd51",
+        "quality": {
+          "profileValueBb": [
+            20.454000069978264,
+            29.545999930021644
+          ],
+          "bestResponseValueBb": [
+            20.763167835144575,
+            30.135067019640783
+          ],
+          "responseGainBb": [
+            0.30916776516631117,
+            0.5890670896191388
+          ],
+          "nashConvBb": 0.89823485478545,
+          "exploitabilityBb": 0.449117427392725,
+          "startingPotBb": 50,
+          "requestedTargetBb": 1,
+          "requestedPotFraction": 0.02,
+          "attainedPotFraction": 0.017964697095708998,
+          "probabilityResidual": 3.3306690738754696e-16,
+          "conservationResidualBb": 9.237055564881302e-14,
+          "qualified": true
+        },
+        "runtime": {
+          "elapsedMs": 6814.670000076294,
+          "computeThreads": 8,
+          "allocatorPeakBytes": 1401973508,
+          "wasmMemoryBytes": 1403846656,
+          "phases": {
+            "assetInitializationMs": 34.93499994277954,
+            "preparationMs": 329.40000009536743,
+            "trainingMs": 4209.570000171661,
+            "qualificationMs": 2232.010000228882,
+            "firstViewMs": 1.494999885559082
+          }
+        }
+      },
+      "errors": []
+    }
+  },
+  "memory": {
+    "oversizedTableFloors": [
+      {
+        "id": "flop-rainbow",
+        "currentLayoutProjectionBytes": 5566392192,
+        "blockedRowsRemovedF64TableBytes": 4201657152
+      },
+      {
+        "id": "flop-two-tone",
+        "currentLayoutProjectionBytes": 27720405440,
+        "blockedRowsRemovedF64TableBytes": 24702348672
+      },
+      {
+        "id": "flop-paired",
+        "currentLayoutProjectionBytes": 17864647104,
+        "blockedRowsRemovedF64TableBytes": 15853270528
+      },
+      {
+        "id": "flop-monotone",
+        "currentLayoutProjectionBytes": 144906940224,
+        "blockedRowsRemovedF64TableBytes": 129613345344
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "currentLayoutProjectionBytes": 2530748601856,
+        "blockedRowsRemovedF64TableBytes": 2293636305408
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "currentLayoutProjectionBytes": 6896343936,
+        "blockedRowsRemovedF64TableBytes": 6421370112
+      }
+    ],
+    "floorScope": "Two f64 tables in the current tabular representation, not algorithm-independent lower bounds.",
+    "probeId": "flop-connected",
+    "allocatorPeakBytes": 1401973508,
+    "wasmMemoryBytes": 1403846656,
+    "sampledMaximumBrowserTreeRssBytes": 1873821696,
+    "intervalMs": 1000,
+    "samples": [
+      {
+        "elapsedSample": 0,
+        "processes": 8,
+        "rssBytes": 434372608
+      },
+      {
+        "elapsedSample": 1,
+        "processes": 8,
+        "rssBytes": 434388992
+      },
+      {
+        "elapsedSample": 2,
+        "processes": 8,
+        "rssBytes": 1856274432
+      },
+      {
+        "elapsedSample": 3,
+        "processes": 8,
+        "rssBytes": 1859289088
+      },
+      {
+        "elapsedSample": 4,
+        "processes": 8,
+        "rssBytes": 1860730880
+      },
+      {
+        "elapsedSample": 5,
+        "processes": 8,
+        "rssBytes": 1861009408
+      },
+      {
+        "elapsedSample": 6,
+        "processes": 8,
+        "rssBytes": 1861058560
+      },
+      {
+        "elapsedSample": 7,
+        "processes": 8,
+        "rssBytes": 1861140480
+      },
+      {
+        "elapsedSample": 8,
+        "processes": 8,
+        "rssBytes": 1871265792
+      },
+      {
+        "elapsedSample": 9,
+        "processes": 8,
+        "rssBytes": 1871282176
+      },
+      {
+        "elapsedSample": 10,
+        "processes": 8,
+        "rssBytes": 1873166336
+      },
+      {
+        "elapsedSample": 11,
+        "processes": 8,
+        "rssBytes": 1873182720
+      },
+      {
+        "elapsedSample": 12,
+        "processes": 8,
+        "rssBytes": 1873526784
+      },
+      {
+        "elapsedSample": 13,
+        "processes": 8,
+        "rssBytes": 1873821696
+      },
+      {
+        "elapsedSample": 14,
+        "processes": 8,
+        "rssBytes": 1873772544
+      },
+      {
+        "elapsedSample": 15,
+        "processes": 8,
+        "rssBytes": 1872756736
+      },
+      {
+        "elapsedSample": 16,
+        "processes": 8,
+        "rssBytes": 1870249984
+      },
+      {
+        "elapsedSample": 17,
+        "processes": 8,
+        "rssBytes": 1870266368
+      },
+      {
+        "elapsedSample": 18,
+        "processes": 8,
+        "rssBytes": 1870249984
+      },
+      {
+        "elapsedSample": 19,
+        "processes": 8,
+        "rssBytes": 1870299136
+      },
+      {
+        "elapsedSample": 20,
+        "processes": 8,
+        "rssBytes": 1870299136
+      },
+      {
+        "elapsedSample": 21,
+        "processes": 8,
+        "rssBytes": 1849704448
+      },
+      {
+        "elapsedSample": 22,
+        "processes": 8,
+        "rssBytes": 1814495232
+      },
+      {
+        "elapsedSample": 23,
+        "processes": 8,
+        "rssBytes": 1811644416
+      },
+      {
+        "elapsedSample": 24,
+        "processes": 8,
+        "rssBytes": 1736605696
+      },
+      {
+        "elapsedSample": 25,
+        "processes": 8,
+        "rssBytes": 1232453632
+      },
+      {
+        "elapsedSample": 26,
+        "processes": 8,
+        "rssBytes": 1094729728
+      },
+      {
+        "elapsedSample": 27,
+        "processes": 8,
+        "rssBytes": 462602240
+      },
+      {
+        "elapsedSample": 28,
+        "processes": 8,
+        "rssBytes": 462766080
+      },
+      {
+        "elapsedSample": 29,
+        "processes": 8,
+        "rssBytes": 462766080
+      },
+      {
+        "elapsedSample": 30,
+        "processes": 8,
+        "rssBytes": 463929344
+      },
+      {
+        "elapsedSample": 31,
+        "processes": 8,
+        "rssBytes": 465371136
+      },
+      {
+        "elapsedSample": 32,
+        "processes": 8,
+        "rssBytes": 465387520
+      },
+      {
+        "elapsedSample": 33,
+        "processes": 8,
+        "rssBytes": 465387520
+      },
+      {
+        "elapsedSample": 34,
+        "processes": 8,
+        "rssBytes": 465387520
+      }
+    ],
+    "scope": "Validated browser root and descendant RSS during one largest-fitting retained session, released afterwards. Shared pages counted repeatedly; between-sample peaks can be missed. Not a general physical-memory guarantee."
+  },
+  "notAdopted": {
+    "activeIndexList": "Removed: mixed timing with no repeatable improvement.",
+    "dynamicChanceQueue": "Removed: exact values survived, but timings mixed/regressed some flops; kept existing simpler disjoint partitions.",
+    "cfrPlusLinear": {
+      "decision": "Removed: worse exact fixed-update NashConv on all four pilot games; current algorithm stays DCFR(1.5,0,2).",
+      "definition": "Full unsampled alternating traversals, nonnegative clipped regrets, linearly iteration-weighted average.",
+      "curves": [
+        {
+          "id": "turn-monotone",
+          "checks": [
+            {
+              "iterations": 32,
+              "nashConvBb": 3.7411611874741113
+            },
+            {
+              "iterations": 64,
+              "nashConvBb": 1.8123563619092518
+            },
+            {
+              "iterations": 96,
+              "nashConvBb": 1.1196994918648673
+            },
+            {
+              "iterations": 128,
+              "nashConvBb": 0.8138831419133719
+            },
+            {
+              "iterations": 160,
+              "nashConvBb": 0.630768029842498
+            },
+            {
+              "iterations": 192,
+              "nashConvBb": 0.5044980046255114
+            }
+          ]
+        },
+        {
+          "id": "flop-connected",
+          "checks": [
+            {
+              "iterations": 12,
+              "nashConvBb": 1.4859037138433457
+            },
+            {
+              "iterations": 24,
+              "nashConvBb": 0.3390049518047
+            },
+            {
+              "iterations": 32,
+              "nashConvBb": 0.2028557208945081
+            }
+          ]
+        },
+        {
+          "id": "turn-paired",
+          "checks": [
+            {
+              "iterations": 32,
+              "nashConvBb": 3.473615261811938
+            },
+            {
+              "iterations": 64,
+              "nashConvBb": 1.4479156946751086
+            },
+            {
+              "iterations": 96,
+              "nashConvBb": 0.8032428691714015
+            }
+          ]
+        },
+        {
+          "id": "flop-trips",
+          "checks": [
+            {
+              "iterations": 12,
+              "nashConvBb": 17.844093141096128
+            },
+            {
+              "iterations": 24,
+              "nashConvBb": 3.791833917490825
+            },
+            {
+              "iterations": 32,
+              "nashConvBb": 1.9018143632848528
+            }
+          ]
+        }
+      ]
+    },
+    "fewerLanes": {
+      "decision": "Four lanes were slower than eight; exact keys/quality matched.",
+      "trials": [
+        {
+          "lanes": 8,
+          "phases": {
+            "firstViewMs": 0.000083,
+            "preparationMs": 48.518499999999996,
+            "qualificationMs": 685.615667,
+            "trainingMs": 3658.527542
+          },
+          "key": "4d871fd733178c6780f5a6099b97f7071dde9c48f8108b127b31c1b78d73a350"
+        },
+        {
+          "lanes": 4,
+          "phases": {
+            "firstViewMs": 0,
+            "preparationMs": 31.820416999999996,
+            "qualificationMs": 659.42325,
+            "trainingMs": 5008.109625
+          },
+          "key": "4d871fd733178c6780f5a6099b97f7071dde9c48f8108b127b31c1b78d73a350"
+        },
+        {
+          "lanes": 4,
+          "phases": {
+            "firstViewMs": 0.000125,
+            "preparationMs": 32.018666,
+            "qualificationMs": 703.481542,
+            "trainingMs": 4989.073709
+          },
+          "key": "4d871fd733178c6780f5a6099b97f7071dde9c48f8108b127b31c1b78d73a350"
+        },
+        {
+          "lanes": 8,
+          "phases": {
+            "firstViewMs": 0,
+            "preparationMs": 31.471,
+            "qualificationMs": 662.555625,
+            "trainingMs": 3601.106584
+          },
+          "key": "4d871fd733178c6780f5a6099b97f7071dde9c48f8108b127b31c1b78d73a350"
+        }
+      ]
+    }
+  },
+  "reconstruction": {
+    "implementation": "Independent test-only normal-form oracle capped at 4096 payoff cells. No production model, CFR-D training or browser navigation change.",
+    "reports": [
+      {
+        "case": "multi-valued-rps-plus",
+        "completeMenuNashConv": 0.000036341887420909824,
+        "incompleteMenuFullSecurityLoss": 1.9999999280071992,
+        "scalarLeafSecurityLoss": 0.3333333333333333,
+        "scope": "tiny-game correctness, not Holdem speed"
+      },
+      {
+        "case": "safe-rps-plus-reconstruction",
+        "gadgetNashConv": 0.000007380572905963528,
+        "safeFullNashConv": 0.000011024757758437698,
+        "unsafeFullNashConv": 1
+      },
+      {
+        "baselineNashConvBb": 1.0525322835519546e-9,
+        "case": "tiny-exact-holdem-safe-reconstruction",
+        "compatiblePrivateDeals": 3,
+        "coreNashConvBb": 0.00005590339892625514,
+        "gadgetNashConvBb": 8.744738266841523e-10,
+        "maxProtectedCfvIncreaseBb": 0,
+        "reconstructedNashConvBb": 5.60745672117946e-10,
+        "river": 26,
+        "scope": "two holdings per seat, river check/all-in game; no large-game memory/timing claim"
+      },
+      {
+        "baselineNashConvBb": 0.000009471760243240368,
+        "case": "tiny-exact-holdem-safe-reconstruction",
+        "compatiblePrivateDeals": 3,
+        "coreNashConvBb": 0.00395254703478129,
+        "gadgetNashConvBb": 0.00001106829564312406,
+        "maxProtectedCfvIncreaseBb": 0.000004484671472921501,
+        "reconstructedNashConvBb": 0.000009471760243684457,
+        "river": 28,
+        "scope": "two holdings per seat, river check/all-in game; no large-game memory/timing claim"
+      },
+      {
+        "baselineNashConvBb": 1.924335896337729e-9,
+        "case": "tiny-exact-holdem-safe-reconstruction",
+        "compatiblePrivateDeals": 3,
+        "coreNashConvBb": 0.00011879472271967592,
+        "gadgetNashConvBb": 1.3333200001333328e-10,
+        "maxProtectedCfvIncreaseBb": 0,
+        "reconstructedNashConvBb": 1.924335896337729e-9,
+        "river": 44,
+        "scope": "two holdings per seat, river check/all-in game; no large-game memory/timing claim"
+      },
+      {
+        "baselineNashConvBb": 8.941019036257103e-10,
+        "case": "tiny-exact-holdem-safe-reconstruction",
+        "compatiblePrivateDeals": 3,
+        "coreNashConvBb": 0.00007167316369827148,
+        "gadgetNashConvBb": 5.288857130025804e-10,
+        "maxProtectedCfvIncreaseBb": 0,
+        "reconstructedNashConvBb": 7.658117473496873e-10,
+        "river": 48,
+        "scope": "two holdings per seat, river check/all-in game; no large-game memory/timing claim"
+      }
+    ],
+    "notEstablished": [
+      "Recursive subgame allocation bound",
+      "Turn/flop reconstruction with public arrivals",
+      "Exact large-game qualification cost",
+      "Oversized-input latency",
+      "General approximate continuation certificates"
+    ],
+    "next": "Native full-support counterfactual subgame interface, safe public-chance reconstruction, then measured trunk/frontier/one-child memory and complete-policy response cost before activation."
+  },
+  "verification": {
+    "rustSerialPassed": 30,
+    "rustParallelPassed": 31,
+    "nativeWasmPassed": 140,
+    "nativeWasmSkipped": 29,
+    "typescriptPassed": 454,
+    "typescriptSkipped": 107,
+    "excluded": "Unchanged exhaustive lib/solved-flop.test.ts; not a full npm-suite rerun.",
+    "typecheck": "passed",
+    "productionBuild": "Model/artifact/saved-study prechecks passed. Initial RealContentHashPlugin stale-cache failure; moved only production Webpack cache to recoverable temporary archive. Clean npm exec -- next build --webpack passed. Existing circular-chunk/Edge-runtime warnings remain.",
+    "resolverTrace": "verified",
+    "ciDispatched": false,
+    "practiceAndAcceptedArtifactsChanged": false
+  },
+  "references": [
+    "https://poker.cs.ualberta.ca/publications/aaai2014-cfrd.pdf",
+    "https://arxiv.org/abs/1805.08195",
+    "https://ijcai.org/proceedings/2015/97"
+  ]
+}

@@ -105,6 +105,7 @@ pub struct RiverSolve {
     iterations: u32,
     estimate: u64,
     snapshot: Option<Snapshot>,
+    root_action_values: Option<Vec<Vec<f64>>>,
     options: SolveOptions,
     geometry_nodes: u64,
     scratch: Vec<scratch::Frame>,
@@ -225,6 +226,7 @@ impl RiverSolve {
             iterations: 0,
             estimate,
             snapshot: None,
+            root_action_values: None,
             options,
             geometry_nodes: census.visited_histories,
             scratch,
@@ -288,6 +290,7 @@ impl RiverSolve {
             ));
         }
         self.snapshot = None;
+        self.root_action_values = None;
         let mut scratch = std::mem::take(&mut self.scratch);
         let mut value = vec![0.0; self.game.spec.ranges.iter().map(Vec::len).max().unwrap()];
         let priors = [self.priors(0), self.priors(1)];
@@ -497,6 +500,9 @@ impl RiverSolve {
                     parallel.as_deref_mut(),
                 );
             }
+            if let Some(actions) = frame.root_action_values.as_mut() {
+                actions[a].copy_from_slice(child_value);
+            }
             for h in 0..value.len() {
                 value[h] += child_value[h]
                     * if actor == p {
@@ -523,6 +529,9 @@ impl RiverSolve {
         let mut profile = [0.0; 2];
         let mut br = [0.0; 2];
         let mut residual = 0.0f64;
+        // Failed checks must never expose a cache belonging to another policy.
+        self.root_action_values = None;
+        let mut root_action_values = None;
         let mut workers = std::mem::take(&mut self.parallel_scratch);
         for p in 0..2 {
             let prior = self.priors(p);
@@ -533,6 +542,10 @@ impl RiverSolve {
             let mut v = vec![0.0; prior.len()];
             let mut b = vec![0.0; prior.len()];
             let mut scratch = scratch::evaluation(&self.scratch, !workers.is_empty());
+            if self.nodes[0].state.to_act == Some(p as u8) {
+                scratch[0].root_action_values =
+                    Some(vec![vec![0.0; prior.len()]; self.nodes[0].actions.len()]);
+            }
             self.evaluate_into(
                 0,
                 p,
@@ -550,6 +563,9 @@ impl RiverSolve {
                 v.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
             br[p] =
                 b.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
+            if let Some(values) = scratch[0].root_action_values.take() {
+                root_action_values = Some(values);
+            }
         }
         self.parallel_scratch = workers;
         let mut identity = Sha256::new();
@@ -641,6 +657,7 @@ impl RiverSolve {
                 qualified: nash <= target,
             },
         };
+        self.root_action_values = root_action_values;
         self.snapshot = Some(snapshot.clone());
         Ok(snapshot)
     }
@@ -672,6 +689,61 @@ fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn qualification_reuses_exact_root_profile_values_and_invalidates_them_on_training() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let original: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        for street in [4, 5] {
+            for actor in [0, 1] {
+                let mut spec = original.clone();
+                spec.board.truncate(street);
+                spec.stacks = [1000, 1000];
+                spec.to_act = actor;
+                spec.acted = [actor == 1, false];
+                let mut solve = RiverSolve::new(
+                    spec,
+                    SolveOptions {
+                        target_pot_fraction: 0.02,
+                        ..SolveOptions::default()
+                    },
+                )
+                .unwrap();
+                assert!(solve.root_action_values.is_none());
+                let snapshot = (0..32)
+                    .find_map(|_| {
+                        solve.step(64).unwrap();
+                        let snapshot = solve.check().unwrap();
+                        snapshot.quality.qualified.then_some(snapshot)
+                    })
+                    .expect("small root fixture must qualify");
+                let root = &solve.nodes[0];
+                let cached = solve.root_action_values.as_ref().unwrap();
+                assert_eq!(cached.len(), root.actions.len());
+                for (values, &child) in cached.iter().zip(&root.children) {
+                    let original =
+                        solve.evaluate(child, actor as usize, &solve.priors(1 - actor as usize));
+                    assert_eq!(
+                        values.iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+                        original.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+                    );
+                }
+                let cached_view =
+                    serde_json::to_value(solve.view(&snapshot.strategy_key, &[]).unwrap()).unwrap();
+                solve.root_action_values = None;
+                let uncached_view =
+                    serde_json::to_value(solve.view(&snapshot.strategy_key, &[]).unwrap()).unwrap();
+                assert_eq!(cached_view, uncached_view);
+                let checked = solve.check().unwrap();
+                assert_eq!(checked.strategy_key, snapshot.strategy_key);
+                assert!(solve.root_action_values.is_some());
+                solve.step(1).unwrap();
+                assert!(solve.root_action_values.is_none());
+                assert!(solve.view(&snapshot.strategy_key, &[]).is_err());
+            }
+        }
+    }
     #[test]
     fn interactive_tolerance_does_not_change_the_frozen_policy_or_core_default() {
         assert_eq!(SolveOptions::default().target_pot_fraction, 0.005);

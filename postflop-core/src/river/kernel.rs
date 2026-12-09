@@ -9,10 +9,12 @@ use std::{ops::Deref, sync::Arc};
 
 pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
+    masks: [Vec<u64>; 2],
     same: [Vec<Option<usize>>; 2],
 }
 pub(super) struct Hands {
     support: Arc<Support>,
+    board_mask: u64,
     pub valid: [Vec<bool>; 2],
     ranks: [Vec<u32>; 2],
     sorted: [Vec<usize>; 2],
@@ -27,6 +29,81 @@ impl Deref for Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cancellation_masses_preserve_structural_zeros_and_tiny_positive_support_bitwise() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: crate::GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        spec.board = vec![0, 5, 10, 23];
+        for range in &mut spec.ranges {
+            *range = all_combos()
+                .iter()
+                .map(|c| crate::game::ComboWeight {
+                    combo_key: c.key() as u16,
+                    weight: 1.0,
+                })
+                .collect();
+        }
+        let game = spec.validate().unwrap();
+        let hands = Hands::new(Arc::new(Support::new(&game)), &[0, 5, 10, 23, 28]);
+        for p in 0..2 {
+            let live: Vec<_> = (0..hands.combos[1 - p].len())
+                .filter(|&i| hands.valid[1 - p][i])
+                .collect();
+            for mode in 0..5 {
+                let mut reach = vec![0.0; hands.combos[1 - p].len()];
+                if mode == 4 {
+                    reach.fill(-0.0);
+                }
+                if mode > 0 {
+                    reach[live[0]] = 0.7;
+                }
+                if mode == 2 {
+                    reach[*live.last().unwrap()] = 1e-300;
+                }
+                if mode == 3 {
+                    for (i, w) in reach.iter_mut().enumerate() {
+                        *w = (i % 17) as f64 / 23.0;
+                    }
+                }
+                let actual = hands.masses(p, &reach);
+                let mut total = Marginal::zero();
+                for (i, (&c, &w)) in hands.combos[1 - p].iter().zip(&reach).enumerate() {
+                    if hands.valid[1 - p][i] {
+                        total.add(c, w);
+                    }
+                }
+                for (i, &c) in hands.combos[p].iter().enumerate() {
+                    // Original cancellation-protected summation, not the new
+                    // support-count implementation. Keep its arithmetic order.
+                    let expected = if !hands.valid[p][i] || total.total == 0.0 {
+                        0.0
+                    } else {
+                        let mass = total.compatible(c, hands.same[p][i].map_or(0.0, |j| reach[j]));
+                        if mass <= total.total * 1e-4 {
+                            hands.combos[1 - p]
+                                .iter()
+                                .enumerate()
+                                .filter(|(j, other)| hands.valid[1 - p][*j] && !c.overlaps(**other))
+                                .map(|(j, _)| reach[j])
+                                .sum()
+                        } else {
+                            mass
+                        }
+                    };
+                    assert_eq!(
+                        actual[i].to_bits(),
+                        expected.to_bits(),
+                        "seat {p}, mode {mode}, row {i}"
+                    );
+                }
+                if mode == 2 {
+                    assert!(actual.iter().any(|&m| m == 1e-300));
+                }
+            }
+        }
+    }
     #[test]
     fn full_range_strength_sweep_matches_every_compatible_pair() {
         let fixtures: serde_json::Value =
@@ -173,6 +250,82 @@ impl Marginal {
         (self.total - self.cards[c.high as usize] - self.cards[c.low as usize] + same).max(0.0)
     }
 }
+
+// Integer support counts prove a cancellation result is exactly zero. They do
+// not threshold small weights. Built lazily only for cancellation-sensitive
+// calls; ordinary dense masses pay no counting/heap-allocation cost.
+struct CardCounts {
+    total: u16,
+    cards: [u16; 52],
+}
+impl CardCounts {
+    fn zero() -> Self {
+        Self {
+            total: 0,
+            cards: [0; 52],
+        }
+    }
+    fn add(&mut self, c: Combo) {
+        self.total += 1;
+        self.cards[c.high as usize] += 1;
+        self.cards[c.low as usize] += 1;
+    }
+    fn compatible(&self, c: Combo, same: bool) -> u16 {
+        // At most 1326 rows. Add the double-counted identical hand before
+        // subtracting the two card counts, so intermediate values cannot wrap.
+        self.total + u16::from(same) - self.cards[c.high as usize] - self.cards[c.low as usize]
+    }
+}
+struct ExactZeros {
+    positive: CardCounts,
+    positive_zero: CardCounts,
+    nonnegative: bool,
+}
+impl ExactZeros {
+    fn new(combos: &[Combo], valid: &[bool], reach: &[f64]) -> Self {
+        let mut s = Self {
+            positive: CardCounts::zero(),
+            positive_zero: CardCounts::zero(),
+            nonnegative: true,
+        };
+        for (i, (&c, &w)) in combos.iter().zip(reach).enumerate() {
+            if !valid[i] {
+                continue;
+            }
+            if w > 0.0 {
+                s.positive.add(c);
+            } else if w.to_bits() == 0 {
+                s.positive_zero.add(c);
+            } else if w != 0.0 {
+                s.nonnegative = false;
+            }
+        }
+        s
+    }
+    fn mass(&self, c: Combo, same_weight: Option<f64>) -> Option<f64> {
+        if !self.nonnegative
+            || self
+                .positive
+                .compatible(c, same_weight.is_some_and(|w| w > 0.0))
+                > 0
+        {
+            return None;
+        }
+        // Preserve the original sum's signed zero, including an empty compatible
+        // set or one containing only -0.0. This matters to bitwise audit parity.
+        Some(
+            if self
+                .positive_zero
+                .compatible(c, same_weight.is_some_and(|w| w.to_bits() == 0))
+                > 0
+            {
+                0.0
+            } else {
+                -0.0
+            },
+        )
+    }
+}
 impl Support {
     pub fn new(game: &ValidatedGame) -> Self {
         let all = all_combos();
@@ -189,7 +342,17 @@ impl Support {
             }
             combos[p].iter().map(|c| lookup[c.key()]).collect()
         });
-        Self { combos, same }
+        let masks = std::array::from_fn(|p| {
+            combos[p]
+                .iter()
+                .map(|c| (1u64 << c.high) | (1u64 << c.low))
+                .collect()
+        });
+        Self {
+            combos,
+            masks,
+            same,
+        }
     }
 }
 impl Hands {
@@ -222,6 +385,7 @@ impl Hands {
         });
         Self {
             support,
+            board_mask: board.iter().fold(0, |mask, &card| mask | (1u64 << card)),
             valid,
             ranks,
             sorted,
@@ -243,18 +407,27 @@ impl Hands {
             out.fill(0.0);
             return;
         }
+        let mut support = None;
         for (i, &c) in self.combos[player].iter().enumerate() {
             out[i] = if self.valid[player][i] {
                 let mass = total.compatible(c, self.same[player][i].map_or(0.0, |j| reach[j]));
                 // Near-total blocker cancellation must not create a phantom
                 // posterior or amplify ulps into conditional action EVs.
                 if mass <= total.total * 1e-4 {
-                    self.combos[1 - player]
-                        .iter()
-                        .enumerate()
-                        .filter(|(j, other)| self.valid[1 - player][*j] && !c.overlaps(**other))
-                        .map(|(j, _)| reach[j])
-                        .sum()
+                    let blocked = self.masks[player][i] | self.board_mask;
+                    let counts = support.get_or_insert_with(|| {
+                        ExactZeros::new(&self.combos[1 - player], &self.valid[1 - player], reach)
+                    });
+                    counts
+                        .mass(c, self.same[player][i].map(|j| reach[j]))
+                        .unwrap_or_else(|| {
+                            self.combos[1 - player]
+                                .iter()
+                                .enumerate()
+                                .filter(|(j, _)| self.masks[1 - player][*j] & blocked == 0)
+                                .map(|(j, _)| reach[j])
+                                .sum()
+                        })
                 } else {
                     mass
                 }
@@ -343,12 +516,13 @@ impl Hands {
                 k += 1;
             }
         }
-        for (i, c) in self.combos[player].iter().enumerate() {
+        for i in 0..self.combos[player].len() {
             if self.valid[player][i] && masses[i] > 0.0 && masses[i] <= total * 1e-4 {
+                let blocked = self.masks[player][i] | self.board_mask;
                 out[i] = self.combos[q]
                     .iter()
                     .enumerate()
-                    .filter(|(j, other)| self.valid[q][*j] && !c.overlaps(**other))
+                    .filter(|(j, _)| self.masks[q][*j] & blocked == 0)
                     .map(|(j, _)| {
                         reach[j]
                             * payoffs[match self.ranks[player][i].cmp(&self.ranks[q][j]) {

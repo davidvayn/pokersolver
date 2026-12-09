@@ -24,6 +24,14 @@ The [2026-12-08 timing receipt](../../data/postflop/interactive-speed-2026-12-08
 records the measured trade-off and retains all 24 input cases, including refusals
 and the remaining slow monotone turn.
 
+The [exact execution follow-up](../../data/postflop/exact-speed-reconstruction-2026-12-08.json)
+adds structural-zero blocker proofs and reuse of root action EVs from the same
+qualification walk. Frozen policies and requested quality are unchanged. The
+latest single browser pass qualifies 18/24 cases, with 17 under ten seconds;
+six layouts still refuse and the monotone turn takes 37.8s. Test-only safe
+reconstruction and multi-valued-leaf pilots are **not** a production CFR-D
+implementation, new user model or general memory/latency certificate.
+
 ## Distinct strategy paths
 
 | Path | Callers | Execution and scope |

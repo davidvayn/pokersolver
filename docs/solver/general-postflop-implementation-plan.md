@@ -557,6 +557,125 @@ checks Quick/Standard selection, requested/attained quality, Practice's actual
 22 disagreement, light/dark layouts, reduced motion, keyboard focus, overflow
 and console errors. No CI was dispatched.
 
+### Exact blocker/root-view follow-up, 2026-12-08
+
+The [speed and reconstruction receipt](../../data/postflop/exact-speed-reconstruction-2026-12-08.json)
+records unchanged-game execution work and rejected pilots. A native profile
+identified terminal blocker/strength kernels as the main active CPU work, not
+the final global discount sweep. Lazy integer support counts now prove genuinely
+zero compatible mass without repeatedly scanning every opposing hand. Tiny
+positive mass still uses the original cancellation-protected ordered sum; tests
+include 1e-300 and signed zeros. Shared two-card masks simplify the direct scan's
+collision predicate. No epsilon pruning, hand bucketing or precision reduction
+was introduced.
+
+Qualification also retains its already-computed root **profile** action values.
+The initial view no longer traverses the game again for those values. Reuse is
+root/current-snapshot only, invalidated by training, and never substitutes BR
+values for action EVs. Paired native root-view work dropped from approximately
+58–595ms to 0.02–0.13ms, with identical policy identities, quality and views.
+Whole-solve timings were mixed, including a slower monotone-turn native median;
+the report does not claim a universal CPU improvement. Active-index copies,
+dynamic public-card scheduling and a CFR+ linear-average pilot were rejected.
+Four lanes were slower than eight in the matched fitting-turn probe.
+
+A new foreground browser pass at the same explicit 2% target qualified 18/24
+inputs; 17/24 finished within ten seconds. The monotone turn qualified after 192
+updates in 37.81s, with NashConv 0.180334bb against 0.200000bb. Its latency still
+fails. All six memory refusals remain visible. Three repeats on four fitting
+inputs and one full pass are exploratory evidence, not p90 qualification. A
+35-sample, retained largest-fitting session measured 1.402GB allocator high-water
+and 1.874GB browser-process-tree RSS high-water. RSS includes shared-page double
+counting and can miss between-sample peaks; this does not supersede earlier
+over-goal measurements or establish a total-browser bound for all inputs.
+
+Verification: Rust release serial (30) and parallel (31), native/WASM/independent
+audits (140), the selected Vitest suite (454), type-checking, artifact integrity,
+production resolver tracing and headless development/production worker checks
+pass. The unchanged exhaustive `lib/solved-flop.test.ts` was excluded, not counted
+as a full-suite rerun. Production compilation initially encountered a stale
+Webpack chunk-cache reference; moving only that recoverable production cache
+aside allowed a clean compile without a code/config workaround. Existing circular
+chunk warnings remain. Desktop/mobile, light/dark, reduced-motion, keyboard
+actions, terminal review and overflow checks passed. No CI was dispatched.
+
+### Browser-local bounded-memory investigation, 2026-12-08
+
+The user chose a new bounded-memory exact-game algorithm rather than a native
+backend, paid compute or undisclosed tree reduction. This is an investigation,
+**not an implemented solver or a new memory/latency qualification**.
+
+After removing later-card-blocked rows, the six refused games would still need
+4.20GB, 24.70GB, 15.85GB, 129.61GB, 2.29TB and 6.42GB for two f64 tables alone
+(respectively flop-rainbow, flop-two-tone, flop-paired, flop-monotone,
+flop-stress-deep-full and turn-stress-deep-full). Those numbers are a lower bound
+for that tabular representation, **not for every exact-game algorithm**. Merely
+compacting blocked rows cannot put any of them under 2GB. Lossless compression
+has no demonstrated ratio sufficient for the largest inputs.
+
+The researched candidate is [CFR-D with safe subgame reconstruction](https://poker.cs.ualberta.ca/publications/aaai2014-cfrd.pdf).
+It retains trunk regrets/averages and subgame-root counterfactual values while
+discarding child policies. The memory saving costs additional solves and
+runtime reconstruction; a ten-second result does not follow from the paper.
+Its children need counterfactual, not merely ordinary, best-response consistency,
+including information sets with zero own reach. Approximate child solves and
+reconstruction introduce errors that must be accounted for. Naively solving each
+street with fixed posterior ranges is not this algorithm.
+
+The user accepted longer initial/uncached waits **for a reconstruction pilot**;
+this does not accept an unmeasured production architecture. Implementation sequence:
+
+1. Define a private subgame interface retaining the original exact private
+   support, separate realization/counterfactual reaches, public history and the
+   original-root payoff basis. `GameSpec.validate()` currently drops zero-weight
+   rows; it cannot serve as this interface unchanged. Keep root-input validation
+   intact rather than weakening it globally.
+2. Prototype one safe public-history cut on a tiny independently enumerable
+   game. Test zero-own-reach deviations, correlated card removal and non-unique
+   child equilibria; compare the reconstructed **whole-game** policy's profile
+   and both responses. An isolated child NashConv is insufficient.
+3. Produce an allocation ledger for trunk + all retained frontier summaries +
+   one live child + ancestor frames + kernels + evaluation and browser overhead.
+   A street cut alone may leave an oversized turn child; investigate recursive
+   public-action/chance cuts, never individual hidden-hand cuts. Reject an
+   incomplete ledger rather than replacing the current preflight with a hopeful
+   estimate. Prototype estimates are not permission to allocate or serve.
+4. Freeze trunk, safety summaries and deterministic reconstruction/error-budget
+   recipe together. A cache miss must not silently change the displayed strategy
+   or report a newly resolved child as the old full policy. Bound both caches and
+   reconstruction memory. Measure initial solving and uncached/cached navigation
+   separately, including exact whole-policy qualification cost.
+5. Only after independent correctness and real allocation evidence, run matched
+   cheap pilots against the existing exact solver. Preserve cards, ranges,
+   actions and selected target; stop before long runs if repeated child solves
+   make the latency objective less achievable. Do not expose it as a user model
+   until these gates pass. Practice and accepted artifacts stay on their current
+   paths.
+
+The first test-only pilots live in `postflop-core/tests/reconstruction.rs`.
+Their independent normal-form enumeration is capped at 4,096 payoff cells; it
+is an audit oracle, not a scalable replacement solver. They test a non-unique
+local solution that permits an upstream deviation, full/private information-set
+consistency, exact blocker-conditioned Hold'em payoffs, zero-own-reach summaries
+and whole-game response evaluation after one-sided reconstruction. This does
+not yet implement CFR-D training, recursive allocation bounds or browser serving.
+
+The additional [depth-limited solving paper](https://arxiv.org/abs/1805.08195)
+supplied by the user motivates a second cheap correctness comparison: single
+leaf values versus incomplete/complete response menus. Acceptance must use the
+original whole game's responses, not the reduced menu's own score. No neural
+training, approximate public leaves, universal 2GB claim or replacement of
+instant precomputed navigation is accepted by these tiny tests.
+
+Reproduce the small oracle results with
+`POSTFLOP_RECONSTRUCTION_REPORT=1 cargo test --release --manifest-path postflop-core/Cargo.toml --test reconstruction -- --nocapture`.
+The incomplete-menu toy had nearly zero restricted-game NashConv but about 2
+units of full-game security loss; the complete menu achieved 0.00003634 NashConv.
+Safe reconstruction passed four different Hold'em river payoff structures,
+including blocker correlation and zero-own-reach summaries, without worsening
+the exact whole-conditional-game bound. These are small correctness findings,
+not a trained blueprint, generalized value oracle or deployed memory solution.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,
