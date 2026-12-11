@@ -783,6 +783,44 @@ recursive cuts where one child remains too large, a complete allocation ledger,
 and native/browser serving qualification. No website, WASM, accepted artifact,
 Practice model, quality threshold, neural training or paid compute was changed.
 
+### Cheaper child solves, 2026-12-10
+
+The [matched receipt](../../data/postflop/cheaper-children-2026-12-10.json) compares
+the same three turn and two flop inputs, exact support, every declared action/
+arrival, trunk algorithm/budget, 0.010bb whole-game target, 0.002bb child root
+response target and 0.0002bb recovery/safety targets. Recovery retains its
+2,048-update cap and algorithm. Only the training-child adapter changes.
+
+A bounded hand-written sequence-form LP obtains both players' realization plans
+from one primal/dual solve. Original inequalities, flow, duality and actual
+counterfactual responses are checked; off-own-reach play receives a CBR repair.
+Budget or numerical/response failures discard all candidate rows and use the
+unchanged complete DCFR child. No actions, positive ranges or boards are pruned.
+The new adapter pins a distinct recipe identity; the old default and a known
+legacy DCFR recipe key remain unchanged. No dependencies or licenses changed.
+
+Profiling the matched turn runs puts most old training CPU in repeated child
+iterations, not construction/recovery. At 512 updates LP is faster but not
+uniformly better: the dry turn misses NashConv and one safety check, while its
+DCFR control passes. Those failures remain recorded. At 1,024 matched updates
+**both adapters pass every gate on all three turns**. LP uses 2.84/3.27/3.05s
+versus 20.63/23.58/22.32s, with NashConv 0.006434/0.006225/0.003528bb. These are
+native pilots, not repeated browser p90 qualification or unrestricted GTO.
+
+The 128-update dry/paired flops take 26.17/29.64s with LP versus 98.15/115.92s
+with DCFR. **Both adapters still fail NashConv**: LP 0.028031/0.034916bb versus
+DCFR 0.023384/0.029916bb; child/recovery/safety checks pass. Controlled peaks stay
+about 0.86MB for turns and 2.15MB for flops. Native RSS is around 4–6MB, with
+small per-run increases/decreases; no general memory-reduction claim is made.
+Rare LP rejections use the verified fallback and are included in all timings.
+
+Keep the new adapter opt-in for native research and preserve the existing public
+backend. Child accuracy alone does not establish faster trunk convergence;
+compare whole-game quality at each compute budget. Larger ranges/trees still
+need compact production kernels, an enforced allocation ledger, recursive cuts
+and browser/native serving qualification. The original six memory refusals and
+slow monotone turn, Practice and all accepted serving artifacts are unchanged.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

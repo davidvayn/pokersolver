@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-08. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-10. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -52,6 +52,16 @@ states its small exact-support fixtures/caps and original-game quality checks.
 General recursive cuts, an oversized-game allocation ledger, practical latency
 and native/browser serving qualification remain required. Neither Practice nor
 saved studies nor the public solver is routed to this research adapter.
+
+The native adapter additionally offers an opt-in **sequence-form training-child
+solver**. It computes both realization plans using one bounded primal/dual LP,
+repairs zero-own-reach play and accepts only responses meeting the unchanged
+counterfactual gate; rejected answers fall back to the original full DCFR child.
+Legacy DCFR recipe identities remain valid; new recipes pin the child method.
+Final reconstruction is unchanged. [Matched evidence](../../data/postflop/cheaper-children-2026-12-10.json)
+shows cheaper native solves, but short-budget flop NashConv still fails and can
+be worse at equal trunk updates. This does not activate a browser backend or
+resolve the original 24-workload resource/quality gaps.
 
 ## Distinct strategy paths
 

@@ -13,6 +13,9 @@ use postflop_core::{
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
+use std::time::Instant;
+#[path = "sequence.rs"]
+mod sequence;
 
 pub type Vectors = [Vec<f64>; 2];
 // The explicit pilot already refuses >8 holdings/seat; use stack scratch for
@@ -62,6 +65,32 @@ pub struct Options {
     pub discounted_trunk: bool,
     pub protect_best_response: bool,
     pub cut_before_river: bool,
+    #[serde(default, skip_serializing_if = "ChildSolver::is_dcfr")]
+    pub child_solver: ChildSolver,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ChildSolver {
+    #[default]
+    Dcfr,
+    SequenceForm,
+}
+impl ChildSolver {
+    fn is_dcfr(&self) -> bool {
+        *self == Self::Dcfr
+    }
+}
+fn algorithm(options: &Options) -> &'static str {
+    match (options.discounted_trunk, options.child_solver) {
+        (true, ChildSolver::Dcfr) => "source-free-cfrd-discounted-trunk-dcfr-child-v1",
+        (false, ChildSolver::Dcfr) => "source-free-cfrd-uniform-trunk-dcfr-child-v1",
+        (true, ChildSolver::SequenceForm) => {
+            "source-free-cfrd-discounted-trunk-sequence-form-child-v1"
+        }
+        (false, ChildSolver::SequenceForm) => {
+            "source-free-cfrd-uniform-trunk-sequence-form-child-v1"
+        }
+    }
 }
 impl Default for Options {
     fn default() -> Self {
@@ -74,6 +103,7 @@ impl Default for Options {
             discounted_trunk: true,
             protect_best_response: true,
             cut_before_river: true,
+            child_solver: ChildSolver::Dcfr,
         }
     }
 }
@@ -152,6 +182,12 @@ pub struct Context {
     pub worst_recovery_excess_bb: f64,
     pub recovery_gadget_limit_hits: u64,
     pub worst_recovery_gadget_error_bb: f64,
+    pub child_build_ns: u128,
+    pub child_solve_ns: u128,
+    pub lp_attempts: u64,
+    pub lp_successes: u64,
+    pub lp_fallbacks: u64,
+    pub lp_pivots: u64,
 }
 impl Context {
     pub fn new(spec: GameSpec) -> Self {
@@ -185,6 +221,12 @@ impl Context {
             worst_recovery_excess_bb: 0.0,
             recovery_gadget_limit_hits: 0,
             worst_recovery_gadget_error_bb: 0.0,
+            child_build_ns: 0,
+            child_solve_ns: 0,
+            lp_attempts: 0,
+            lp_successes: 0,
+            lp_fallbacks: 0,
+            lp_pivots: 0,
         }
     }
     pub fn reach(&self) -> Reaches {
@@ -455,15 +497,13 @@ impl Tree {
                 };
                 let mut v = Values::zero(ctx.n);
                 for state in roots {
+                    let start = Instant::now();
                     let mut sub = Tree::build(ctx, state, false);
+                    ctx.child_build_ns += start.elapsed().as_nanos();
                     ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(sub.nodes());
-                    let (value, error, updates) = sub.optimize(
-                        ctx,
-                        &reach,
-                        None,
-                        options.child_max_updates,
-                        options.child_error_bb,
-                    );
+                    let start = Instant::now();
+                    let (value, error, updates) = sub.solve_child(ctx, &reach, options);
+                    ctx.child_solve_ns += start.elapsed().as_nanos();
                     ctx.child_solves += 1;
                     ctx.child_updates += updates as u64;
                     ctx.worst_child_error_bb = ctx.worst_child_error_bb.max(error);
@@ -562,23 +602,69 @@ impl Tree {
             self.gadget(ctx, reach, take, &mut take_bank, true, Some(1));
             if t >= 16 && (t.is_power_of_two() || t == max) || t == max {
                 result = self.gadget(ctx, reach, take, &mut take_bank, false, None);
-                let masses = ctx.masses(&self.nodes[0].state.board, &ctx.reach());
-                residual = (0..2)
-                    .flat_map(|p| (0..ctx.n[p]).map(move |h| (p, h)))
-                    .map(|(p, h)| {
-                        if masses[p][h] > 0.0 {
-                            (result.best[p][h] - result.profile[p][h]).max(0.0) / masses[p][h]
-                        } else {
-                            0.0
-                        }
-                    })
-                    .fold(0.0, f64::max);
+                residual = self.child_error(ctx, &result);
                 if residual <= error {
                     return (result, residual, t);
                 }
             }
         }
         (result, residual, max)
+    }
+    fn child_error(&self, ctx: &Context, result: &Values) -> f64 {
+        let masses = ctx.masses(&self.nodes[0].state.board, &ctx.reach());
+        (0..2)
+            .flat_map(|p| (0..ctx.n[p]).map(move |h| (p, h)))
+            .map(|(p, h)| {
+                if masses[p][h] > 0.0 {
+                    (result.best[p][h] - result.profile[p][h]).max(0.0) / masses[p][h]
+                } else {
+                    0.0
+                }
+            })
+            .fold(0.0, f64::max)
+    }
+    fn solve_child(
+        &mut self,
+        ctx: &mut Context,
+        reach: &Reaches,
+        options: &Options,
+    ) -> (Values, f64, u32) {
+        assert_eq!(
+            self.updates, 0,
+            "child solves start without retained training state"
+        );
+        if options.child_solver == ChildSolver::SequenceForm {
+            ctx.lp_attempts += 1;
+            if let Ok((value, pivots)) = sequence::solve(self, ctx, reach) {
+                let error = self.child_error(ctx, &value);
+                if value
+                    .profile
+                    .iter()
+                    .chain(&value.best)
+                    .flatten()
+                    .all(|x| x.is_finite())
+                    && error <= options.child_error_bb
+                {
+                    ctx.lp_successes += 1;
+                    ctx.lp_pivots += pivots as u64;
+                    return (value, error, 0);
+                }
+            }
+            ctx.lp_fallbacks += 1;
+            // Failed/numerically weak LP answers never survive into CFR.
+            for n in &mut self.nodes {
+                if let Some(b) = &mut n.bank {
+                    b.frozen.clear();
+                }
+            }
+        }
+        self.optimize(
+            ctx,
+            reach,
+            None,
+            options.child_max_updates,
+            options.child_error_bb,
+        )
     }
     fn gadget(
         &mut self,
@@ -762,12 +848,7 @@ impl Tree {
             })
             .collect();
         let mut r = Recipe {
-            algorithm: if options.discounted_trunk {
-                "source-free-cfrd-discounted-trunk-dcfr-child-v1"
-            } else {
-                "source-free-cfrd-uniform-trunk-dcfr-child-v1"
-            }
-            .into(),
+            algorithm: algorithm(&options).into(),
             game: spec,
             options,
             updates: self.updates,
@@ -836,14 +917,7 @@ impl Recipe {
         format!("{:x}", Sha256::digest(serde_json::to_vec(&r).unwrap()))
     }
     pub fn restore(&self) -> (Context, Tree) {
-        assert_eq!(
-            self.algorithm,
-            if self.options.discounted_trunk {
-                "source-free-cfrd-discounted-trunk-dcfr-child-v1"
-            } else {
-                "source-free-cfrd-uniform-trunk-dcfr-child-v1"
-            }
-        );
+        assert_eq!(self.algorithm, algorithm(&self.options));
         assert_eq!(self.key, self.fingerprint());
         assert!(self.updates > 0 && self.updates <= 8192);
         assert!(self.options.child_max_updates > 0 && self.options.child_max_updates <= 8192);
@@ -898,6 +972,7 @@ impl Recipe {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 impl Recipe {
     pub fn trunk_rows(&self) -> std::collections::BTreeMap<Vec<String>, Vec<f64>> {
         self.rows
@@ -967,7 +1042,46 @@ pub fn specification(id: &str) -> GameSpec {
 }
 
 #[cfg(test)]
+#[allow(dead_code)]
 impl Tree {
+    pub fn child_probe(
+        ctx: &mut Context,
+        external: Vectors,
+        solver: ChildSolver,
+        max: u32,
+    ) -> (Values, f64) {
+        Self::child_probe_card(ctx, external, solver, max, 28)
+    }
+    pub fn child_probe_card(
+        ctx: &mut Context,
+        external: Vectors,
+        solver: ChildSolver,
+        max: u32,
+        card: u8,
+    ) -> (Values, f64) {
+        let state = ctx
+            .game
+            .root()
+            .play("check", &ctx.game.spec.betting)
+            .unwrap()
+            .play("check", &ctx.game.spec.betting)
+            .unwrap()
+            .deal(card, &ctx.game.spec.betting)
+            .unwrap();
+        let mut tree = Tree::build(ctx, state, false);
+        let mut reach = ctx.reach();
+        for p in 0..2 {
+            assert_eq!(external[p].len(), ctx.n[p]);
+            reach[p][..ctx.n[p]].copy_from_slice(&external[p]);
+        }
+        let options = Options {
+            child_solver: solver,
+            child_max_updates: max,
+            ..Options::default()
+        };
+        let (v, error, _) = tree.solve_child(ctx, &reach, &options);
+        (v, error)
+    }
     /// Import a *test oracle only*. CFR-D training never calls this interface.
     pub fn import_oracle(&mut self, ctx: &Context, dump: &serde_json::Value) {
         fn copy(t: &mut Tree, ctx: &Context, d: &serde_json::Value, id: usize, source: usize) {

@@ -1,0 +1,2241 @@
+{
+  "schema": "cheaper-cfrd-children-v1",
+  "recordedAt": "2026-12-10",
+  "baselineCommit": "1e5f495d544fac067553b082a9e1d84ea8aa2fb4",
+  "decision": {
+    "productionActivated": false,
+    "defaultChanged": false,
+    "selected": "Retain bounded sequence-form children as an opt-in native research adapter, with unchanged DCFR as control and validated fallback.",
+    "reason": "Matched 1024-update turns all pass the original gates and are about 7x faster. Both 128-update flops are about 3.8x faster but have worse NashConv at equal updates and remain unqualified. Do not claim a stronger universal policy, production memory/timing qualification or a web release."
+  },
+  "scope": {
+    "spots": [
+      "turn-dry",
+      "turn-paired",
+      "turn-flush",
+      "flop-dry",
+      "flop-paired"
+    ],
+    "holdingsPerSeat": 2,
+    "potBb": 2,
+    "stacksBb": [
+      2,
+      2
+    ],
+    "regularBetBb": 1,
+    "allIn": true,
+    "maxRaises": 0,
+    "publicChance": "Every future public arrival and exact private removal; no sampling, learned values, buckets, positive-weight pruning or dropped actions.",
+    "nashConvMeaning": "Whole configured conditional postflop game in bb, not full-hand exploitability or unrestricted Hold'em."
+  },
+  "unchangedGates": {
+    "wholeGameNashConvBb": 0.01,
+    "potFraction": 0.005,
+    "childRootCounterfactualErrorBb": 0.002,
+    "recoveryGadgetErrorBb": 0.0002,
+    "recoveryCfvExcessBb": 0.0002,
+    "childMaxDcfrUpdates": 2048,
+    "recoveryMaxUpdates": 2048
+  },
+  "method": {
+    "changed": "Only the disposable river TRAINING child adapter. One bounded primal/dual sequence-form LP yields both realization plans, followed by zero-own-reach CBR correction and actual response validation.",
+    "unchanged": "Rules, exact weighted support, all actions/chance, f64 payoff basis, trunk DCFR/averaging, CBR safety envelopes, final DCFR recovery gadgets and complete original-game response evaluator.",
+    "failureHandling": "Budget, LP residual/flow/duality or actual counterfactual-response failures clear every candidate frozen row and run the original full DCFR child at the same target/cap.",
+    "lpCaps": {
+      "publicChildNodes": 128,
+      "sequencesPerSeat": 128,
+      "constraints": 256,
+      "originalVariables": 384
+    },
+    "legacy": "DCFR is still the default; optional childSolver is omitted when serializing DCFR, preserving existing recipe identity. A regression pins a known old key. Sequence-form gets a distinct algorithm/recipe identity.",
+    "externalCode": "No foreign solver implementation, new crate or licensing change."
+  },
+  "host": {
+    "cpu": "Apple M5",
+    "logicalCores": 10,
+    "memoryBytes": 17179869184,
+    "macOS": "26.5.1",
+    "rustc": "rustc 1.97.1 (8bab26f4f 2026-07-14)",
+    "node": "v26.3.0",
+    "execution": "Serial native processes; no competing compiles/tests during measurements; no cloud compute."
+  },
+  "methodology": {
+    "time": "Serial fresh native processes; solveMs covers construction through whole-game frozen reconstruction/evaluation; processMs additionally includes startup/input preparation/output. Dense stops at its first 16-update checkpoint meeting the same 0.5%-pot target; CFR-D uses a declared fixed trunk budget. No parallel compiles/tests.",
+    "memory": "Controlled allocation peak plus /usr/bin/time -l whole-native-process peak RSS, macOS bytes; not browser memory. Frozen recipe excludes regrets and child policies.",
+    "order": "Turn 512: two repeats with reversed solver/dense ordering. Turn 1024 and each flop 128: one fresh matched pair. Source/targets/game keys and repeated recipe identities checked. Exploratory pilots, not p90/99%-confidence timing qualification.",
+    "qualifiedDefinition": "Raw qualified flags describe NashConv only; summary allGatesPass additionally requires child and both reconstruction checks. Failed runs are retained."
+  },
+  "provenance": {
+    "postflop-core/examples/cfrd_trunk.rs": "78904d425a8d815e8695f99f0f9087fe874f5b02032e5a91713a3f44f5fe9723",
+    "postflop-core/examples/support/cfrd.rs": "3cae01c1c77df64dcbbc34f2ff56d8664aec95957f26a0df0c49419ecd5f6367",
+    "postflop-core/examples/support/sequence.rs": "2d0a36f60f54a5d34483f7918b3d6a2a84a69b5acc27e1d67ec6045627c9aee2",
+    "postflop-core/examples/support/small_lp.rs": "09cd869c6fde30d698f70334507dcf3f6a73fca780e1cb3542bc41177ca99ec1",
+    "scripts/postflop/cfrd-pilot.mjs": "292952d48ccbe9b20a2f7f63042ab135d29edb0360392063bb6bd407cf67201b"
+  },
+  "primary": [
+    {
+      "spot": "turn-dry",
+      "updates": 1024,
+      "targetBb": 0.01,
+      "dcfr": {
+        "recipeKey": "d1a2cbca306d9e76e0ae49ca9025db602c132aed39c02d18e3a641b6218674f2",
+        "nashConvBb": 0.006287648840333726,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 20630.421708,
+        "processMs": 20634.049874999997,
+        "controlledPeakBytes": 863111,
+        "processPeakRssBytes": 3948544,
+        "childBuildMs": 518.247547,
+        "childSolveMs": 19903.910614,
+        "lpFallbacks": 0,
+        "childSolves": 147456
+      },
+      "sequenceForm": {
+        "recipeKey": "a12dba6c5a071bc58534640c2edb6d87d9f82d3722747ae8b3cf57ca4f00ced5",
+        "nashConvBb": 0.006434397708398709,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 2836.779584,
+        "processMs": 2840.958917,
+        "controlledPeakBytes": 863129,
+        "processPeakRssBytes": 4145152,
+        "childBuildMs": 478.882549,
+        "childSolveMs": 2141.591765,
+        "lpFallbacks": 128,
+        "childSolves": 147456
+      },
+      "speedup": 7.272479618917055
+    },
+    {
+      "spot": "turn-paired",
+      "updates": 1024,
+      "targetBb": 0.01,
+      "dcfr": {
+        "recipeKey": "00538e62ad4b0b9b3de20267da0491357eb7f9b4b9e4a9ef3aff44a98bd7ff15",
+        "nashConvBb": 0.007480201253159069,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 23577.383875,
+        "processMs": 23581.364584,
+        "controlledPeakBytes": 863054,
+        "processPeakRssBytes": 3473408,
+        "childBuildMs": 512.2187,
+        "childSolveMs": 22771.677998,
+        "lpFallbacks": 0,
+        "childSolves": 147456
+      },
+      "sequenceForm": {
+        "recipeKey": "f200152952698af6b599e57a109be2a77072bc4fcb3b5fa1273bfbb1dfeaaa58",
+        "nashConvBb": 0.006225383650811711,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 3265.544125,
+        "processMs": 3270.475916000003,
+        "controlledPeakBytes": 863072,
+        "processPeakRssBytes": 4210688,
+        "childBuildMs": 488.379546,
+        "childSolveMs": 2359.376034,
+        "lpFallbacks": 72,
+        "childSolves": 147456
+      },
+      "speedup": 7.2200475548619325
+    },
+    {
+      "spot": "turn-flush",
+      "updates": 1024,
+      "targetBb": 0.01,
+      "dcfr": {
+        "recipeKey": "8c8aff4bc9f285ab2926b3316f44026cf766c90d07594af647a3341adc5162fa",
+        "nashConvBb": 0.0038287615523335816,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 22319.200833,
+        "processMs": 22322.638667,
+        "controlledPeakBytes": 863083,
+        "processPeakRssBytes": 3899392,
+        "childBuildMs": 512.275547,
+        "childSolveMs": 21481.542143,
+        "lpFallbacks": 0,
+        "childSolves": 147456
+      },
+      "sequenceForm": {
+        "recipeKey": "913360e6b615e867f880a45f546dc9a75c06eba49de1635f9167939d394cf57f",
+        "nashConvBb": 0.0035279957167982934,
+        "nashConvPass": true,
+        "allGatesPass": true,
+        "solveMs": 3050.405417,
+        "processMs": 3055.199708,
+        "controlledPeakBytes": 863101,
+        "processPeakRssBytes": 4210688,
+        "childBuildMs": 504.412579,
+        "childSolveMs": 2310.219587,
+        "lpFallbacks": 0,
+        "childSolves": 147456
+      },
+      "speedup": 7.316798189714203
+    },
+    {
+      "spot": "flop-dry",
+      "updates": 128,
+      "targetBb": 0.01,
+      "dcfr": {
+        "recipeKey": "fdcf2137ac30334224c9784cfe3eef19ea4b71bf4482cdb498f871cb2f394101",
+        "nashConvBb": 0.02338361874117567,
+        "nashConvPass": false,
+        "allGatesPass": false,
+        "solveMs": 98151.886375,
+        "processMs": 98156.61745800001,
+        "controlledPeakBytes": 2147646,
+        "processPeakRssBytes": 5931008,
+        "childBuildMs": 5710.433291,
+        "childSolveMs": 87601.604219,
+        "lpFallbacks": 0,
+        "childSolves": 1505280
+      },
+      "sequenceForm": {
+        "recipeKey": "cf4de521121e9a86d2e40c0a9cce9a88c674085bd76b7701afefd0c982628002",
+        "nashConvBb": 0.02803051641194143,
+        "nashConvPass": false,
+        "allGatesPass": false,
+        "solveMs": 26173.065458,
+        "processMs": 26177.476291,
+        "controlledPeakBytes": 2147664,
+        "processPeakRssBytes": 5849088,
+        "childBuildMs": 5435.91089,
+        "childSolveMs": 15825.185512,
+        "lpFallbacks": 934,
+        "childSolves": 1505280
+      },
+      "speedup": 3.7501104535311174
+    },
+    {
+      "spot": "flop-paired",
+      "updates": 128,
+      "targetBb": 0.01,
+      "dcfr": {
+        "recipeKey": "908a42ac22bbb63c905eb2c40b0364ddded48327c7fe7f37498983080657507f",
+        "nashConvBb": 0.029916084220346972,
+        "nashConvPass": false,
+        "allGatesPass": false,
+        "solveMs": 115920.12762500001,
+        "processMs": 115924.215792,
+        "controlledPeakBytes": 2147485,
+        "processPeakRssBytes": 5718016,
+        "childBuildMs": 5889.091624,
+        "childSolveMs": 104442.79202,
+        "lpFallbacks": 0,
+        "childSolves": 1505280
+      },
+      "sequenceForm": {
+        "recipeKey": "f4c61c2faedbaaf9f9281cb0b83bad22fb3c8091e989e7c94c1154cc0574c0d6",
+        "nashConvBb": 0.0349155094330178,
+        "nashConvPass": false,
+        "allGatesPass": false,
+        "solveMs": 29640.059167,
+        "processMs": 29644.485167000006,
+        "controlledPeakBytes": 2147503,
+        "processPeakRssBytes": 5963776,
+        "childBuildMs": 5754.495838,
+        "childSolveMs": 17726.972248,
+        "lpFallbacks": 542,
+        "childSolves": 1505280
+      },
+      "speedup": 3.9109276729805122
+    }
+  ],
+  "measurements": {
+    "turn512": {
+      "runs": [
+        {
+          "repeat": 0,
+          "processMs": 265.429292,
+          "processPeakRssBytes": 2883584,
+          "controlledPeakBytes": 251991,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.0036934977874613917,
+              "bestResponseValueBb": [
+                1.7513767531611526,
+                0.2560102424137705
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.0036934977874613917,
+              "nashConvBb": 0.007386995574922783,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7456662474219617,
+                0.2543337525780386
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005710505739190852,
+                0.0016764898357319313
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "eccd35d982b5b48d0870d0299bd56b43b141983b92d1d51fcc707444f9f603ab"
+          },
+          "solveMs": 8.680874999999999,
+          "spot": "turn-dry"
+        },
+        {
+          "repeat": 0,
+          "processMs": 11574.472625,
+          "processPeakRssBytes": 3506176,
+          "bestResponseValueBb": [
+            1.7528145893737637,
+            0.25674236121487026
+          ],
+          "children": {
+            "buildMs": 288.86552,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11102.247362,
+            "solves": 73728,
+            "updates": 7074256,
+            "worstErrorBb": 0.0019997907227381284
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 863110,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.00955695058863304,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.053083,
+          "profileValueBb": [
+            1.7470999204098994,
+            0.2529000795901015
+          ],
+          "qualified": true,
+          "recipeBytes": 2353,
+          "recipeKey": "a241a57ec40a9c45ce6bc46d132e0af4848aa2f913500ffe153aec1d0e297482",
+          "reconstructionAndEvaluationMs": 124.396542,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1600,
+            "worstCfvExcessBb": 0.00013530030917715172,
+            "worstGadgetErrorBb": 0.0001514693465426357
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 11570.471666,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32067,
+          "trainingMs": 11445.937375,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 1597.3683340000007,
+          "processPeakRssBytes": 4145152,
+          "bestResponseValueBb": [
+            1.7582878100138828,
+            0.25684124477021575
+          ],
+          "children": {
+            "buildMs": 261.579764,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 64,
+            "lpPivots": 1768962,
+            "lpSuccesses": 73664,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1157.429616,
+            "solves": 73728,
+            "updates": 2560,
+            "worstErrorBb": 0.0017265804415881507
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 863128,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.015129054784097873,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.054292,
+          "profileValueBb": [
+            1.747303542810762,
+            0.2526964571892387
+          ],
+          "qualified": false,
+          "recipeBytes": 2398,
+          "recipeKey": "4e4639e3e5c813c43a4ca4f70c93c2c8c9d17059610775989f67edd9d17642f3",
+          "reconstructionAndEvaluationMs": 122.99187500000001,
+          "recovery": {
+            "cfvExcessLimitHits": 1,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1600,
+            "worstCfvExcessBb": 0.00020324041591273227,
+            "worstGadgetErrorBb": 0.0001999498186925217
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1591.746959,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63001,
+          "trainingMs": 1468.6356250000001,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 1962.9260410000006,
+          "processPeakRssBytes": 3784704,
+          "bestResponseValueBb": [
+            1.7582878100138828,
+            0.25684124477021575
+          ],
+          "children": {
+            "buildMs": 328.595324,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 64,
+            "lpPivots": 1768962,
+            "lpSuccesses": 73664,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1439.269103,
+            "solves": 73728,
+            "updates": 2560,
+            "worstErrorBb": 0.0017265804415881507
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 863128,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.015129054784097873,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.055,
+          "profileValueBb": [
+            1.747303542810762,
+            0.2526964571892387
+          ],
+          "qualified": false,
+          "recipeBytes": 2398,
+          "recipeKey": "4e4639e3e5c813c43a4ca4f70c93c2c8c9d17059610775989f67edd9d17642f3",
+          "reconstructionAndEvaluationMs": 123.705292,
+          "recovery": {
+            "cfvExcessLimitHits": 1,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1600,
+            "worstCfvExcessBb": 0.00020324041591273227,
+            "worstGadgetErrorBb": 0.0001999498186925217
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1955.195125,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63001,
+          "trainingMs": 1831.3463749999999,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 11789.312082999999,
+          "processPeakRssBytes": 3915776,
+          "bestResponseValueBb": [
+            1.7528145893737637,
+            0.25674236121487026
+          ],
+          "children": {
+            "buildMs": 286.296762,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11315.259714,
+            "solves": 73728,
+            "updates": 7074256,
+            "worstErrorBb": 0.0019997907227381284
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 863110,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.00955695058863304,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.048291999999999995,
+          "profileValueBb": [
+            1.7470999204098994,
+            0.2529000795901015
+          ],
+          "qualified": true,
+          "recipeBytes": 2353,
+          "recipeKey": "a241a57ec40a9c45ce6bc46d132e0af4848aa2f913500ffe153aec1d0e297482",
+          "reconstructionAndEvaluationMs": 130.176833,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1600,
+            "worstCfvExcessBb": 0.00013530030917715172,
+            "worstGadgetErrorBb": 0.0001514693465426357
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 11784.360250000002,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32067,
+          "trainingMs": 11654.051916,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 18.952375000000757,
+          "processPeakRssBytes": 2867200,
+          "controlledPeakBytes": 251991,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.0036934977874613917,
+              "bestResponseValueBb": [
+                1.7513767531611526,
+                0.2560102424137705
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.0036934977874613917,
+              "nashConvBb": 0.007386995574922783,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7456662474219617,
+                0.2543337525780386
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005710505739190852,
+                0.0016764898357319313
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "eccd35d982b5b48d0870d0299bd56b43b141983b92d1d51fcc707444f9f603ab"
+          },
+          "solveMs": 9.716541000000001,
+          "spot": "turn-dry"
+        },
+        {
+          "repeat": 0,
+          "processMs": 14.320584000000963,
+          "processPeakRssBytes": 2850816,
+          "controlledPeakBytes": 251994,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004554735137129978,
+              "bestResponseValueBb": [
+                1.761596188016687,
+                0.24751328225757296
+              ],
+              "conservationResidualBb": 0,
+              "exploitabilityBb": 0.004554735137129978,
+              "nashConvBb": 0.009109470274259956,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7557313022227912,
+                0.2442686977772089
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.00586488579389588,
+                0.0032445844803640767
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "9c08d3d48a57af9f7c49710f135845779429ac419387c3326ce4e64d222a7d54"
+          },
+          "solveMs": 10.335084,
+          "spot": "turn-paired"
+        },
+        {
+          "repeat": 0,
+          "processMs": 12447.737582999998,
+          "processPeakRssBytes": 3899392,
+          "bestResponseValueBb": [
+            1.7720812662883734,
+            0.24507158234137028
+          ],
+          "children": {
+            "buildMs": 265.341573,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11901.951097,
+            "solves": 73728,
+            "updates": 7702736,
+            "worstErrorBb": 0.0019995594019202663
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 863053,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.017152848629743533,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.053667,
+          "profileValueBb": [
+            1.7622543259489576,
+            0.23774567405104263
+          ],
+          "qualified": false,
+          "recipeBytes": 2360,
+          "recipeKey": "8e9d51f7441ca03914894a272c2c1ba1f2b10743bf454e86ff0632a36fa6f407",
+          "reconstructionAndEvaluationMs": 230.458958,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 3136,
+            "worstCfvExcessBb": 0.00006976195433096402,
+            "worstGadgetErrorBb": 0.00019522603165266771
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 12443.754167,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32070,
+          "trainingMs": 12213.186208,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 1631.2993750000023,
+          "processPeakRssBytes": 4194304,
+          "bestResponseValueBb": [
+            1.7755626171701522,
+            0.2451102635468838
+          ],
+          "children": {
+            "buildMs": 249.937301,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 36,
+            "lpPivots": 1823642,
+            "lpSuccesses": 73692,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1193.851302,
+            "solves": 73728,
+            "updates": 576,
+            "worstErrorBb": 0.0015326505891301461
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 863071,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.020672880717036102,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.043332999999999997,
+          "profileValueBb": [
+            1.7623068397652173,
+            0.2376931602347826
+          ],
+          "qualified": false,
+          "recipeBytes": 2397,
+          "recipeKey": "9755fedb635e2696d8dc2be8e92834dbc6d79a91df8df029978c007d44b4a46d",
+          "reconstructionAndEvaluationMs": 137.19975000000002,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2048,
+            "worstCfvExcessBb": 0.00013815585723877809,
+            "worstGadgetErrorBb": 0.0001807517270711989
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1627.208375,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63004,
+          "trainingMs": 1489.865792,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 1642.7362500000017,
+          "processPeakRssBytes": 4210688,
+          "bestResponseValueBb": [
+            1.7755626171701522,
+            0.2451102635468838
+          ],
+          "children": {
+            "buildMs": 249.492362,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 36,
+            "lpPivots": 1823642,
+            "lpSuccesses": 73692,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1201.321071,
+            "solves": 73728,
+            "updates": 576,
+            "worstErrorBb": 0.0015326505891301461
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 863071,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.020672880717036102,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.042416999999999996,
+          "profileValueBb": [
+            1.7623068397652173,
+            0.2376931602347826
+          ],
+          "qualified": false,
+          "recipeBytes": 2397,
+          "recipeKey": "9755fedb635e2696d8dc2be8e92834dbc6d79a91df8df029978c007d44b4a46d",
+          "reconstructionAndEvaluationMs": 139.707584,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2048,
+            "worstCfvExcessBb": 0.00013815585723877809,
+            "worstGadgetErrorBb": 0.0001807517270711989
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1638.102875,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63004,
+          "trainingMs": 1498.273333,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 12275.163332999997,
+          "processPeakRssBytes": 3948544,
+          "bestResponseValueBb": [
+            1.7720812662883734,
+            0.24507158234137028
+          ],
+          "children": {
+            "buildMs": 260.786765,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11730.502094,
+            "solves": 73728,
+            "updates": 7702736,
+            "worstErrorBb": 0.0019995594019202663
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 863053,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.017152848629743533,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.043291,
+          "profileValueBb": [
+            1.7622543259489576,
+            0.23774567405104263
+          ],
+          "qualified": false,
+          "recipeBytes": 2360,
+          "recipeKey": "8e9d51f7441ca03914894a272c2c1ba1f2b10743bf454e86ff0632a36fa6f407",
+          "reconstructionAndEvaluationMs": 233.091209,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 3136,
+            "worstCfvExcessBb": 0.00006976195433096402,
+            "worstGadgetErrorBb": 0.00019522603165266771
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 12271.271041,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32070,
+          "trainingMs": 12038.057458000001,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 13.72412500000064,
+          "processPeakRssBytes": 2834432,
+          "controlledPeakBytes": 251994,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004554735137129978,
+              "bestResponseValueBb": [
+                1.761596188016687,
+                0.24751328225757296
+              ],
+              "conservationResidualBb": 0,
+              "exploitabilityBb": 0.004554735137129978,
+              "nashConvBb": 0.009109470274259956,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7557313022227912,
+                0.2442686977772089
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.00586488579389588,
+                0.0032445844803640767
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "9c08d3d48a57af9f7c49710f135845779429ac419387c3326ce4e64d222a7d54"
+          },
+          "solveMs": 9.542084,
+          "spot": "turn-paired"
+        },
+        {
+          "repeat": 0,
+          "processMs": 11.666708000004292,
+          "processPeakRssBytes": 2834432,
+          "controlledPeakBytes": 251993,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+            "geometryNodes": 50,
+            "iterations": 96,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004200481718538679,
+              "bestResponseValueBb": [
+                1.7975591291788324,
+                0.21084183425824543
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.004200481718538679,
+              "nashConvBb": 0.008400963437077358,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7924963685975428,
+                0.2075036314024577
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005062760581289627,
+                0.003338202855787731
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "bac56b6f3a3832d9c08fcddaab4115e41d53f528ddff775339c2314c527bbfce"
+          },
+          "solveMs": 8.215334,
+          "spot": "turn-flush"
+        },
+        {
+          "repeat": 0,
+          "processMs": 11594.457583000003,
+          "processPeakRssBytes": 3899392,
+          "bestResponseValueBb": [
+            1.797344033797394,
+            0.2083881163425897
+          ],
+          "children": {
+            "buildMs": 257.105863,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11131.98331,
+            "solves": 73728,
+            "updates": 7568224,
+            "worstErrorBb": 0.0019998752849251437
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863082,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.005732150139984293,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.049375,
+          "profileValueBb": [
+            1.7942539819477283,
+            0.20574601805227122
+          ],
+          "qualified": true,
+          "recipeBytes": 2362,
+          "recipeKey": "54b40f3366aa610b3e056966c0b66ba33bc05e79b76a2efea557f89819c2d6fc",
+          "reconstructionAndEvaluationMs": 155.70837500000002,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2304,
+            "worstCfvExcessBb": 0.00009191119876146694,
+            "worstGadgetErrorBb": 0.00018947109129200084
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 11590.900125,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32069,
+          "trainingMs": 11435.051875,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 1747.7560410000006,
+          "processPeakRssBytes": 4194304,
+          "bestResponseValueBb": [
+            1.8001023224678883,
+            0.20852597346876656
+          ],
+          "children": {
+            "buildMs": 259.416036,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 0,
+            "lpPivots": 1829223,
+            "lpSuccesses": 73728,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1202.764988,
+            "solves": 73728,
+            "updates": 0,
+            "worstErrorBb": 2.4622793516050057e-15
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863100,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.008628295936654373,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.043792,
+          "profileValueBb": [
+            1.7942029642512696,
+            0.20579703574873087
+          ],
+          "qualified": true,
+          "recipeBytes": 2395,
+          "recipeKey": "cac35ca4b527f2f379cdd626b46e38449a9e64b3ece9d7c5d0182bf31a06055c",
+          "reconstructionAndEvaluationMs": 232.070417,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 3200,
+            "worstCfvExcessBb": 0.0001849086226504577,
+            "worstGadgetErrorBb": 0.0001850572901582394
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1744.001667,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63003,
+          "trainingMs": 1511.7985,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 1624.2385829999985,
+          "processPeakRssBytes": 4145152,
+          "bestResponseValueBb": [
+            1.8001023224678883,
+            0.20852597346876656
+          ],
+          "children": {
+            "buildMs": 240.030698,
+            "limitHits": 0,
+            "lpAttempts": 73728,
+            "lpFallbacks": 0,
+            "lpPivots": 1829223,
+            "lpSuccesses": 73728,
+            "maxLiveChildNodes": 15,
+            "solveMs": 1118.275452,
+            "solves": 73728,
+            "updates": 0,
+            "worstErrorBb": 2.4622793516050057e-15
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863100,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.008628295936654373,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.052459,
+          "profileValueBb": [
+            1.7942029642512696,
+            0.20579703574873087
+          ],
+          "qualified": true,
+          "recipeBytes": 2395,
+          "recipeKey": "cac35ca4b527f2f379cdd626b46e38449a9e64b3ece9d7c5d0182bf31a06055c",
+          "reconstructionAndEvaluationMs": 211.88524999999998,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 3200,
+            "worstCfvExcessBb": 0.0001849086226504577,
+            "worstGadgetErrorBb": 0.0001850572901582394
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 1616.1189590000001,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63003,
+          "trainingMs": 1404.090459,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 11482.947084,
+          "processPeakRssBytes": 3883008,
+          "bestResponseValueBb": [
+            1.797344033797394,
+            0.2083881163425897
+          ],
+          "children": {
+            "buildMs": 248.885334,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 11037.505344,
+            "solves": 73728,
+            "updates": 7568224,
+            "worstErrorBb": 0.0019998752849251437
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863082,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.005732150139984293,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 512
+          },
+          "preparationMs": 0.047459,
+          "profileValueBb": [
+            1.7942539819477283,
+            0.20574601805227122
+          ],
+          "qualified": true,
+          "recipeBytes": 2362,
+          "recipeKey": "54b40f3366aa610b3e056966c0b66ba33bc05e79b76a2efea557f89819c2d6fc",
+          "reconstructionAndEvaluationMs": 146.976708,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2304,
+            "worstCfvExcessBb": 0.00009191119876146694,
+            "worstGadgetErrorBb": 0.00018947109129200084
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 11479.217959,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32069,
+          "trainingMs": 11332.109917,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 1,
+          "processMs": 12.016292000000249,
+          "processPeakRssBytes": 2850816,
+          "controlledPeakBytes": 251993,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+            "geometryNodes": 50,
+            "iterations": 96,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004200481718538679,
+              "bestResponseValueBb": [
+                1.7975591291788324,
+                0.21084183425824543
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.004200481718538679,
+              "nashConvBb": 0.008400963437077358,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7924963685975428,
+                0.2075036314024577
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005062760581289627,
+                0.003338202855787731
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "bac56b6f3a3832d9c08fcddaab4115e41d53f528ddff775339c2314c527bbfce"
+          },
+          "solveMs": 7.636291,
+          "spot": "turn-flush"
+        }
+      ]
+    },
+    "turn1024": {
+      "runs": [
+        {
+          "repeat": 0,
+          "processMs": 12.542624999999994,
+          "processPeakRssBytes": 2916352,
+          "controlledPeakBytes": 251991,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.0036934977874613917,
+              "bestResponseValueBb": [
+                1.7513767531611526,
+                0.2560102424137705
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.0036934977874613917,
+              "nashConvBb": 0.007386995574922783,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7456662474219617,
+                0.2543337525780386
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005710505739190852,
+                0.0016764898357319313
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "eccd35d982b5b48d0870d0299bd56b43b141983b92d1d51fcc707444f9f603ab"
+          },
+          "solveMs": 9.19325,
+          "spot": "turn-dry"
+        },
+        {
+          "repeat": 0,
+          "processMs": 20634.049874999997,
+          "processPeakRssBytes": 3948544,
+          "bestResponseValueBb": [
+            1.751277001083558,
+            0.2550106477567753
+          ],
+          "children": {
+            "buildMs": 518.247547,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 19903.910614,
+            "solves": 147456,
+            "updates": 14014864,
+            "worstErrorBb": 0.0019997907227381284
+          },
+          "conservationResidualBb": 2.220446049250313e-16,
+          "controlledPeakBytes": 863111,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.006287648840333726,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.049957999999999995,
+          "profileValueBb": [
+            1.7470585062300101,
+            0.25294149376998964
+          ],
+          "qualified": true,
+          "recipeBytes": 2363,
+          "recipeKey": "d1a2cbca306d9e76e0ae49ca9025db602c132aed39c02d18e3a641b6218674f2",
+          "reconstructionAndEvaluationMs": 116.013458,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1856,
+            "worstCfvExcessBb": 0.0000938536692405456,
+            "worstGadgetErrorBb": 0.0001814810283468679
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 20630.421708,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32068,
+          "trainingMs": 20514.29825,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 2840.958917,
+          "processPeakRssBytes": 4145152,
+          "bestResponseValueBb": [
+            1.7518130561818106,
+            0.2546213415265892
+          ],
+          "children": {
+            "buildMs": 478.882549,
+            "limitHits": 0,
+            "lpAttempts": 147456,
+            "lpFallbacks": 128,
+            "lpPivots": 3547734,
+            "lpSuccesses": 147328,
+            "maxLiveChildNodes": 15,
+            "solveMs": 2141.591765,
+            "solves": 147456,
+            "updates": 3584,
+            "worstErrorBb": 0.0017265804415881507
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 863129,
+          "gameKey": "3deee394ec5ec048fb205e812a879ec50ee98635795dc255d4c1161b0c9bdab6",
+          "method": "decomposed",
+          "nashConvBb": 0.006434397708398709,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.046417,
+          "profileValueBb": [
+            1.7484245891329389,
+            0.25157541086706225
+          ],
+          "qualified": true,
+          "recipeBytes": 2399,
+          "recipeKey": "a12dba6c5a071bc58534640c2edb6d87d9f82d3722747ae8b3cf57ca4f00ced5",
+          "reconstructionAndEvaluationMs": 124.811542,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 1856,
+            "worstCfvExcessBb": 0.00016500349666527802,
+            "worstGadgetErrorBb": 0.00017037264150230322
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 2836.779584,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63002,
+          "trainingMs": 2711.8569159999997,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 13.35845899999913,
+          "processPeakRssBytes": 2850816,
+          "controlledPeakBytes": 251994,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+            "geometryNodes": 50,
+            "iterations": 112,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004554735137129978,
+              "bestResponseValueBb": [
+                1.761596188016687,
+                0.24751328225757296
+              ],
+              "conservationResidualBb": 0,
+              "exploitabilityBb": 0.004554735137129978,
+              "nashConvBb": 0.009109470274259956,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7557313022227912,
+                0.2442686977772089
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.00586488579389588,
+                0.0032445844803640767
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "9c08d3d48a57af9f7c49710f135845779429ac419387c3326ce4e64d222a7d54"
+          },
+          "solveMs": 9.529292,
+          "spot": "turn-paired"
+        },
+        {
+          "repeat": 0,
+          "processMs": 23581.364584,
+          "processPeakRssBytes": 3473408,
+          "bestResponseValueBb": [
+            1.763718056134479,
+            0.24376214511868022
+          ],
+          "children": {
+            "buildMs": 512.2187,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 22771.677998,
+            "solves": 147456,
+            "updates": 15376560,
+            "worstErrorBb": 0.001999692036460473
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 863054,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.007480201253159069,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.0465,
+          "profileValueBb": [
+            1.7596794871772077,
+            0.24032051282279232
+          ],
+          "qualified": true,
+          "recipeBytes": 2364,
+          "recipeKey": "00538e62ad4b0b9b3de20267da0491357eb7f9b4b9e4a9ef3aff44a98bd7ff15",
+          "reconstructionAndEvaluationMs": 202.585542,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2816,
+            "worstCfvExcessBb": 0.00014306125072958002,
+            "worstGadgetErrorBb": 0.0001446886566620703
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 23577.383875,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32071,
+          "trainingMs": 23374.676042,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 3270.475916000003,
+          "processPeakRssBytes": 4210688,
+          "bestResponseValueBb": [
+            1.7620447520307967,
+            0.24418063162001546
+          ],
+          "children": {
+            "buildMs": 488.379546,
+            "limitHits": 0,
+            "lpAttempts": 147456,
+            "lpFallbacks": 72,
+            "lpPivots": 3639702,
+            "lpSuccesses": 147384,
+            "maxLiveChildNodes": 15,
+            "solveMs": 2359.376034,
+            "solves": 147456,
+            "updates": 1152,
+            "worstErrorBb": 0.001686690633563428
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863072,
+          "gameKey": "be5cb8fc19cb8f49687e11180085831a3486df98f48b541fcaaead889d9a4ddc",
+          "method": "decomposed",
+          "nashConvBb": 0.006225383650811711,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.042624999999999996,
+          "profileValueBb": [
+            1.7597354872395161,
+            0.24026451276048433
+          ],
+          "qualified": true,
+          "recipeBytes": 2406,
+          "recipeKey": "f200152952698af6b599e57a109be2a77072bc4fcb3b5fa1273bfbb1dfeaaa58",
+          "reconstructionAndEvaluationMs": 326.028375,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 4864,
+            "worstCfvExcessBb": 0.00011648172201095575,
+            "worstGadgetErrorBb": 0.00012814712829033458
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 3265.544125,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63005,
+          "trainingMs": 2939.3865410000003,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 15.40587499999674,
+          "processPeakRssBytes": 2883584,
+          "controlledPeakBytes": 251993,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 49,
+            "boardKernels": 49,
+            "comboActionCells": 2908,
+            "estimatedPeakBytes": 67824720,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+            "geometryNodes": 50,
+            "iterations": 96,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 1695,
+            "quality": {
+              "attainedPotFraction": 0.004200481718538679,
+              "bestResponseValueBb": [
+                1.7975591291788324,
+                0.21084183425824543
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.004200481718538679,
+              "nashConvBb": 0.008400963437077358,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.7924963685975428,
+                0.2075036314024577
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.005062760581289627,
+                0.003338202855787731
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "bac56b6f3a3832d9c08fcddaab4115e41d53f528ddff775339c2314c527bbfce"
+          },
+          "solveMs": 7.585917,
+          "spot": "turn-flush"
+        },
+        {
+          "repeat": 0,
+          "processMs": 22322.638667,
+          "processPeakRssBytes": 3899392,
+          "bestResponseValueBb": [
+            1.796600410616645,
+            0.20722835093568803
+          ],
+          "children": {
+            "buildMs": 512.275547,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 21481.542143,
+            "solves": 147456,
+            "updates": 15119584,
+            "worstErrorBb": 0.0019998752849251437
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 863083,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.0038287615523335816,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.046833,
+          "profileValueBb": [
+            1.7942514015554405,
+            0.20574859844455906
+          ],
+          "qualified": true,
+          "recipeBytes": 2360,
+          "recipeKey": "8c8aff4bc9f285ab2926b3316f44026cf766c90d07594af647a3341adc5162fa",
+          "reconstructionAndEvaluationMs": 232.84116699999998,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 3776,
+            "worstCfvExcessBb": 0.0001979821782541774,
+            "worstGadgetErrorBb": 0.00019938454208487386
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 22319.200833,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 32070,
+          "trainingMs": 22086.248708,
+          "trunkPublicNodes": 15
+        },
+        {
+          "repeat": 0,
+          "processMs": 3055.199708,
+          "processPeakRssBytes": 4210688,
+          "bestResponseValueBb": [
+            1.7966745796652879,
+            0.2068534160515103
+          ],
+          "children": {
+            "buildMs": 504.412579,
+            "limitHits": 0,
+            "lpAttempts": 147456,
+            "lpFallbacks": 0,
+            "lpPivots": 3660498,
+            "lpSuccesses": 147456,
+            "maxLiveChildNodes": 15,
+            "solveMs": 2310.219587,
+            "solves": 147456,
+            "updates": 0,
+            "worstErrorBb": 2.4622793516050057e-15
+          },
+          "conservationResidualBb": 2.220446049250313e-16,
+          "controlledPeakBytes": 863101,
+          "gameKey": "82e177a41c8fc2960ec56d481a66a4c433773ba1e464e37972410cf57777b23d",
+          "method": "decomposed",
+          "nashConvBb": 0.0035279957167982934,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 1024
+          },
+          "preparationMs": 0.043875000000000004,
+          "profileValueBb": [
+            1.7943559544260919,
+            0.20564404557390792
+          ],
+          "qualified": true,
+          "recipeBytes": 2407,
+          "recipeKey": "913360e6b615e867f880a45f546dc9a75c06eba49de1635f9167939d394cf57f",
+          "reconstructionAndEvaluationMs": 139.578542,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 6,
+            "updates": 2112,
+            "worstCfvExcessBb": 0.00019752106295997104,
+            "worstGadgetErrorBb": 0.00019896585316973023
+          },
+          "riverCuts": 3,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 3050.405417,
+          "sourcePolicyConstructed": false,
+          "spot": "turn-flush",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 63004,
+          "trainingMs": 2910.6554579999997,
+          "trunkPublicNodes": 15
+        }
+      ]
+    },
+    "flop128": {
+      "runs": [
+        {
+          "repeat": 0,
+          "processMs": 298.341833,
+          "processPeakRssBytes": 20348928,
+          "controlledPeakBytes": 17379272,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 2378,
+            "boardKernels": 1214,
+            "comboActionCells": 217144,
+            "estimatedPeakBytes": 110711392,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "f45e1067c1744dfbf3bea619e6af472e454821f425b6430c02d43aea9bf8dec0",
+            "geometryNodes": 109,
+            "iterations": 48,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 139082,
+            "quality": {
+              "attainedPotFraction": 0.003887546133295533,
+              "bestResponseValueBb": [
+                1.6329122469326736,
+                0.37486284533391784
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.003887546133295533,
+              "nashConvBb": 0.007775092266591066,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.6268268654950164,
+                0.3731731345049839
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.006085381437657134,
+                0.0016897108289339324
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "d8856a87816263d321a10e26a92dab4d00bfe6fbfb83428ba7a008d15c7835b6"
+          },
+          "solveMs": 293.519541,
+          "spot": "flop-dry"
+        },
+        {
+          "repeat": 0,
+          "processMs": 98156.61745800001,
+          "processPeakRssBytes": 5931008,
+          "bestResponseValueBb": [
+            1.6421655594158189,
+            0.3812180593253567
+          ],
+          "children": {
+            "buildMs": 5710.433291,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 87601.604219,
+            "solves": 1505280,
+            "updates": 59087888,
+            "worstErrorBb": 0.0019989253893412276
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 2147646,
+          "gameKey": "f45e1067c1744dfbf3bea619e6af472e454821f425b6430c02d43aea9bf8dec0",
+          "method": "decomposed",
+          "nashConvBb": 0.02338361874117567,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 128
+          },
+          "preparationMs": 1.467084,
+          "profileValueBb": [
+            1.630188749266216,
+            0.36981125073378396
+          ],
+          "qualified": false,
+          "recipeBytes": 159905,
+          "recipeKey": "fdcf2137ac30334224c9784cfe3eef19ea4b71bf4482cdb498f871cb2f394101",
+          "reconstructionAndEvaluationMs": 3979.7351660000004,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 490,
+            "updates": 56544,
+            "worstCfvExcessBb": 0,
+            "worstGadgetErrorBb": 0.0001974374302333079
+          },
+          "riverCuts": 245,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 98151.886375,
+          "sourcePolicyConstructed": false,
+          "spot": "flop-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 1753718,
+          "trainingMs": 94169.258917,
+          "trunkPublicNodes": 1632
+        },
+        {
+          "repeat": 0,
+          "processMs": 26177.476291,
+          "processPeakRssBytes": 5849088,
+          "bestResponseValueBb": [
+            1.6459435510279714,
+            0.38208696538396913
+          ],
+          "children": {
+            "buildMs": 5435.91089,
+            "limitHits": 0,
+            "lpAttempts": 1505280,
+            "lpFallbacks": 934,
+            "lpPivots": 28895076,
+            "lpSuccesses": 1504346,
+            "maxLiveChildNodes": 15,
+            "solveMs": 15825.185512,
+            "solves": 1505280,
+            "updates": 59488,
+            "worstErrorBb": 0.0017349112645279126
+          },
+          "conservationResidualBb": 8.881784197001252e-16,
+          "controlledPeakBytes": 2147664,
+          "gameKey": "f45e1067c1744dfbf3bea619e6af472e454821f425b6430c02d43aea9bf8dec0",
+          "method": "decomposed",
+          "nashConvBb": 0.02803051641194143,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 128
+          },
+          "preparationMs": 1.466292,
+          "profileValueBb": [
+            1.6291013480666785,
+            0.3708986519333206
+          ],
+          "qualified": false,
+          "recipeBytes": 159864,
+          "recipeKey": "cf4de521121e9a86d2e40c0a9cce9a88c674085bd76b7701afefd0c982628002",
+          "reconstructionAndEvaluationMs": 4039.796417,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 490,
+            "updates": 59200,
+            "worstCfvExcessBb": 0.0000345338348947304,
+            "worstGadgetErrorBb": 0.00019913957746217314
+          },
+          "riverCuts": 245,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 26173.065458,
+          "sourcePolicyConstructed": false,
+          "spot": "flop-dry",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 1753745,
+          "trainingMs": 22130.295125,
+          "trunkPublicNodes": 1632
+        },
+        {
+          "repeat": 0,
+          "processMs": 483.7109999999957,
+          "processPeakRssBytes": 20348928,
+          "controlledPeakBytes": 17379275,
+          "method": "dense",
+          "schema": "source-free-cfrd-pilot-v1",
+          "snapshot": {
+            "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+            "boardContexts": 2378,
+            "boardKernels": 1214,
+            "comboActionCells": 217144,
+            "estimatedPeakBytes": 110711392,
+            "evBasis": "incremental-from-study-root",
+            "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+            "geometryNodes": 109,
+            "iterations": 80,
+            "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+            "nodes": 139082,
+            "quality": {
+              "attainedPotFraction": 0.0038694991919508426,
+              "bestResponseValueBb": [
+                1.6879298076551896,
+                0.3198091907287116
+              ],
+              "conservationResidualBb": 4.440892098500626e-16,
+              "exploitabilityBb": 0.0038694991919508426,
+              "nashConvBb": 0.007738998383901685,
+              "probabilityResidual": 2.220446049250313e-16,
+              "profileValueBb": [
+                1.6812084721292013,
+                0.31879152787079823
+              ],
+              "qualified": true,
+              "requestedPotFraction": 0.005,
+              "requestedTargetBb": 0.01,
+              "responseGainBb": [
+                0.006721335525988303,
+                0.0010176628579133817
+              ],
+              "startingPotBb": 2
+            },
+            "schemaVersion": 1,
+            "strategyKey": "1452e33a8b8640db9595e1377009b2054c258f7d4e4c6a6004d23c86bd453486"
+          },
+          "solveMs": 478.461959,
+          "spot": "flop-paired"
+        },
+        {
+          "repeat": 0,
+          "processMs": 115924.215792,
+          "processPeakRssBytes": 5718016,
+          "bestResponseValueBb": [
+            1.702002066437549,
+            0.3279140177827975
+          ],
+          "children": {
+            "buildMs": 5889.091624,
+            "limitHits": 0,
+            "lpAttempts": 0,
+            "lpFallbacks": 0,
+            "lpPivots": 0,
+            "lpSuccesses": 0,
+            "maxLiveChildNodes": 15,
+            "solveMs": 104442.79202,
+            "solves": 1505280,
+            "updates": 65076496,
+            "worstErrorBb": 0.001999831140029495
+          },
+          "conservationResidualBb": 4.440892098500626e-16,
+          "controlledPeakBytes": 2147485,
+          "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+          "method": "decomposed",
+          "nashConvBb": 0.029916084220346972,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 128
+          },
+          "preparationMs": 1.560791,
+          "profileValueBb": [
+            1.6875568849111717,
+            0.31244311508882794
+          ],
+          "qualified": false,
+          "recipeBytes": 159765,
+          "recipeKey": "908a42ac22bbb63c905eb2c40b0364ddded48327c7fe7f37498983080657507f",
+          "reconstructionAndEvaluationMs": 4699.267625,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 490,
+            "updates": 63472,
+            "worstCfvExcessBb": 0.0000011375412281924573,
+            "worstGadgetErrorBb": 0.00019711037598275447
+          },
+          "riverCuts": 245,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 115920.12762500001,
+          "sourcePolicyConstructed": false,
+          "spot": "flop-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 1753579,
+          "trainingMs": 111217.783709,
+          "trunkPublicNodes": 1632
+        },
+        {
+          "repeat": 0,
+          "processMs": 29644.485167000006,
+          "processPeakRssBytes": 5963776,
+          "bestResponseValueBb": [
+            1.7042048121167703,
+            0.3307106973162477
+          ],
+          "children": {
+            "buildMs": 5754.495838,
+            "limitHits": 0,
+            "lpAttempts": 1505280,
+            "lpFallbacks": 542,
+            "lpPivots": 30077182,
+            "lpSuccesses": 1504738,
+            "maxLiveChildNodes": 15,
+            "solveMs": 17726.972248,
+            "solves": 1505280,
+            "updates": 78464,
+            "worstErrorBb": 0.0013509218098379104
+          },
+          "conservationResidualBb": 0,
+          "controlledPeakBytes": 2147503,
+          "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+          "method": "decomposed",
+          "nashConvBb": 0.0349155094330178,
+          "options": {
+            "childErrorBb": 0.002,
+            "childMaxUpdates": 2048,
+            "childSolver": "sequence-form",
+            "cutBeforeRiver": true,
+            "discountedTrunk": true,
+            "protectBestResponse": true,
+            "recoveryErrorBb": 0.0002,
+            "recoveryMaxUpdates": 2048,
+            "trunkUpdates": 128
+          },
+          "preparationMs": 1.635667,
+          "profileValueBb": [
+            1.6864237154424664,
+            0.31357628455753384
+          ],
+          "qualified": false,
+          "recipeBytes": 159468,
+          "recipeKey": "f4c61c2faedbaaf9f9281cb0b83bad22fb3c8091e989e7c94c1154cc0574c0d6",
+          "reconstructionAndEvaluationMs": 5224.141083,
+          "recovery": {
+            "cfvExcessLimitHits": 0,
+            "gadgetLimitHits": 0,
+            "solves": 490,
+            "updates": 73632,
+            "worstCfvExcessBb": 0.00008472073223409381,
+            "worstGadgetErrorBb": 0.00019844184937340534
+          },
+          "riverCuts": 245,
+          "schema": "source-free-cfrd-pilot-v1",
+          "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+          "solveMs": 29640.059167,
+          "sourcePolicyConstructed": false,
+          "spot": "flop-paired",
+          "targetBb": 0.01,
+          "trainingControlledPeakBytes": 1753606,
+          "trainingMs": 24412.612958,
+          "trunkPublicNodes": 1632
+        }
+      ]
+    }
+  },
+  "research": [
+    {
+      "url": "https://arxiv.org/html/1303.4441v3#S5.SS1",
+      "usedFor": "Sequence-form child solving must repair counterfactual responses at zero own reach, not just solve the posterior-reached game."
+    },
+    {
+      "url": "https://tomaskroupa.github.io/quarto-game-theory-course/lectures/08-solving-extensive-form-games.html#linear-programming-formulation",
+      "usedFor": "Realization-flow constraints and primal/dual formulation. Numerical implementation is independently written."
+    }
+  ],
+  "verification": {
+    "newRustTestCases": 8,
+    "matrixGamesInDeterministicSweep": 40,
+    "allRiverZeroJointReachCases": 48,
+    "rustReleaseAllTargetsSerialPassed": 52,
+    "rustReleaseAllTargetsParallelPassed": 53,
+    "portableArtifactTestsPassed": 2,
+    "legacyRecipeKeyPreserved": "1c062a2b760624461f0f6998cdc6c1396db3e5b0553255d3b27f686e3be636dc",
+    "testSourceSha256": "a6c0267b9a6d4cf7001a5b68f4e14a2727e389db77e7506076f04cea9af4a7bc",
+    "scalarManifestSha256": "c8bcd1f13b5276f80778ab694ea52d5c6e15ed4144e5cee96c0150c61812d48c",
+    "threadedManifestSha256": "d4e8b024ab428114df7766ca62c24751c91c02bd549fe00d80de3035a8d37657",
+    "freshProcessRuns": 33,
+    "sourceProvenanceVerified": true,
+    "wasmRegenerated": false,
+    "appBuildAndFullNpmSuite": "Not run: no app, worker, API, portable Rust source or generated artifacts changed.",
+    "browserQa": "Not run: no browser-facing changes.",
+    "ciDispatched": false
+  },
+  "remaining": [
+    "Flop NashConv and latency remain misses at the matched short budgets; cheaper, more accurate children do not automatically speed trunk convergence.",
+    "Large/private-range qualification, compact terminal kernels and recursive memory preflight remain before any public backend adoption.",
+    "Keep Practice, accepted saved solutions and the current browser solver unchanged; original six memory refusals and slow monotone turn are not fixed by this native pilot."
+  ]
+}

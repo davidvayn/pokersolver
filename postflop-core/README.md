@@ -325,3 +325,43 @@ Use serial measurements without competing compiles/tests.
 The [recorded receipt](../data/postflop/source-free-cfrd-2026-12-08.json) includes
 failed flop gates and the much faster dense baseline. The flop commands take
 several minutes; they are not recommended interactive settings.
+
+### Cheaper training children (native only)
+
+```bash
+cargo build --release --manifest-path postflop-core/Cargo.toml --example cfrd_trunk --features allocation-tracking
+node scripts/postflop/cfrd-pilot.mjs --spots turn-dry,turn-paired,turn-flush --updates 512 --child-solvers dcfr,sequence-form --repeats 2
+node scripts/postflop/cfrd-pilot.mjs --spots turn-dry,turn-paired,turn-flush --updates 1024 --child-solvers dcfr,sequence-form --repeats 1
+node scripts/postflop/cfrd-pilot.mjs --spots flop-dry,flop-paired --updates 128 --child-solvers dcfr,sequence-form --repeats 1
+cargo test --release --manifest-path postflop-core/Cargo.toml --test child_solve --features allocation-tracking
+```
+
+`--child-solver sequence-form` on the native example selects the new training
+adapter. The script takes plural `--child-solvers` and reverses job order on
+alternate repeats. Default DCFR behavior and its serialized recipe identities
+remain unchanged. The new adapter gets a distinct algorithm/recipe identity;
+it is **opt-in research**, not a public browser solver or an activation decision.
+
+Small river games use a hand-written, bounded two-phase LP simplex and the
+[sequence-form formulation](https://tomaskroupa.github.io/quarto-game-theory-course/lectures/08-solving-extensive-form-games.html#linear-programming-formulation).
+One primal/dual solve returns both realization plans. Flow and original LP
+inequalities, duality gap, probability rows and the existing private-hand
+counterfactual response gate check the actual returned policy. Per the
+[CFR-D requirement](https://arxiv.org/html/1303.4441v3#S5.SS1), a post-processing
+pass repairs play at **zero own realization reach**; zero joint reach alone
+never authorizes omitting a hand or its counterfactual value. Positive reaches
+are not epsilon-pruned. No foreign solver/crate or license change is involved.
+
+The LP refuses more than 128 public child nodes or 128 sequences per seat; its
+tableau also bounds constraints/variables. Budget, numerical, or actual response
+check failures clear all candidate rows and use the original complete DCFR child
+at the same limits/target. No action/card/range pruning or uniform lookup fallback
+is substituted. Final reconstruction and original-game evaluation remain the
+same DCFR safety gadgets, with the same gates and 2,048-update recovery cap.
+
+The [matched receipt](../data/postflop/cheaper-children-2026-12-10.json) records
+NashConv, native fresh-process/phase times, controlled allocation and process RSS,
+including failed short-budget quality/safety checks. LP children are much cheaper
+but can need more trunk updates than average-policy children: faster child solves
+are not automatically stronger whole-game play at equal update counts. These
+remain the same two-holding, 2bb-pot fixtures, not broad-range qualification.

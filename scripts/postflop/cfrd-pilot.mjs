@@ -9,17 +9,18 @@ assert.equal(process.platform,'darwin','time -l RSS is recorded in macOS bytes')
 const spots=opt('--spots','turn-dry,turn-paired,turn-flush').split(',');
 const updates=opt('--updates','64,256').split(',').map(Number);
 const repeats=Number(opt('--repeats','1')),child=Number(opt('--child-max','2048'));
+const solvers=opt('--child-solvers','dcfr').split(',');assert(solvers.length>0&&new Set(solvers).size===solvers.length&&solvers.every(s=>['dcfr','sequence-form'].includes(s)));
 assert(Number.isInteger(repeats)&&repeats>0&&repeats<=10);
 assert(updates.every(n=>Number.isInteger(n)&&n>0&&n<=8192));
-const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','scripts/postflop/cfrd-pilot.mjs'];
+const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','postflop-core/examples/support/sequence.rs','postflop-core/examples/support/small_lp.rs','scripts/postflop/cfrd-pilot.mjs'];
 for(const source of sources.filter(s=>s.endsWith('.rs')))assert(statSync('postflop-core/target/release/examples/cfrd_trunk').mtimeMs>=statSync(source).mtimeMs,'rebuild the native example before measuring changed Rust sources');
-const report={schema:'source-free-cfrd-experiments-v1',recordedAt:'2026-12-08',baselineCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
+const report={schema:'source-free-cfrd-experiments-v1',recordedAt:'2026-12-10',baselineCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
   provenance:Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')])),
   scope:'Small exact-support strategic turn/flop games. No source policy is built by the decomposed process. All public arrivals, zero-own-reach rows, and declared betting actions retained. Not a public solver or qualification of the original 24 workloads.',
   methodology:{time:'Serial fresh native processes; solveMs covers construction through whole-game frozen reconstruction/evaluation; processMs additionally includes startup/input preparation/output. Dense stops at its first 16-update checkpoint meeting the same 0.5%-pot target; CFR-D uses a declared fixed trunk budget. No parallel compiles/tests.',memory:'Controlled allocation peak plus /usr/bin/time -l whole-native-process peak RSS, macOS bytes; not browser memory. Frozen recipe excludes regrets and child policies.'},runs:[]};
 const games=new Map(),identities=new Map();
 for(const spot of spots)for(let repeat=0;repeat<repeats;repeat++){
-  const jobs=[['dense'],...updates.map(n=>['decomposed',String(n),String(child)])];
+  const jobs=[['dense'],...updates.flatMap(n=>solvers.map(s=>['decomposed',String(n),String(child),'--child-solver',s]))];
   if(repeat%2)jobs.reverse();
   for(const [method,...settings] of jobs){
     const command=[method,spot,...settings];for(const flag of ['--uniform-trunk','--profile-summaries','--after-river'])if(args.includes(flag)&&method==='decomposed')command.push(flag);
@@ -31,7 +32,7 @@ for(const spot of spots)for(let repeat=0;repeat<repeats;repeat++){
     const configuration=JSON.stringify([method,spot,data.options??null]),identity=data.recipeKey??data.snapshot.strategyKey;
     if(identities.has(configuration))assert.equal(identities.get(configuration),identity,'repeated frozen strategies must be deterministic');else identities.set(configuration,identity);
     const run={repeat,processMs,processPeakRssBytes:rss,...data};report.runs.push(run);
-    console.error(JSON.stringify({spot,method,updates:run.options?.trunkUpdates??run.snapshot.iterations,nashConvBb:run.nashConvBb??run.snapshot.quality.nashConvBb,solveMs:run.solveMs,peakRss:rss,qualified:run.qualified??run.snapshot.quality.qualified}));
+    console.error(JSON.stringify({spot,method,childSolver:run.options?.childSolver??'dcfr',updates:run.options?.trunkUpdates??run.snapshot.iterations,nashConvBb:run.nashConvBb??run.snapshot.quality.nashConvBb,solveMs:run.solveMs,peakRss:rss,qualified:run.qualified??run.snapshot.quality.qualified}));
   }
 }
 process.stdout.write(JSON.stringify(report,null,2)+'\n');

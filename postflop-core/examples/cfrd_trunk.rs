@@ -1,5 +1,6 @@
 //! Native-only source-free CFR-D pilot. Production mode stays unchanged.
 #[path = "support/cfrd.rs"]
+#[cfg_attr(test, allow(dead_code))]
 mod cfrd;
 use postflop_core::{
     allocation,
@@ -55,6 +56,13 @@ fn main() {
     options.discounted_trunk = !args.iter().any(|a| a == "--uniform-trunk");
     options.protect_best_response = !args.iter().any(|a| a == "--profile-summaries");
     options.cut_before_river = !args.iter().any(|a| a == "--after-river");
+    if let Some(i) = args.iter().position(|a| a == "--child-solver") {
+        options.child_solver = match args.get(i + 1).map(String::as_str) {
+            Some("dcfr") => cfrd::ChildSolver::Dcfr,
+            Some("sequence-form") => cfrd::ChildSolver::SequenceForm,
+            _ => panic!("unknown child solver"),
+        };
+    }
     assert!(
         options.trunk_updates > 0
             && options.trunk_updates <= 8192
@@ -69,7 +77,7 @@ fn main() {
     let training_start = Instant::now();
     tree.train(&mut ctx, &options, options.trunk_updates);
     let training_ms = training_start.elapsed().as_secs_f64() * 1000.0;
-    let child = json!({"solves":ctx.child_solves,"updates":ctx.child_updates,"limitHits":ctx.child_limit_hits,"worstErrorBb":ctx.worst_child_error_bb,"maxLiveChildNodes":ctx.max_live_child_nodes});
+    let child = json!({"solves":ctx.child_solves,"updates":ctx.child_updates,"limitHits":ctx.child_limit_hits,"worstErrorBb":ctx.worst_child_error_bb,"maxLiveChildNodes":ctx.max_live_child_nodes,"buildMs":ctx.child_build_ns as f64/1e6,"solveMs":ctx.child_solve_ns as f64/1e6,"lpAttempts":ctx.lp_attempts,"lpSuccesses":ctx.lp_successes,"lpFallbacks":ctx.lp_fallbacks,"lpPivots":ctx.lp_pivots});
     let nodes = tree.nodes();
     let cuts = tree.cuts();
     let encoded = serde_json::to_vec(&tree.freeze(spec, options.clone())).unwrap();
