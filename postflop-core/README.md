@@ -365,3 +365,50 @@ including failed short-budget quality/safety checks. LP children are much cheape
 but can need more trunk updates than average-policy children: faster child solves
 are not automatically stronger whole-game play at equal update counts. These
 remain the same two-holding, 2bb-pot fixtures, not broad-range qualification.
+
+### Equal wall-clock allowances (native only)
+
+```bash
+cargo build --release --manifest-path postflop-core/Cargo.toml --example cfrd_trunk --features allocation-tracking
+node scripts/postflop/equal-wall-pilot.mjs --budgets-ms 30000 --reserve-ms 8000 --repeats 1
+node scripts/postflop/equal-wall-pilot.mjs --budgets-ms 90000 --reserve-ms 8000 --repeats 1
+node scripts/postflop/equal-wall-pilot.mjs --spots flop-paired --budgets-ms 90000 --reserve-ms 12000 --repeats 1
+cargo test --release --manifest-path postflop-core/Cargo.toml --test wall_budget --features allocation-tracking
+```
+
+The new native `wall SPOT total-ms reserve-ms --child-solver METHOD` mode spends
+the same total **allowance**, not the same update count, on each adapter. A
+total timer includes input, construction, freeze, JSON round-trip, reconstruction
+and whole-game qualification. A common eight-second reserve is held for the
+post-training work, based on earlier 4–5.2s flop recovery observations. In the
+90-second paired-flop LP run validation instead took 8.43s, exceeding that
+reserve and putting the full process 0.27s over budget. That miss is retained;
+both methods are repeated on that spot with a common twelve-second reserve.
+After construction it admits whole training updates using the longest observed
+update plus 10% headroom; the first update is a measured-cost probe. No partial
+street/card sweeps, intermediate whole-game quality checks, best-checkpoint selection or
+idle padding are used. The reserve is not training time: unused headroom and
+actual native/fresh-process wall times are reported separately.
+
+Unexpectedly long updates or validation can overrun: neither is preempted. An
+overrun is retained and cannot count as within-budget success. An allowance
+exhausted before any update returns no strategy/score, not a uniform answer.
+Quality thresholds and child/recovery caps remain unchanged. Timing controls
+are outside policy identity; slicing training into single updates is tested
+to preserve both adapters' fixed-update recipe hashes. Wall-run identities can
+differ across repeats because actual update counts depend on machine load.
+
+This is a benchmark-only controller. It does not replace the browser's
+solve-to-quality behavior or its warning-and-continue policy after ten seconds.
+The [equal-allowance receipt](../data/postflop/equal-wall-2026-12-11.json) records
+both small flop fixtures, failed gates, actual utilization and memory. These
+are serial pilot pairs, not a p90 timing or broad-range/browser qualification.
+Controlled allocation tracking resets after fixed fixture decoding; whole-process
+RSS includes that preparation too. Neither metric is whole-browser memory.
+
+At 90s the dry flop passes every gate with sequence-form children (375 updates,
+0.009255bb NashConv, 86.57s full process), versus DCFR's 99 updates, 0.037780bb
+and 84.22s. The paired repeat fits the allowance but still fails the unchanged
+0.010bb target: LP 352 updates/0.011367bb/84.16s versus DCFR
+69 updates/0.098277bb/80.21s. Prefer LP for further native research, not public
+activation; the memory/latency and generalization requirements remain open.

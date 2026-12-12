@@ -821,6 +821,54 @@ need compact production kernels, an enforced allocation ledger, recursive cuts
 and browser/native serving qualification. The original six memory refusals and
 slow monotone turn, Practice and all accepted serving artifacts are unchanged.
 
+### Equal-wall flop comparison, 2026-12-11
+
+The [equal-allowance receipt](../../data/postflop/equal-wall-2026-12-11.json)
+reinvests the cheaper child solves in more complete flop trunk updates. Each
+pair starts from empty regrets on the same exact two-holding/seat game. Total
+allowances include preparation, training, freeze/JSON round-trip, reconstruction
+and full original-game qualification. Both methods share a validation reserve;
+actual elapsed time and unused headroom are reported, not padded. The controller
+uses the longest observed update plus 10% for admission, not a hard preemption
+guarantee. No intermediate whole-game checks or best-checkpoint selection occur.
+Timing is outside recipe identity; single-update/batch policy parity is tested.
+Zero completed updates produce no strategy/score, never a uniform fallback.
+
+At 30 seconds, LP reaches 110–113 updates versus DCFR's 27–32. All four processes
+fit and all child/recovery/safety checks pass, but **all fail whole-game NashConv**.
+The credible improvement justified a 90-second extension, not a gate change:
+
+| Spot / common reserve | Children | Updates | NashConv (bb) | Full process (s) | All gates within 90s |
+| --- | --- | ---: | ---: | ---: | --- |
+| Dry / 8s | DCFR | 99 | 0.037780 | 84.22 | No: NashConv |
+| Dry / 8s | Sequence-form | 375 | 0.009255 | 86.57 | **Yes** |
+| Paired / 12s repeat | DCFR | 69 | 0.098277 | 80.21 | No: NashConv |
+| Paired / 12s repeat | Sequence-form | 352 | 0.011367 | 84.16 | No: NashConv |
+
+The original paired LP run with an 8s reserve reached 330 updates and
+0.011667bb, but validation took 8.43s and the full process exceeded 90s by
+0.27s. That result remains a quality **and** timing failure. Both adapters were
+repeated with the same larger 12s reserve, in reversed order; the repeat is not
+a replacement for the original miss. Different completed counts reflect actual
+machine throughput, not altered stopping gates. No failure is promoted because
+it is close to 0.010bb.
+
+Whole-game target remains 0.5%-pot (0.010bb here), child error 0.002bb,
+recovery/gadget/CFV-excess 0.0002bb, and both child/recovery caps 2,048. All
+declared cards/actions/range support and f64 math remain intact. Controlled
+peaks stay about 2.15MB; whole native RSS is about 5.8–6.3MB. Controlled tracking
+resets after fixed fixture decoding; native RSS includes it. Neither measures
+whole-browser RAM. These single serial pilot pairs are not repeated p90 timing,
+unrestricted Hold'em, fresh-board generalization or full-hand exploitability.
+
+Prefer the checked sequence-form child adapter for further **native** work:
+it buys materially better flop quality under the same allowance, but the paired
+flop still fails and recovery time varies. Keep it opt-in. Larger-range compact
+kernels, recursive allocation bounds and original-workload/browser serving
+qualification remain required. No public solver, Practice, saved corpus,
+generated WASM or accepted artifact changes. Release tests pass: 55 serial,
+56 parallel, plus two generated-artifact checks. No CI run was dispatched.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,

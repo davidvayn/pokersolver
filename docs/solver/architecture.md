@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-10. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-11. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -59,9 +59,21 @@ repairs zero-own-reach play and accepts only responses meeting the unchanged
 counterfactual gate; rejected answers fall back to the original full DCFR child.
 Legacy DCFR recipe identities remain valid; new recipes pin the child method.
 Final reconstruction is unchanged. [Matched evidence](../../data/postflop/cheaper-children-2026-12-10.json)
-shows cheaper native solves, but short-budget flop NashConv still fails and can
-be worse at equal trunk updates. This does not activate a browser backend or
-resolve the original 24-workload resource/quality gaps.
+shows cheaper native solves, but flop NashConv can be worse at equal trunk
+updates. A [benchmark-only wall controller](../../data/postflop/equal-wall-2026-12-11.json)
+now spends that saving on additional whole trunk updates, with identical total
+allowances and validation reserves for each matched pair. It preserves all
+quality gates, records unused time/overruns and excludes timing from recipe
+identity. This does not activate a browser backend or resolve the original
+24-workload resource/quality gaps.
+
+Under a 90s allowance the dry flop passes all native gates with LP children
+(0.009255bb NashConv, 375 updates, 86.57s) while DCFR fails (0.037780bb,
+99 updates, 84.22s). The paired flop still fails: a common-12s-reserve repeat
+gives LP 0.011367bb versus DCFR 0.098277bb, both within 90s. The original paired
+LP 8s-reserve run's 0.27s overrun is also retained as a failure. These are
+two-holding/seat conditional games, not full-hand exploitability or broad-range
+browser qualification; the 0.010bb target and all safety gates are unchanged.
 
 ## Distinct strategy paths
 

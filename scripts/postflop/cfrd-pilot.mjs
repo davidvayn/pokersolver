@@ -12,7 +12,7 @@ const repeats=Number(opt('--repeats','1')),child=Number(opt('--child-max','2048'
 const solvers=opt('--child-solvers','dcfr').split(',');assert(solvers.length>0&&new Set(solvers).size===solvers.length&&solvers.every(s=>['dcfr','sequence-form'].includes(s)));
 assert(Number.isInteger(repeats)&&repeats>0&&repeats<=10);
 assert(updates.every(n=>Number.isInteger(n)&&n>0&&n<=8192));
-const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','postflop-core/examples/support/sequence.rs','postflop-core/examples/support/small_lp.rs','scripts/postflop/cfrd-pilot.mjs'];
+const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','postflop-core/examples/support/sequence.rs','postflop-core/examples/support/small_lp.rs','postflop-core/examples/support/wall_budget.rs','scripts/postflop/cfrd-pilot.mjs'];
 for(const source of sources.filter(s=>s.endsWith('.rs')))assert(statSync('postflop-core/target/release/examples/cfrd_trunk').mtimeMs>=statSync(source).mtimeMs,'rebuild the native example before measuring changed Rust sources');
 const report={schema:'source-free-cfrd-experiments-v1',recordedAt:'2026-12-10',baselineCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
   provenance:Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')])),
