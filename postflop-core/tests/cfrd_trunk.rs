@@ -76,7 +76,14 @@ fn source_free_strategic_turn_passes_the_original_nashconv_target() {
 
 #[test]
 fn independent_pairwise_responses_and_allin_runouts_match_the_production_engine() {
-    for spot in ["turn-dry", "turn-flush", "flop-dry"] {
+    for spot in [
+        "turn-dry",
+        "turn-flush",
+        "flop-dry",
+        "flop-fresh-high",
+        "flop-fresh-connected",
+        "flop-fresh-monotone",
+    ] {
         let spec = cfrd::specification(spot);
         let mut dense = RiverSolve::new(spec.clone(), SolveOptions::default()).unwrap();
         dense.step(16).unwrap();
@@ -103,6 +110,27 @@ fn independent_pairwise_responses_and_allin_runouts_match_the_production_engine(
                     < 1e-10
             );
         }
+    }
+}
+
+#[test]
+fn fresh_flop_fixtures_change_only_the_board_and_preserve_exact_support() {
+    let mut common = serde_json::to_value(cfrd::specification("flop-paired")).unwrap();
+    common["board"] = serde_json::Value::Null;
+    let mut keys = std::collections::HashSet::new();
+    for (spot, board) in [
+        ("flop-fresh-high", [48, 37, 22]),
+        ("flop-fresh-connected", [16, 21, 26]),
+        ("flop-fresh-monotone", [2, 18, 34]),
+    ] {
+        let spec = cfrd::specification(spot);
+        assert_eq!(spec.board, board);
+        let game = spec.clone().validate().unwrap();
+        assert!(game.spec.ranges.iter().all(|r| r.len() == 2));
+        assert!(keys.insert(game.key));
+        let mut input = serde_json::to_value(spec).unwrap();
+        input["board"] = serde_json::Value::Null;
+        assert_eq!(input, common, "{spot}: no range/action/stack changes");
     }
 }
 

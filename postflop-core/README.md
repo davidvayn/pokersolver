@@ -309,7 +309,7 @@ variant, not a new general convergence/safety proof. The original-game frozen
 NashConv gate is unchanged at 0.5% of starting pot; unfinished local solves and
 safety residuals are reported separately, never silently counted as passing.
 
-Five explicit strategic fixtures use **two exact weighted holdings per seat,
+Eight explicit strategic fixtures use **two exact weighted holdings per seat,
 2bb pot/2bb stacks, a 1bb opening size plus all-in and no raises**, with every
 future public card and betting continuation. They are not replacements for the
 24 production workloads or unrestricted Hold'em. Native support is explicitly
@@ -318,7 +318,9 @@ rather than pruning. General recursive cuts, a complete production memory
 ledger, scalable serving/cancellation and browser qualification remain required.
 
 The script checks source/binary freshness, matched game keys/targets and repeated
-recipe identities. It records construction/training/JSON round-trip/recovery/
+recipe identities. Its `qualityPass` also includes every reported child,
+reconstruction and conservation gate, not only whole-game NashConv. It records
+construction/training/JSON round-trip/recovery/
 whole-game evaluation, separate fresh-process wall time, controlled peak
 allocation and macOS native RSS. No result implies a ten-second browser solve.
 Use serial measurements without competing compiles/tests.
@@ -412,3 +414,36 @@ and 84.22s. The paired repeat fits the allowance but still fails the unchanged
 0.010bb target: LP 352 updates/0.011367bb/84.16s versus DCFR
 69 updates/0.098277bb/80.21s. Prefer LP for further native research, not public
 activation; the memory/latency and generalization requirements remain open.
+
+### Fixed-budget fresh flop validation
+
+```bash
+node scripts/postflop/cfrd-pilot.mjs --spots flop-paired --updates 512 --child-solvers sequence-form --repeats 1
+node scripts/postflop/cfrd-pilot.mjs --spots flop-paired,flop-fresh-high,flop-fresh-connected,flop-fresh-monotone --updates 512 --child-solvers sequence-form --repeats 1
+```
+
+The [2026-12-12 receipt](../data/postflop/sequence-flop-validation-2026-12-12.json)
+records two independent from-scratch paired-flop runs with identical frozen
+recipe/NashConv: 0.007414bb at 512 trunk updates, with all quality/safety gates
+passing. Full-process times are 96.72/100.09s, **not** passes of the earlier 90s
+allowance or the ten-second browser goal. Only the trunk update count increased;
+child error 0.002bb, recovery error 0.0002bb and both 2,048-update caps stayed fixed.
+
+Before measurements three fresh boards were selected: Ac Jd 7h, 6c 7d 8h,
+2h 6h Th. They change only board cards, not support, pot, stacks or actions.
+The fixed 512-update configuration passes NashConv on all three (0.008667,
+0.000458, 0.008194bb). Connected and monotone also pass every safety gate.
+The high-card board **fails reconstruction**: four gadget cap hits, worst error
+0.000322bb, 58 CFV-excess hits and worst excess 0.000234bb. Its training children
+pass with worst error 2.7e-15bb and no LP fallback. A NashConv-only pass must not
+hide this safety failure; `qualityPass` in the runner now checks all reported
+child/recovery/conservation conditions.
+
+The fresh native solves take 81.03–108.86s with about 2.15MB controlled peak and
+5.4–6.0MB RSS. The tiny dense controls are much faster (0.09–0.75s across the
+validation batch), but use about 17.38MB controlled peak/20.2–20.4MB RSS; this
+is a decomposition/memory experiment, not a speed win over a fitting dense game.
+Tests pin board-only changes and cross-check complete-game pairwise response
+values against the existing core on each fresh board. This is limited conditional
+native evidence, not broad-range or full-hand GTO, recursive memory certification,
+browser serving qualification or permission to activate a new public backend.

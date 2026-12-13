@@ -1,0 +1,788 @@
+{
+  "schema": "sequence-form-flop-validation-v1",
+  "recordedAt": "2026-12-12",
+  "baselineCommit": "a298c03d1b0a6cd0b7a2223835f29f5afc343a5a",
+  "provenance": {
+    "postflop-core/examples/cfrd_trunk.rs": "eaf6597b688eb8a03afe1c32d319c80a53d3362dc36739c2fb7d5f5ccd880326",
+    "postflop-core/examples/support/cfrd.rs": "224db8bd24651f519006fdc1a556230eec24041d826b03f50b9da43fae84906c",
+    "postflop-core/examples/support/sequence.rs": "2d0a36f60f54a5d34483f7918b3d6a2a84a69b5acc27e1d67ec6045627c9aee2",
+    "postflop-core/examples/support/small_lp.rs": "09cd869c6fde30d698f70334507dcf3f6a73fca780e1cb3542bc41177ca99ec1",
+    "postflop-core/examples/support/wall_budget.rs": "04197ad6650bd69aa904d6f63013f5afe77b5b50769c9b4eb1d62704d9169c76",
+    "scripts/postflop/cfrd-pilot.mjs": "d814e0742fc2a92ecb4fc992c09c7f6b9516b2503b3a3f60a1b93d15d300f383"
+  },
+  "protocol": {
+    "stages": "First extend the known paired flop to a prespecified 512 complete trunk updates. After it passes, freeze those options, add three previously preselected board-only fixtures, repeat the paired case and evaluate all fresh boards without tuning.",
+    "configuration": "Sequence-form training children; discounted trunk with existing averaging/safety envelopes; cut before river chance; exact f64 arithmetic, every legal turn/river and declared action. Empty regrets in every process. Only trunk update count increased relative to the earlier paired miss.",
+    "unchangedGates": {
+      "wholeGameNashConvBb": 0.01,
+      "potFraction": 0.005,
+      "childRootResponseErrorBb": 0.002,
+      "recoveryGadgetErrorBb": 0.0002,
+      "recoveryCfvExcessBb": 0.0002,
+      "childMaxUpdates": 2048,
+      "recoveryMaxUpdates": 2048,
+      "conservationResidualBb": 1e-10
+    },
+    "timing": "Fixed-update native mode is NOT a wall-budget success test. processMs includes native startup, fixture preparation, construction, training, freeze/JSON round-trip, reconstruction/full response evaluation, output and exit. Native solveMs starts after fixture decoding. Serial fresh processes; no concurrent compilation/tests during measurements. Dense controls are separate processes and never provide a policy/continuation input to decomposition.",
+    "timingGates": "The earlier 90s allowance and public ten-second/p90 goal are not increased or declared passed. Both paired 512 runs exceed 90s; broad browser timing/memory qualification remains unmeasured.",
+    "memory": "Controlled allocation peak resets after fixture decoding. Native /usr/bin/time -l RSS includes preparation; both are macOS bytes, neither is total browser RAM.",
+    "freshBoardPlan": {
+      "frozenBeforeResults": true,
+      "updatesIfPairedPasses": 512,
+      "boards": [
+        {
+          "id": "flop-fresh-high",
+          "cards": [
+            48,
+            37,
+            22
+          ],
+          "labels": [
+            "Ac",
+            "Jd",
+            "7h"
+          ]
+        },
+        {
+          "id": "flop-fresh-connected",
+          "cards": [
+            16,
+            21,
+            26
+          ],
+          "labels": [
+            "6c",
+            "7d",
+            "8h"
+          ]
+        },
+        {
+          "id": "flop-fresh-monotone",
+          "cards": [
+            2,
+            18,
+            34
+          ],
+          "labels": [
+            "2h",
+            "6h",
+            "Th"
+          ]
+        }
+      ],
+      "maxScheduledUpdatesIf512Fails": 1024,
+      "qualityGatesUnchanged": true
+    },
+    "support": "Two exact weighted holdings/seat, 2bb pot and 2bb stacks, 1bb open plus all-in, no raises, exact private compatibility/chance. Board-only changes are pinned by tests; no range coarsening, card/action pruning or sampled runouts.",
+    "identity": "The discovery used baseline cfrd.rs before adding fixture match arms. Its hash is retained in that stage; no algorithm source changed. After adding fixtures the independent paired repeat has the bit-identical recipe key and NashConv. Current-stage provenance is pinned above; historical discovery cfrd.rs is recoverable at baselineCommit.",
+    "resultPolicy": "Keep every failure. Native qualified is a NashConv-only verdict; runner qualityPass additionally checks every child, gadget, CFV-excess and conservation condition. No test-board tuning is relabeled held-out validation."
+  },
+  "discovery": {
+    "schema": "source-free-cfrd-experiments-v1",
+    "recordedAt": "2026-12-12",
+    "baselineCommit": "a298c03d1b0a6cd0b7a2223835f29f5afc343a5a",
+    "provenance": {
+      "postflop-core/examples/cfrd_trunk.rs": "eaf6597b688eb8a03afe1c32d319c80a53d3362dc36739c2fb7d5f5ccd880326",
+      "postflop-core/examples/support/cfrd.rs": "3cae01c1c77df64dcbbc34f2ff56d8664aec95957f26a0df0c49419ecd5f6367",
+      "postflop-core/examples/support/sequence.rs": "2d0a36f60f54a5d34483f7918b3d6a2a84a69b5acc27e1d67ec6045627c9aee2",
+      "postflop-core/examples/support/small_lp.rs": "09cd869c6fde30d698f70334507dcf3f6a73fca780e1cb3542bc41177ca99ec1",
+      "postflop-core/examples/support/wall_budget.rs": "04197ad6650bd69aa904d6f63013f5afe77b5b50769c9b4eb1d62704d9169c76",
+      "scripts/postflop/cfrd-pilot.mjs": "d814e0742fc2a92ecb4fc992c09c7f6b9516b2503b3a3f60a1b93d15d300f383"
+    },
+    "scope": "Small exact-support strategic turn/flop games. No source policy is built by the decomposed process. All public arrivals, zero-own-reach rows, and declared betting actions retained. Not a public solver or qualification of the original 24 workloads.",
+    "methodology": {
+      "time": "Serial fresh native processes; solveMs covers construction through whole-game frozen reconstruction/evaluation; processMs additionally includes startup/input preparation/output. Dense stops at its first 16-update checkpoint meeting the same 0.5%-pot target; CFR-D uses a declared fixed trunk budget. No parallel compiles/tests.",
+      "memory": "Controlled allocation peak plus /usr/bin/time -l whole-native-process peak RSS, macOS bytes; not browser memory. Frozen recipe excludes regrets and child policies."
+    },
+    "runs": [
+      {
+        "repeat": 0,
+        "processMs": 471.369041,
+        "processPeakRssBytes": 20348928,
+        "controlledPeakBytes": 17379275,
+        "method": "dense",
+        "schema": "source-free-cfrd-pilot-v1",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+          "geometryNodes": 109,
+          "iterations": 80,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.0038694991919508426,
+            "bestResponseValueBb": [
+              1.6879298076551896,
+              0.3198091907287116
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.0038694991919508426,
+            "nashConvBb": 0.007738998383901685,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.6812084721292013,
+              0.31879152787079823
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.006721335525988303,
+              0.0010176628579133817
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "1452e33a8b8640db9595e1377009b2054c258f7d4e4c6a6004d23c86bd453486"
+        },
+        "solveMs": 452.174417,
+        "spot": "flop-paired",
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 96717.578916,
+        "processPeakRssBytes": 6029312,
+        "bestResponseValueBb": [
+          1.6888904428636309,
+          0.31852343815249085
+        ],
+        "children": {
+          "buildMs": 21761.579753,
+          "limitHits": 0,
+          "lpAttempts": 6021120,
+          "lpFallbacks": 6144,
+          "lpPivots": 114845942,
+          "lpSuccesses": 6014976,
+          "maxLiveChildNodes": 15,
+          "solveMs": 64359.209239,
+          "solves": 6021120,
+          "updates": 336352,
+          "worstErrorBb": 0.0016893646037647616
+        },
+        "conservationResidualBb": 4.440892098500626e-16,
+        "controlledPeakBytes": 2147503,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "decomposed",
+        "nashConvBb": 0.007413881016121948,
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "preparationMs": 1.48075,
+        "profileValueBb": [
+          1.6850051853889432,
+          0.3149948146110565
+        ],
+        "qualified": true,
+        "recipeBytes": 160158,
+        "recipeKey": "07dc8fa88f387ba3f1e75c4470aa280a594be4716651b8eb5ac6561d7bc266ba",
+        "reconstructionAndEvaluationMs": 7138.954834,
+        "recovery": {
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "solves": 490,
+          "updates": 107680,
+          "worstCfvExcessBb": 0.00010354474104530574,
+          "worstGadgetErrorBb": 0.00019400545538933442
+        },
+        "riverCuts": 245,
+        "schema": "source-free-cfrd-pilot-v1",
+        "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+        "solveMs": 96712.83725000001,
+        "sourcePolicyConstructed": false,
+        "spot": "flop-paired",
+        "targetBb": 0.01,
+        "trainingControlledPeakBytes": 1753606,
+        "trainingMs": 89570.765917,
+        "trunkPublicNodes": 1632,
+        "wallBudget": null,
+        "qualityPass": true
+      }
+    ]
+  },
+  "frozenConfigurationValidation": {
+    "schema": "source-free-cfrd-experiments-v1",
+    "recordedAt": "2026-12-12",
+    "baselineCommit": "a298c03d1b0a6cd0b7a2223835f29f5afc343a5a",
+    "provenance": {
+      "postflop-core/examples/cfrd_trunk.rs": "eaf6597b688eb8a03afe1c32d319c80a53d3362dc36739c2fb7d5f5ccd880326",
+      "postflop-core/examples/support/cfrd.rs": "224db8bd24651f519006fdc1a556230eec24041d826b03f50b9da43fae84906c",
+      "postflop-core/examples/support/sequence.rs": "2d0a36f60f54a5d34483f7918b3d6a2a84a69b5acc27e1d67ec6045627c9aee2",
+      "postflop-core/examples/support/small_lp.rs": "09cd869c6fde30d698f70334507dcf3f6a73fca780e1cb3542bc41177ca99ec1",
+      "postflop-core/examples/support/wall_budget.rs": "04197ad6650bd69aa904d6f63013f5afe77b5b50769c9b4eb1d62704d9169c76",
+      "scripts/postflop/cfrd-pilot.mjs": "d814e0742fc2a92ecb4fc992c09c7f6b9516b2503b3a3f60a1b93d15d300f383"
+    },
+    "scope": "Small exact-support strategic turn/flop games. No source policy is built by the decomposed process. All public arrivals, zero-own-reach rows, and declared betting actions retained. Not a public solver or qualification of the original 24 workloads.",
+    "methodology": {
+      "time": "Serial fresh native processes; solveMs covers construction through whole-game frozen reconstruction/evaluation; processMs additionally includes startup/input preparation/output. Dense stops at its first 16-update checkpoint meeting the same 0.5%-pot target; CFR-D uses a declared fixed trunk budget. No parallel compiles/tests.",
+      "memory": "Controlled allocation peak plus /usr/bin/time -l whole-native-process peak RSS, macOS bytes; not browser memory. Frozen recipe excludes regrets and child policies."
+    },
+    "runs": [
+      {
+        "repeat": 0,
+        "processMs": 746.552916,
+        "processPeakRssBytes": 20414464,
+        "controlledPeakBytes": 17379275,
+        "method": "dense",
+        "schema": "source-free-cfrd-pilot-v1",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+          "geometryNodes": 109,
+          "iterations": 80,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.0038694991919508426,
+            "bestResponseValueBb": [
+              1.6879298076551896,
+              0.3198091907287116
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.0038694991919508426,
+            "nashConvBb": 0.007738998383901685,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.6812084721292013,
+              0.31879152787079823
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.006721335525988303,
+              0.0010176628579133817
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "1452e33a8b8640db9595e1377009b2054c258f7d4e4c6a6004d23c86bd453486"
+        },
+        "solveMs": 506.517667,
+        "spot": "flop-paired",
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 100091.948709,
+        "processPeakRssBytes": 5996544,
+        "bestResponseValueBb": [
+          1.6888904428636309,
+          0.31852343815249085
+        ],
+        "children": {
+          "buildMs": 23034.045538,
+          "limitHits": 0,
+          "lpAttempts": 6021120,
+          "lpFallbacks": 6144,
+          "lpPivots": 114845942,
+          "lpSuccesses": 6014976,
+          "maxLiveChildNodes": 15,
+          "solveMs": 66160.104435,
+          "solves": 6021120,
+          "updates": 336352,
+          "worstErrorBb": 0.0016893646037647616
+        },
+        "conservationResidualBb": 4.440892098500626e-16,
+        "controlledPeakBytes": 2147503,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "decomposed",
+        "nashConvBb": 0.007413881016121948,
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "preparationMs": 3.07875,
+        "profileValueBb": [
+          1.6850051853889432,
+          0.3149948146110565
+        ],
+        "qualified": true,
+        "recipeBytes": 160158,
+        "recipeKey": "07dc8fa88f387ba3f1e75c4470aa280a594be4716651b8eb5ac6561d7bc266ba",
+        "reconstructionAndEvaluationMs": 7362.932459,
+        "recovery": {
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "solves": 490,
+          "updates": 107680,
+          "worstCfvExcessBb": 0.00010354474104530574,
+          "worstGadgetErrorBb": 0.00019400545538933442
+        },
+        "riverCuts": 245,
+        "schema": "source-free-cfrd-pilot-v1",
+        "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+        "solveMs": 100086.16745800001,
+        "sourcePolicyConstructed": false,
+        "spot": "flop-paired",
+        "targetBb": 0.01,
+        "trainingControlledPeakBytes": 1753606,
+        "trainingMs": 92718.66154100001,
+        "trunkPublicNodes": 1632,
+        "wallBudget": null,
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 477.00504199998977,
+        "processPeakRssBytes": 20283392,
+        "controlledPeakBytes": 17379279,
+        "method": "dense",
+        "schema": "source-free-cfrd-pilot-v1",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+          "geometryNodes": 109,
+          "iterations": 64,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.004275134502386757,
+            "bestResponseValueBb": [
+              1.038899499342451,
+              0.9696507696623229
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.004275134502386757,
+            "nashConvBb": 0.008550269004773514,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.0346027241409967,
+              0.9653972758590036
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.004296775201454217,
+              0.004253493803319297
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "05e01b4353756447c213453c274eda5eff5ac9f17952eab8101f6190d76411e8"
+        },
+        "solveMs": 467.456458,
+        "spot": "flop-fresh-high",
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 108864.118375,
+        "processPeakRssBytes": 5881856,
+        "bestResponseValueBb": [
+          1.041933956500193,
+          0.9667326885709062
+        ],
+        "children": {
+          "buildMs": 22600.103595,
+          "limitHits": 0,
+          "lpAttempts": 6021120,
+          "lpFallbacks": 0,
+          "lpPivots": 117041162,
+          "lpSuccesses": 6021120,
+          "maxLiveChildNodes": 15,
+          "solveMs": 70597.824616,
+          "solves": 6021120,
+          "updates": 0,
+          "worstErrorBb": 2.6635233370727223e-15
+        },
+        "conservationResidualBb": 8.881784197001252e-16,
+        "controlledPeakBytes": 2147507,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "decomposed",
+        "nashConvBb": 0.008666645071098489,
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "preparationMs": 1.6663750000000002,
+        "profileValueBb": [
+          1.0352898138028315,
+          0.9647101861971694
+        ],
+        "qualified": true,
+        "recipeBytes": 159851,
+        "recipeKey": "a7852c7767632e780005f92449a74431c3364447ad070bfbf6846adba8f58ccc",
+        "reconstructionAndEvaluationMs": 12211.079334,
+        "recovery": {
+          "cfvExcessLimitHits": 58,
+          "gadgetLimitHits": 4,
+          "solves": 490,
+          "updates": 156624,
+          "worstCfvExcessBb": 0.0002343973197083183,
+          "worstGadgetErrorBb": 0.00032185754723380167
+        },
+        "riverCuts": 245,
+        "schema": "source-free-cfrd-pilot-v1",
+        "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+        "solveMs": 108859.6105,
+        "sourcePolicyConstructed": false,
+        "spot": "flop-fresh-high",
+        "targetBb": 0.01,
+        "trainingControlledPeakBytes": 1753610,
+        "trainingMs": 96645.26241699999,
+        "trunkPublicNodes": 1632,
+        "wallBudget": null,
+        "qualityPass": false
+      },
+      {
+        "repeat": 0,
+        "processMs": 85.1589999999851,
+        "processPeakRssBytes": 20234240,
+        "controlledPeakBytes": 17379284,
+        "method": "dense",
+        "schema": "source-free-cfrd-pilot-v1",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+          "geometryNodes": 109,
+          "iterations": 16,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.004821372091482331,
+            "bestResponseValueBb": [
+              2.0005058264825606,
+              0.009136917700404474
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.004821372091482331,
+            "nashConvBb": 0.009642744182964662,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.9926619054639998,
+              0.007338094536000607
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.007843921018560795,
+              0.001798823164403867
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "1e6b2ed4934965e5449fb02bc5cd485f73d3c252aa169c0b0f7df3f8edec3f05"
+        },
+        "solveMs": 79.10687499999999,
+        "spot": "flop-fresh-connected",
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 81032.86616599999,
+        "processPeakRssBytes": 5406720,
+        "bestResponseValueBb": [
+          2.000000067064622,
+          0.0004581467072912737
+        ],
+        "children": {
+          "buildMs": 23701.046844,
+          "limitHits": 0,
+          "lpAttempts": 6021120,
+          "lpFallbacks": 250,
+          "lpPivots": 87722006,
+          "lpSuccesses": 6020870,
+          "maxLiveChildNodes": 15,
+          "solveMs": 51321.036824,
+          "solves": 6021120,
+          "updates": 4000,
+          "worstErrorBb": 0.0007979241195293931
+        },
+        "conservationResidualBb": 0,
+        "controlledPeakBytes": 2147512,
+        "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+        "method": "decomposed",
+        "nashConvBb": 0.0004582137719131296,
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "preparationMs": 1.729542,
+        "profileValueBb": [
+          1.9995532510681624,
+          0.00044674893183749287
+        ],
+        "qualified": true,
+        "recipeBytes": 151780,
+        "recipeKey": "7d3e103e4d5e59b10d4d464dd356ce34504c032008cca8ab6c649358aa0dbac7",
+        "reconstructionAndEvaluationMs": 2272.7219170000003,
+        "recovery": {
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "solves": 490,
+          "updates": 28832,
+          "worstCfvExcessBb": 0.00013879370849160684,
+          "worstGadgetErrorBb": 0.00018911417123102563
+        },
+        "riverCuts": 245,
+        "schema": "source-free-cfrd-pilot-v1",
+        "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+        "solveMs": 81028.50354199999,
+        "sourcePolicyConstructed": false,
+        "spot": "flop-fresh-connected",
+        "targetBb": 0.01,
+        "trainingControlledPeakBytes": 1753615,
+        "trainingMs": 78752.523,
+        "trunkPublicNodes": 1632,
+        "wallBudget": null,
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 673.9050840000273,
+        "processPeakRssBytes": 20299776,
+        "controlledPeakBytes": 17379283,
+        "method": "dense",
+        "schema": "source-free-cfrd-pilot-v1",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+          "geometryNodes": 109,
+          "iterations": 96,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.003277408918903768,
+            "bestResponseValueBb": [
+              1.6945787983327985,
+              0.3119760195050083
+            ],
+            "conservationResidualBb": 8.881784197001252e-16,
+            "exploitabilityBb": 0.003277408918903768,
+            "nashConvBb": 0.006554817837807536,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.6890942853424318,
+              0.31090571465756744
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.0054845129903666745,
+              0.0010703048474408616
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "6921b5330927f063ba28fd6f8e6a1f1b3a64f5143c552ea783eb0e10e3a92051"
+        },
+        "solveMs": 664.42475,
+        "spot": "flop-fresh-monotone",
+        "qualityPass": true
+      },
+      {
+        "repeat": 0,
+        "processMs": 107500.98250000004,
+        "processPeakRssBytes": 5423104,
+        "bestResponseValueBb": [
+          1.6965737155310674,
+          0.3116199482462838
+        ],
+        "children": {
+          "buildMs": 23138.200311,
+          "limitHits": 0,
+          "lpAttempts": 6021120,
+          "lpFallbacks": 21988,
+          "lpPivots": 119729339,
+          "lpSuccesses": 5999132,
+          "maxLiveChildNodes": 15,
+          "solveMs": 75190.343399,
+          "solves": 6021120,
+          "updates": 1562592,
+          "worstErrorBb": 0.001999442238847029
+        },
+        "conservationResidualBb": 0,
+        "controlledPeakBytes": 2147593,
+        "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+        "method": "decomposed",
+        "nashConvBb": 0.008193663777351201,
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "preparationMs": 1.7204169999999999,
+        "profileValueBb": [
+          1.692241443999664,
+          0.30775855600033597
+        ],
+        "qualified": true,
+        "recipeBytes": 160217,
+        "recipeKey": "5a9fea77d9024a0b90313d5862185bc5bbd862871b443563ca9cd7d65968191a",
+        "reconstructionAndEvaluationMs": 5557.638083,
+        "recovery": {
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "solves": 490,
+          "updates": 78496,
+          "worstCfvExcessBb": 0.00010582529645712421,
+          "worstGadgetErrorBb": 0.00019726877957592897
+        },
+        "riverCuts": 245,
+        "schema": "source-free-cfrd-pilot-v1",
+        "scope": "Native exact-card small-support strategic flop/turn games; all legal public arrivals and all declared betting actions. Not the original large workload or a browser release.",
+        "solveMs": 107496.918542,
+        "sourcePolicyConstructed": false,
+        "spot": "flop-fresh-monotone",
+        "targetBb": 0.01,
+        "trainingControlledPeakBytes": 1753685,
+        "trainingMs": 101936.072209,
+        "trunkPublicNodes": 1632,
+        "wallBudget": null,
+        "qualityPass": true
+      }
+    ]
+  },
+  "assessment": {
+    "paired": {
+      "prior": {
+        "trunkUpdates": 352,
+        "nashConvBb": 0.011366648242440824,
+        "processMs": 84160.241958,
+        "source": "equal-wall-2026-12-11.json; paired 90s/common-12s-reserve repeat"
+      },
+      "trunkUpdates": 512,
+      "nashConvBb": 0.007413881016121948,
+      "qualityAndSafetyPass": true,
+      "processMs": [
+        96717.578916,
+        100091.948709
+      ],
+      "identicalRecipeAndNashConv": true,
+      "interpretation": "More trunk updates were enough to cross the original quality gate on this fixture. This is not proof of a new convergence theorem or absence of an approximation floor on other inputs. The two observed times fail 90s and ten-second goals."
+    },
+    "fresh": [
+      {
+        "spot": "flop-fresh-high",
+        "nashConvBb": 0.008666645071098489,
+        "nashPass": true,
+        "allQualityAndSafetyPass": false,
+        "processMs": 108864.118375,
+        "controlledPeakBytes": 2147507,
+        "nativeRssBytes": 5881856
+      },
+      {
+        "spot": "flop-fresh-connected",
+        "nashConvBb": 0.0004582137719131296,
+        "nashPass": true,
+        "allQualityAndSafetyPass": true,
+        "processMs": 81032.86616599999,
+        "controlledPeakBytes": 2147512,
+        "nativeRssBytes": 5406720
+      },
+      {
+        "spot": "flop-fresh-monotone",
+        "nashConvBb": 0.008193663777351201,
+        "nashPass": true,
+        "allQualityAndSafetyPass": true,
+        "processMs": 107500.98250000004,
+        "controlledPeakBytes": 2147593,
+        "nativeRssBytes": 5423104
+      }
+    ],
+    "highCardRejection": {
+      "status": "Rejected despite passing aggregate NashConv.",
+      "childRootResponseWorstBb": 2.6635233370727223e-15,
+      "childGateMisses": 0,
+      "lpFallbacks": 0,
+      "recoveryGadgetCapHits": 4,
+      "worstGadgetErrorBb": 0.00032185754723380167,
+      "cfvExcessGateMisses": 58,
+      "worstCfvExcessBb": 0.0002343973197083183,
+      "thresholdBb": 0.0002,
+      "interpretation": "The measured failing gate is final reconstruction, not the essentially exact LP training-child response on this input. Several recovery gadgets exhausted the unchanged cap; some extracted policies also exceed their protected CFV envelopes. This does not prove infeasibility versus slow gadget convergence. No further per-board tuning was performed on the fresh batch."
+    },
+    "counts": {
+      "freshBoards": 3,
+      "freshNashPasses": 3,
+      "freshAllQualityAndSafetyPasses": 2,
+      "pairedIndependentQualityPasses": 2
+    },
+    "decision": "Retain the checked sequence-form child research path and the paired quality milestone. Do not activate a public solver or label the fresh configuration generally validated while high-card reconstruction fails. The next isolated issue is recovery at unchanged safety gates/caps, not blind increases of already-accurate LP child computation.",
+    "limits": "Tiny conditional native games only. No fresh-range/broad-support qualification, original-24-workload improvements, general recursive allocation proof, browser p90 timing, whole-browser memory or full-hand exploitability evidence. Dense controls are dramatically faster on these fitting tiny games; decomposition is not a general speed win over the dense engine.",
+    "preserved": "Public solver/Practice, saved corpus, accepted manifests, portable math sources and scalar/threaded WASM bytes remain unchanged. No paid compute, neural work or CI dispatch."
+  },
+  "verification": {
+    "fixtureChecks": "Observed the new board-only fixture test fail before implementation, then pass. Expanded independent pairwise full-game response/profile parity checks against the production core to all three fresh boards; all six targeted cfrd_trunk tests pass.",
+    "identity": "Paired discovery and current-source repeat have identical recipeKey and NashConv; historical default-DCFR recipe identity remains covered.",
+    "releaseTests": [
+      {
+        "command": "cargo test --release --all-targets --manifest-path postflop-core/Cargo.toml --features allocation-tracking",
+        "passed": 56
+      },
+      {
+        "command": "cargo test --release --all-targets --manifest-path postflop-core/Cargo.toml --features allocation-tracking,parallel",
+        "passed": 57
+      },
+      {
+        "command": "npx vitest run lib/postflop/artifacts.test.ts --maxWorkers=1",
+        "passed": 2
+      }
+    ],
+    "staticChecks": "Current-stage source SHA-256s verified; discovery source hashes verified against current files and baseline historical cfrd.rs; paired recipe/NashConv equality checked. All reported gate verdicts independently recomputed. rustfmt --check, node --check and git diff --check pass. No app/browser/generated-WASM changes or CI dispatch."
+  }
+}

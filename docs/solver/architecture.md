@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-11. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-12. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -74,6 +74,17 @@ gives LP 0.011367bb versus DCFR 0.098277bb, both within 90s. The original paired
 LP 8s-reserve run's 0.27s overrun is also retained as a failure. These are
 two-holding/seat conditional games, not full-hand exploitability or broad-range
 browser qualification; the 0.010bb target and all safety gates are unchanged.
+
+The [fixed-512-update follow-up](../../data/postflop/sequence-flop-validation-2026-12-12.json)
+now passes every quality/safety gate on that paired flop twice, with identical
+0.007414bb NashConv and frozen recipe. It takes 96.72/100.09s, so the earlier
+90s allowance and browser latency goal are not passed. The same frozen settings
+pass NashConv on three preselected fresh flops; two pass every safety gate.
+The high-card rainbow flop still fails recovery gadget/CFV-excess checks despite
+essentially exact training-child responses. This separates a remaining recovery
+blocker from trunk convergence; it does not certify general safety or serving.
+All thresholds/caps, the existing public backend and accepted artifacts remain
+unchanged. Native pilot fixture additions affect no portable WASM source.
 
 ## Distinct strategy paths
 

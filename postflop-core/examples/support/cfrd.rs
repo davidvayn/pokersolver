@@ -993,6 +993,9 @@ pub const SPOTS: &[&str] = &[
     "turn-flush",
     "flop-dry",
     "flop-paired",
+    "flop-fresh-high",
+    "flop-fresh-connected",
+    "flop-fresh-monotone",
 ];
 pub fn specification(id: &str) -> GameSpec {
     assert!(SPOTS.contains(&id));
@@ -1005,6 +1008,10 @@ pub fn specification(id: &str) -> GameSpec {
         "turn-flush" => vec![2, 18, 30, 38],
         "flop-dry" => vec![0, 5, 10],
         "flop-paired" => vec![32, 33, 14],
+        // Preselected before fresh-board measurements; all other inputs stay fixed.
+        "flop-fresh-high" => vec![48, 37, 22],
+        "flop-fresh-connected" => vec![16, 21, 26],
+        "flop-fresh-monotone" => vec![2, 18, 34],
         _ => panic!("unknown pilot"),
     };
     g.pot_before_street = 2000;

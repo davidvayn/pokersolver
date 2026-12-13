@@ -869,6 +869,59 @@ qualification remain required. No public solver, Practice, saved corpus,
 generated WASM or accepted artifact changes. Release tests pass: 55 serial,
 56 parallel, plus two generated-artifact checks. No CI run was dispatched.
 
+### Paired-flop qualification and fresh boards, 2026-12-12
+
+The [fixed-budget receipt](../../data/postflop/sequence-flop-validation-2026-12-12.json)
+extends only trunk training, keeping sequence-form children, the original game,
+every exact arrival/action, 0.010bb NashConv, 0.002bb child and 0.0002bb recovery
+gates, and both 2,048-update child/recovery caps. No child algorithm, averaging,
+regret math, payoff/range abstraction or safety tolerance was changed.
+
+The paired flop passes all quality/safety gates at **512 trunk updates**:
+0.007414bb NashConv in 96.72s. A second independent from-scratch run after adding
+the fresh fixtures produces the identical recipe key and NashConv in 100.09s.
+The previous 352-update 0.011367bb miss remains historical evidence. More trunk
+training was sufficient for this spot; this is not proof that approximate-child
+error can never limit convergence. Neither new run meets the earlier 90-second
+allowance, and no ten-second browser/whole-workload claim follows.
+
+Before fresh results, freeze 512 updates and preselect three board-only changes.
+Holdings, weights, pot, stacks, sizing tree and all quality/cap parameters stay
+fixed. Each native process starts with empty regrets and receives no source
+policy. Exact dense controls are separate processes, not continuation inputs.
+
+| Board | NashConv (bb) | Full process (s) | Native peak RSS (MB) | Quality/safety |
+| --- | ---: | ---: | ---: | --- |
+| Ac Jd 7h | 0.008667 | 108.86 | 5.88 | Fail: recovery |
+| 6c 7d 8h | 0.000458 | 81.03 | 5.41 | Pass |
+| 2h 6h Th | 0.008194 | 107.50 | 5.42 | Pass |
+
+All three fresh flops pass the original-game NashConv target. The high-card
+failure is **not** an inaccurate LP child: 6,021,120 training children pass,
+with zero fallback and worst root response error 2.7e-15bb. Final reconstruction
+has four gadget cap hits (worst error 0.000322bb) and 58 CFV-excess hits (worst
+0.000234bb), above the unchanged 0.0002bb gates. This is a retained rejection,
+not an accepted candidate because its aggregate NashConv passes. The next
+isolated bottleneck is recovery within its existing constraints, not simply
+more training-child iterations or a relaxed safety gate. No further tuning on
+the fresh batch is presented as held-out validation.
+
+Controlled peaks remain about 2.15MB; whole native RSS is about 5.4–6.0MB. Fixed
+mode's full-process timer includes fixture preparation/startup/output that its
+native phase timer excludes. Allocator peak resets after fixture decoding; RSS
+includes it. Dense controls are faster on these tiny fitting games, not routed
+into the source-free solver. This is not a general time/memory improvement over
+the production dense backend or evidence that the original oversized trees fit.
+
+Tests validate exact support and board-only changes, and independent pairwise
+whole-game response values on all fresh boards. The runner now reports a
+combined quality/safety/conservation verdict and actual measurement date instead
+of a stale fixed date. Preserve the public solver, Practice, saved corpus,
+generated WASM and accepted models unchanged; keep this research path opt-in.
+Release checks pass: 56 serial and 57 parallel all-target Rust tests plus two
+generated-artifact identity checks. No app build, browser QA or CI dispatch was
+needed for this native-only fixture/measurement change.
+
 ### M7. Consolidate documentation and retire obsolete paths
 
 - [x] Classify documentation as current guidance, accepted-result provenance,
