@@ -21,13 +21,22 @@ fn complete_flop_is_deterministic_and_agrees_with_independent_pair_values() {
         max_decision_nodes: 10_000,
         max_seconds: 120,
     };
-    let a = run(input(), limits.clone()).unwrap();
+    let (a, game, frozen, values) = solve_checked(input(), limits.clone()).unwrap();
     let b = run(input(), limits).unwrap();
+    let guard = guard();
+    let (profile, best) = check::verify_scalar(&game, &frozen, &guard).unwrap();
+    let ev = check::verify_values_scalar(&game, &frozen, &values, &guard).unwrap();
     assert_eq!(a.public_decision_nodes, 9608);
     assert_eq!(a.regret_average_array_bytes, 1_980_160);
     assert_eq!(a.board_contexts, 2402);
     assert_eq!(a.frozen_policy_sha256, b.frozen_policy_sha256);
     assert_eq!(a.profile_value_bb, b.profile_value_bb);
+    assert_eq!(a.profile_value_bb, profile);
+    assert_eq!(a.best_response_value_bb, best);
+    assert_eq!(a.action_value_rows_checked, ev.rows);
+    assert_eq!(a.action_values_checked, ev.actions);
+    assert_eq!(a.rows_without_opponent_reach, ev.unavailable_rows);
+    assert_eq!(a.maximum_action_ev_error_bb, ev.maximum_error);
     assert_eq!(a.total_best_response_gain_bb, b.total_best_response_gain_bb);
     assert!(a.maximum_independent_profile_difference_bb < 1e-10);
     assert!(a.total_best_response_gain_bb >= -1e-10);
@@ -107,14 +116,15 @@ fn exact_pilot_rejects_structural_time_and_invalid_probability_inputs() {
     let game = Game::new(&config, &guard()).unwrap();
     let mut frozen = game.freeze().unwrap();
     frozen[game.root][0] = f32::NAN;
-    assert!(check::verify(&game, &frozen, &guard()).is_err());
+    assert!(check::verify_scalar(&game, &frozen, &guard()).is_err());
     assert!(game.check_probabilities(&[]).is_err());
 }
 
 #[test]
 fn action_values_match_direct_check_and_reject_corruption_and_wrong_reach_flags() {
     let config = config_for_audit(&input(), true).unwrap();
-    let game = Game::new(&config, &guard()).unwrap();
+    let guard = guard();
+    let game = Game::new(&config, &guard).unwrap();
     let mut frozen = game.freeze().unwrap();
     let Kind::Decision { children, .. } = &game.nodes[game.root].kind else {
         unreachable!()
@@ -123,17 +133,19 @@ fn action_values_match_direct_check_and_reject_corruption_and_wrong_reach_flags(
         row.fill(0.0);
         row[0] = 1.0;
     }
-    let mut values = values::collect(&game, &frozen, &guard()).unwrap();
-    let report = check::verify_values(&game, &frozen, &values, &guard()).unwrap();
+    let mut values = values::collect(&game, &frozen, &guard).unwrap();
+    let verify =
+        |values: &[values::NodeValues]| check::verify_frozen(&game, &frozen, values, &guard);
+    let report = verify(&values).unwrap().values;
     assert!(report.rows > 0 && report.actions > report.rows);
     assert!(report.unavailable_rows > 0);
     assert!(report.maximum_error < EV_TOLERANCE);
     let original = values[game.root].cells[0];
     values[game.root].cells[0] += 1.0;
-    assert!(check::verify_values(&game, &frozen, &values, &guard()).is_err());
+    assert!(verify(&values).is_err());
     values[game.root].cells[0] = original;
     values[game.root].available[0] = false;
-    assert!(check::verify_values(&game, &frozen, &values, &guard()).is_err());
+    assert!(verify(&values).is_err());
     values[game.root].available[0] = true;
     let (id, row) = values
         .iter()
@@ -146,7 +158,111 @@ fn action_values_match_direct_check_and_reject_corruption_and_wrong_reach_flags(
         })
         .unwrap();
     values[id].available[row] = true;
-    assert!(check::verify_values(&game, &frozen, &values, &guard()).is_err());
+    assert!(verify(&values).is_err());
+}
+
+#[test]
+fn weighted_turn_verification_matches_scalar_and_checks_off_path_rows() {
+    let mut data = input();
+    data.board.push(1);
+    data.iterations = 20;
+    data.range_class_weights = Some([vec![0.17, 0.81], vec![0.31, 0.93]]);
+    let config = config(&data).unwrap();
+    let guard = guard();
+    let mut game = Game::new(&config, &guard).unwrap();
+    game.train(data.iterations, &config.game.dcfr, &guard)
+        .unwrap();
+    let verification_game = Game::for_verification(&config, &guard).unwrap();
+    assert_eq!(verification_game.array_bytes(), 0);
+    assert!(verification_game
+        .boards
+        .iter()
+        .all(|board| board.equity.is_empty()));
+    let mut frozen = game.freeze().unwrap();
+    let root = &game.nodes[game.root];
+    let Kind::Decision { actor, children } = &root.kind else {
+        unreachable!()
+    };
+    let [after_check, facing_shove] = children.as_slice() else {
+        unreachable!()
+    };
+    let root_board = &game.boards[root.board];
+    let shover = game.combos[*actor]
+        .iter()
+        .position(|combo| combo.label() == "JTs")
+        .unwrap();
+    let shover_row = root_board.rows[*actor][shover].unwrap();
+    for (row, weights) in frozen[game.root].chunks_exact_mut(2).enumerate() {
+        weights.copy_from_slice(if row == shover_row {
+            &[0.0, 1.0]
+        } else {
+            &[1.0, 0.0]
+        });
+    }
+    let blocked_opponent = game.combos[1 - *actor]
+        .iter()
+        .position(|combo| combo.overlaps(game.combos[*actor][shover]))
+        .unwrap();
+    let blocked_row = root_board.rows[1 - *actor][blocked_opponent].unwrap();
+    let Kind::Decision { children, .. } = &game.nodes[*after_check].kind else {
+        unreachable!()
+    };
+    for (row, weights) in frozen[*after_check].chunks_exact_mut(2).enumerate() {
+        weights.copy_from_slice(if row % 2 == 0 {
+            &[0.1, 0.9]
+        } else {
+            &[0.7, 0.3]
+        });
+    }
+    let Kind::Chance { children, .. } = &game.nodes[children[0]].kind else {
+        unreachable!()
+    };
+    let river = children.iter().find(|(card, _)| *card == 0).unwrap().1;
+    let river_row = game.boards[game.nodes[river].board].rows[*actor][shover].unwrap();
+    frozen[river][river_row * 2..river_row * 2 + 2].copy_from_slice(&[1.0, 0.0]);
+
+    let mut values = values::collect(&game, &frozen, &guard).unwrap();
+    assert!(values[river].available[river_row]); // The shover never checks the turn.
+    assert!(!values[*facing_shove].available[blocked_row]); // The only shover is blocked.
+    assert!(values[*facing_shove]
+        .available
+        .iter()
+        .any(|available| *available));
+    let verify = |frozen: &[Vec<f32>], values: &[values::NodeValues]| {
+        check::verify_frozen(&verification_game, frozen, values, &guard)
+    };
+    let checked = verify(&frozen, &values).unwrap();
+    let (profile, best) = check::verify_scalar(&game, &frozen, &guard).unwrap();
+    let ev = check::verify_values_scalar(&game, &frozen, &values, &guard).unwrap();
+    assert_eq!(checked.profile, profile);
+    assert_eq!(checked.best, best);
+    assert_eq!(checked.values.rows, ev.rows);
+    assert_eq!(checked.values.actions, ev.actions);
+    assert_eq!(checked.values.unavailable_rows, ev.unavailable_rows);
+    assert_eq!(checked.values.maximum_error, ev.maximum_error);
+    assert_eq!(
+        checked.probability_error,
+        game.check_probabilities(&frozen).unwrap()
+    );
+    assert!(checked.probability_error > 0.0);
+
+    let unused_action = &mut values[river].cells[river_row * 2 + 1];
+    let original = *unused_action;
+    *unused_action += 1.0;
+    assert!(verify(&frozen, &values).is_err());
+    values[river].cells[river_row * 2 + 1] = original;
+    values[river].available[river_row] = false;
+    assert!(verify(&frozen, &values).is_err());
+    values[river].available[river_row] = true;
+    values[*facing_shove].available[blocked_row] = true;
+    assert!(verify(&frozen, &values).is_err());
+    values[*facing_shove].available[blocked_row] = false;
+    frozen[game.root][shover_row * 2..shover_row * 2 + 2].copy_from_slice(&[1.0, 0.0]);
+    assert!(game.check_probabilities(&frozen).is_ok());
+    assert!(verify(&frozen, &values).is_err());
+    frozen[game.root][shover_row * 2..shover_row * 2 + 2].copy_from_slice(&[0.0, 1.0]);
+    frozen[game.root][0] = f32::NAN;
+    assert!(verify(&frozen, &values).is_err());
 }
 
 #[test]
@@ -198,12 +314,19 @@ fn information_set_response_cannot_choose_by_hidden_opponent_holding() {
         ],
     };
     let frozen = game.freeze().unwrap();
-    let (profile, best) = check::verify(&game, &frozen, &guard()).unwrap();
-    assert_eq!(profile, [0.0, 0.0]);
-    assert_eq!(best[0], 0.0); // Clairvoyant fold-vs-AA/call-vs-QQ would get 2bb.
+    let values = values::collect(&game, &frozen, &guard()).unwrap();
+    assert_eq!(values[game.root].cells, [-4.0, 0.0]);
+    let checked = check::verify_frozen(&game, &frozen, &values, &guard()).unwrap();
+    assert_eq!(checked.profile, [0.0, 0.0]);
+    assert_eq!(checked.best[0], 0.0); // Clairvoyant fold-vs-AA/call-vs-QQ would get 2bb.
     game.boards[0].equity[0] += 0.5;
-    assert!((game.profile_value(&frozen, 0, &guard()).unwrap() - profile[0]).abs() > 1.0);
-    assert_eq!(check::verify(&game, &frozen, &guard()).unwrap().0, profile);
+    assert!((game.profile_value(&frozen, 0, &guard()).unwrap() - checked.profile[0]).abs() > 1.0);
+    assert_eq!(
+        check::verify_frozen(&game, &frozen, &values, &guard())
+            .unwrap()
+            .profile,
+        checked.profile,
+    );
 }
 
 #[test]
@@ -279,7 +402,12 @@ fn compact_tree_matches_existing_river_and_turn_training() {
             &spot,
             spot.input.board.len() == 4,
         );
-        let (profile, _) = check::verify(&game, &frozen, &guard).unwrap();
+        let values = values::collect(&game, &frozen, &guard).unwrap();
+        let verification_game = Game::for_verification(&config, &guard).unwrap();
+        let checked = check::verify_frozen(&verification_game, &frozen, &values, &guard).unwrap();
+        let (profile, best) = check::verify_scalar(&game, &frozen, &guard).unwrap();
+        assert_eq!(checked.profile, profile);
+        assert_eq!(checked.best, best);
         for p in 0..2 {
             assert!((profile[p] - spot.verification.profile_value_bb[p]).abs() < 1e-5);
         }

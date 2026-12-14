@@ -40,6 +40,16 @@ pub(super) struct Game {
 
 impl Game {
     pub fn new(config: &SpotConfig, guard: &Guard) -> Result<Self, String> {
+        Self::build(config, guard, true)
+    }
+
+    /// Import reconstructs the same legal tree and private rows. The checker
+    /// enumerates showdowns independently, without training equity or regrets.
+    pub(super) fn for_verification(config: &SpotConfig, guard: &Guard) -> Result<Self, String> {
+        Self::build(config, guard, false)
+    }
+
+    fn build(config: &SpotConfig, guard: &Guard, training: bool) -> Result<Self, String> {
         let all = all_combos();
         let combos: [Vec<_>; 2] = std::array::from_fn(|p| {
             all.iter()
@@ -66,7 +76,8 @@ impl Game {
             root: 0,
         };
         let mut boards = BTreeMap::new();
-        let root_board = game.build_board(config.state.board.clone(), &mut boards, guard)?;
+        let root_board =
+            game.build_board(config.state.board.clone(), &mut boards, guard, training)?;
         game.root = game.build_node(
             config.state.game_state(),
             root_board,
@@ -74,6 +85,14 @@ impl Game {
             &boards,
             guard,
         )?;
+        if training {
+            for id in 0..game.nodes.len() {
+                let cells = game.cells(&game.nodes[id]);
+                game.nodes[id].regrets = vec![0.0; cells];
+                game.nodes[id].sums = vec![0.0; cells];
+            }
+        }
+        guard.check()?;
         Ok(game)
     }
 
@@ -82,6 +101,7 @@ impl Game {
         cards: Vec<u8>,
         indexes: &mut BTreeMap<Vec<u8>, usize>,
         guard: &Guard,
+        training: bool,
     ) -> Result<usize, String> {
         guard.tick()?;
         let id = self.boards.len();
@@ -101,7 +121,11 @@ impl Game {
             }
             rows
         });
-        let mut equity = vec![0.0; self.combos[0].len() * self.combos[1].len()];
+        let mut equity = if training {
+            vec![0.0; self.combos[0].len() * self.combos[1].len()]
+        } else {
+            Vec::new()
+        };
         self.boards.push(Board {
             cards: cards.clone(),
             legal: legal.clone(),
@@ -109,6 +133,9 @@ impl Game {
             equity: vec![],
         });
         if cards.len() == 5 {
+            if !training {
+                return Ok(id);
+            }
             let ranks: [Vec<_>; 2] = std::array::from_fn(|p| {
                 self.combos[p]
                     .iter()
@@ -144,7 +171,7 @@ impl Game {
                 }
                 let mut next = cards.clone();
                 next.push(card);
-                let child = self.build_board(next, indexes, guard)?;
+                let child = self.build_board(next, indexes, guard, training)?;
                 for (value, child) in equity.iter_mut().zip(&self.boards[child].equity) {
                     *value += child / divisor;
                 }
@@ -203,20 +230,23 @@ impl Game {
                 children,
             }
         };
-        let cells = match &kind {
-            Kind::Decision { actor, children } => {
-                self.boards[board].legal[*actor].len() * children.len()
-            }
-            _ => 0,
-        };
         let id = self.nodes.len();
         self.nodes.push(Node {
             board,
             kind,
-            regrets: vec![0.0; cells],
-            sums: vec![0.0; cells],
+            regrets: Vec::new(),
+            sums: Vec::new(),
         });
         Ok(id)
+    }
+
+    pub(super) fn cells(&self, node: &Node) -> usize {
+        match &node.kind {
+            Kind::Decision { actor, children } => {
+                self.boards[node.board].legal[*actor].len() * children.len()
+            }
+            _ => 0,
+        }
     }
 
     pub fn pair(&self, a: usize, b: usize) -> usize {
@@ -310,7 +340,7 @@ impl Game {
         let mut error = 0.0f64;
         for (node, values) in self.nodes.iter().zip(frozen) {
             if let Kind::Decision { children, .. } = &node.kind {
-                if values.len() != node.sums.len() {
+                if values.len() != self.cells(node) {
                     return Err("exact-flop row dimensions disagree".into());
                 }
                 for row in values.chunks_exact(children.len()) {
