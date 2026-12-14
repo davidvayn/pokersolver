@@ -102,12 +102,16 @@ impl RiverSolve {
             let p = p as usize;
             let policy = self.average_policy(n);
             let masses = kernel.masses(p, &reach[1 - p]);
-            // The qualification walk already evaluated every root action with
-            // exactly these opponent priors. Reuse it only at this frozen root;
-            // descendant posteriors require their own traversal as before.
+            // Qualification captured profile numerators at these exact
+            // ordered nodes. The view still computes its own posterior masses
+            // and never uses the qualification walk's best-response values.
             let computed;
-            let action_values = match self.root_action_values.as_deref().filter(|_| id == 0) {
-                Some(values) => values,
+            let action_values = match self
+                .profile_action_values
+                .iter()
+                .find(|entry| entry.node_id == id)
+            {
+                Some(entry) => &entry.values,
                 None => {
                     computed = n
                         .children

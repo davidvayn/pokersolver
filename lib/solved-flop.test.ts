@@ -130,54 +130,174 @@ describe.each(catalog as SpotCatalogEntry[])('pinned complete flop library: $id'
   });
 
   it('reproduces every available EV and both whole-flop information-set responses in TypeScript',()=>{
-    const cards=new Map(manifest.ranges.flat().map(([key])=>[key,spotCombo(key)]));
-    const equities=new Map<string,number>();
-    function equity(a:number,b:number,board:number[]):number {
-      const key=`${board.join(',')}|${a}|${b}`;const cached=equities.get(key);if(cached!==undefined)return cached;
-      const known=[...board,...cards.get(a)!,...cards.get(b)!];
-      const remaining=Array.from({length:52},(_,c)=>c).filter(c=>!known.includes(c));
-      let value=0,count=0;
-      const settle=(future:number[])=>{value+=Math.sign(evaluate([...board,...future,...cards.get(a)!])-evaluate([...board,...future,...cards.get(b)!]));count++;};
-      if(board.length===5)settle([]);
-      else if(board.length===4)for(const c of remaining)settle([c]);
-      else for(let i=0;i<remaining.length;i++)for(let j=i+1;j<remaining.length;j++)settle([remaining[i],remaining[j]]);
-      if(count!==(board.length===3?990:board.length===4?44:1))throw Error('runout count');
-      value/=count;equities.set(key,value);return value;
+    // Compute showdown ranks once per holding and ordered runout.
+    // Index 0 is the flop, 1..52 are turns, then ordered turn/river pairs.
+    // NaN marks a card collision, distinct from a tie at zero equity.
+    const hands = manifest.ranges.map(range => range.map(([combo]) => spotCombo(combo)));
+    const indices = manifest.ranges.map(range => new Map(range.map(([key], i) => [key, i])));
+    const [n0, n1] = hands.map(range => range.length);
+    const pairs = n0 * n1;
+    const board = manifest.input.board;
+    const deck = Array.from({length: 52}, (_, c) => c).filter(c => !board.includes(c));
+    const riverIndex = (turn: number, river: number) => 53 + 52 * turn + river;
+    const boardCount = 53 + 52 * 52;
+    const scores = hands.map(range => range.map(hole => {
+      const result = new Float64Array(boardCount).fill(NaN);
+      for (const turn of deck) for (const river of deck) {
+        if (turn === river || hole.includes(turn) || hole.includes(river)) continue;
+        const rank = evaluate([...board, turn, river, ...hole]);
+        if (!Number.isFinite(rank)) throw Error('invalid rank');
+        result[riverIndex(turn, river)] = rank;
+      }
+      return result;
+    }));
+    const equity = new Float64Array(boardCount * pairs).fill(NaN);
+    const compatible = hands.map(range => range.map(() => [] as number[]));
+    let joint = 0, deals = 0, outcomes = 0;
+    for (let i = 0; i < n0; i++) {
+      const a = hands[0][i];
+      let mass = 0;
+      for (let j = 0; j < n1; j++) {
+        const b = hands[1][j];
+        if (a.some(card => b.includes(card))) continue;
+        compatible[0][i].push(j);
+        compatible[1][j].push(i);
+        mass += manifest.ranges[1][j][1];
+        deals++;
+        const pair = i * n1 + j;
+        let sum = 0, count = 0;
+        for (const turn of deck) {
+          if (a.includes(turn) || b.includes(turn)) continue;
+          let turnSum = 0, rivers = 0;
+          for (const river of deck) {
+            if (turn === river || a.includes(river) || b.includes(river)) continue;
+            const key = riverIndex(turn, river);
+            const value = Math.sign(scores[0][i][key] - scores[1][j][key]);
+            if (!Number.isFinite(value)) throw Error('missing showdown rank');
+            equity[key * pairs + pair] = value;
+            turnSum += value;
+            rivers++;
+            if (turn < river) {
+              sum += value;
+              count++;
+            }
+          }
+          if (rivers !== 44) throw Error('turn runout count');
+          equity[(1 + turn) * pairs + pair] = turnSum / rivers;
+          outcomes += rivers;
+        }
+        if (count !== 990) throw Error('flop runout count');
+        equity[pair] = sum / count;
+      }
+      joint += manifest.ranges[0][i][1] * mass;
     }
-    let error=0,checked=0,rows=0;
-    function walk(id:number,hero:number,combo:number,opponents:Array<[number,number]>,br:boolean):number {
-      if(opponents.every(([,w])=>w===0))return 0;
-      const node=nodes.get(id)!;
-      if(node.tag<2)return opponents.reduce((s,[other,w])=>s+w*(node.tag===0?(node.actor===hero?node.investedBb[1-hero]:-node.investedBb[hero])
-        :equity(combo,other,node.board)*(node.investedBb[0]+node.investedBb[1])/2+(node.investedBb[1-hero]-node.investedBb[hero])/2),0);
-      if(node.tag===2)return node.edges.reduce((s,e)=>{
-        if(cards.get(combo)!.includes(e.card!))return s;
-        const masked:Array<[number,number]>=opponents.filter(([key])=>!cards.get(key)!.includes(e.card!)).map(([k,w])=>[k,w/(48-node.board.length)]);
-        return s+walk(e.child,hero,combo,masked,br);
-      },0);
-      const values=node.edges.map((edge,a)=>{
-        const masked:Array<[number,number]>=node.actor===hero?opponents:opponents.map(([k,w])=>[k,w===0?0:w*node.rows.find(r=>r.combo===k)!.probabilities[a]]);
-        return walk(edge.child,hero,combo,masked,br);
-      });
-      if(node.actor!==hero)return values.reduce((s,v)=>s+v,0);
-      if(br)return Math.max(...values);
-      const row=node.rows.find(r=>r.combo===combo)!,mass=opponents.reduce((s,[,w])=>s+w,0);
-      if(!row.evBb)throw Error('missing reachable EV');
-      rows++;checked+=values.length;values.forEach((v,a)=>error=Math.max(error,Math.abs(v/mass-row.evBb![a])));
-      return values.reduce((s,v,a)=>s+v*row.probabilities[a],0);
+    expect(deals).toBe(manifest.verification.compatibleDeals);
+    expect(outcomes).toBe(manifest.verification.riverOutcomes);
+
+    // One public traversal. Each hand's value includes only the other
+    // seat's reach. Never condition the maximizing action on the other hand.
+    const vectors = () => hands.map(range => new Float64Array(range.length));
+    const frame = () => ({reach: vectors(), profile: vectors(), best: vectors(), mass: vectors()});
+    const stack = [frame()];
+    let error = 0, checked = 0, rows = 0;
+    function walk(id: number, depth: number) {
+      const node = nodes.get(id)!;
+      const {reach, profile, best, mass} = stack[depth];
+      for (let p = 0; p < 2; p++) {
+        profile[p].fill(0);
+        best[p].fill(0);
+      }
+      if (node.tag < 2) {
+        const [x, y] = node.investedBb;
+        const board = node.board;
+        const offset = pairs * (board.length === 3 ? 0 : board.length === 4
+          ? 1 + board[3] : riverIndex(board[3], board[4]));
+        for (let i = 0; i < n0; i++) {
+          for (let j = 0; j < n1; j++) {
+            const e = equity[offset + i * n1 + j];
+            if (Number.isNaN(e)) continue;
+            const payoff = node.tag === 0 ? (node.actor === 0 ? y : -x) : e * (x + y) / 2 + (y - x) / 2;
+            profile[0][i] += reach[1][j] * payoff;
+            profile[1][j] -= reach[0][i] * payoff;
+          }
+        }
+        best[0].set(profile[0]);
+        best[1].set(profile[1]);
+        return;
+      }
+
+      // Reuse scratch only after consuming the previous child's values.
+      const child = stack[depth + 1] ??= frame();
+      if (node.tag === 2) {
+        for (const edge of node.edges) {
+          for (let p = 0; p < 2; p++) for (let h = 0; h < hands[p].length; h++) {
+            child.reach[p][h] = hands[p][h].includes(edge.card!) ? 0 : reach[p][h] / (48 - node.board.length);
+          }
+          walk(edge.child, depth + 1);
+          for (let p = 0; p < 2; p++) for (let h = 0; h < hands[p].length; h++) {
+            if (hands[p][h].includes(edge.card!)) continue;
+            profile[p][h] += child.profile[p][h];
+            best[p][h] += child.best[p][h];
+          }
+        }
+        return;
+      }
+
+      const actor = node.actor, other = 1 - actor;
+      for (const row of node.rows) {
+        const h = indices[actor].get(row.combo)!;
+        let total = 0;
+        for (const k of compatible[actor][h]) total += reach[other][k];
+        mass[actor][h] = total;
+        if ((total > 0) !== (row.evBb !== null)) throw Error('EV availability disagrees with reachable mass');
+        if (total > 0) rows++;
+        best[actor][h] = -Infinity;
+      }
+      for (let a = 0; a < node.edges.length; a++) {
+        child.reach[other].set(reach[other]);
+        child.reach[actor].fill(0);
+        for (const row of node.rows) {
+          const h = indices[actor].get(row.combo)!;
+          child.reach[actor][h] = reach[actor][h] * row.probabilities[a];
+        }
+        walk(node.edges[a].child, depth + 1);
+        for (let k = 0; k < hands[other].length; k++) {
+          profile[other][k] += child.profile[other][k];
+          best[other][k] += child.best[other][k];
+        }
+        for (const row of node.rows) {
+          const h = indices[actor].get(row.combo)!;
+          const value = child.profile[actor][h];
+          profile[actor][h] += value * row.probabilities[a];
+          best[actor][h] = Math.max(best[actor][h], child.best[actor][h]);
+          if (mass[actor][h] > 0) {
+            checked++;
+            error = Math.max(error, Math.abs(value / mass[actor][h] - row.evBb![a]));
+          }
+        }
+      }
     }
-    const profile=[0,0],best=[0,0];let joint=0;
-    for(let p=0;p<2;p++)for(const [combo,w]of manifest.ranges[p]){
-      const opponents=manifest.ranges[1-p].filter(([key])=>!cards.get(combo)!.some(c=>cards.get(key)!.includes(c)));
-      if(p===0)joint+=w*opponents.reduce((s,[,w])=>s+w,0);
-      profile[p]+=w*walk(manifest.root,p,combo,opponents,false);best[p]+=w*walk(manifest.root,p,combo,opponents,true);
-    }
+    for (let p = 0; p < 2; p++) stack[0].reach[p].set(manifest.ranges[p].map(([,w]) => w));
+    walk(manifest.root, 0);
+    const total = (values: Float64Array, p: number) =>
+      values.reduce((sum, value, h) => sum + manifest.ranges[p][h][1] * value, 0);
+    const profile = stack[0].profile.map(total);
+    const best = stack[0].best.map(total);
     for(let p=0;p<2;p++){
       expect(profile[p]/joint).toBeCloseTo(manifest.verification.profileValueBb[p],8);
       expect(best[p]/joint).toBeCloseTo(manifest.verification.bestResponseValueBb[p],8);
     }
-    const available=[...nodes.values()].flatMap(n=>n.rows.filter(r=>r.evBb!==null));
-    expect(rows).toBe(available.length);expect(checked).toBe(available.reduce((s,r)=>s+r.evBb!.length,0));
+    // Count the exported rows independently of the traversal without
+    // materializing another array of millions of row references.
+    let available = 0, actions = 0;
+    for (const node of nodes.values()) for (const row of node.rows) {
+      if (row.evBb !== null) {
+        available++;
+        actions += row.evBb.length;
+      }
+    }
+    expect(rows).toBe(available);
+    expect(checked).toBe(actions);
     expect(error).toBeLessThan(.0001);expect((best[0]+best[1]-profile[0]-profile[1])/joint).toBeLessThan(.05);
   },120_000);
 

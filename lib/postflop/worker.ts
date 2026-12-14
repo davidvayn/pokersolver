@@ -1,9 +1,10 @@
 import * as portable from './pkg/postflop_core.js';
 import { chooseSolverPlan, decodeSolverPlan } from './backend';
-import type { RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
+import type { CoreReply, CoreRequest, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 import { shouldCheckPolicy } from './quality';
+import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
 // replacement or unmount, including during synchronous WASM preparation/checks.
@@ -54,11 +55,11 @@ function advance() {
     }
     channel.port2.postMessage(null);
   } catch (error) {
-    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error) });
+    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: error instanceof Error ? error.message : String(error) });
     session?.free(); session = null;
   }
 }
-self.onmessage = async (event: MessageEvent<RiverRequest>) => {
+self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
   const request = event.data;
   if (request.schemaVersion !== 1) return;
   if (request.kind === 'view') {
@@ -70,11 +71,11 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
       lastDecision = view.state.phase === 'decision' ? view : review!;
       send({ schemaVersion: 1, kind: 'view', jobId, gameKey: gameKey!, requestId: request.requestId, view, review });
     } catch (error) {
-      send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error), requestId: request.requestId });
+      send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: error instanceof Error ? error.message : String(error), requestId: request.requestId });
     }
     return;
   }
-  if (request.kind !== 'start' || session || jobId) return;
+  if ((request.kind !== 'start' && request.kind !== 'preview') || session || jobId) return;
   jobId = request.jobId; started = performance.now();
   try {
     let mark = performance.now(); const wasm = await portable.default(); memory = wasm.memory;
@@ -85,6 +86,16 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]));
     const plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
       request.game.board.length, shared, self.navigator.hardwareConcurrency);
+    if (request.kind === 'preview') {
+      // No thread pool or policy allocation. A solve always runs its own check.
+      const inspect: CoreRequest = { schemaVersion: 1, op: 'inspect', game: request.game };
+      const reply: CoreReply = JSON.parse(portable.postflop_request(JSON.stringify(inspect)));
+      if (!reply.ok) throw new Error(reply.error.message);
+      if (reply.result.gameKey !== plan.gameKey) throw new Error('Preview action list belongs to another game');
+      const rootActions = reply.result.actions;
+      self.postMessage({ schemaVersion: 1, kind: 'plan', jobId, plan, rootActions } satisfies PreviewReply);
+      return;
+    }
     largeTree = plan.comboActionCellsUpperBound >= 5_000_000;
     phases.preparationMs += performance.now() - mark;
     if (plan.workerThreads) {
@@ -109,7 +120,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest>) => {
     send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });
     channel.port2.postMessage(null);
   } catch (error) {
-    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: String(error) });
+    send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: error instanceof Error ? error.message : String(error) });
     session?.free(); session = null;
   }
 };

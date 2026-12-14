@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-12. This describes what exists;
+Last reconciled with the checked-in code on 2026-12-14. This describes what exists and
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -23,6 +23,16 @@ from this setting.
 The [2026-12-08 timing receipt](../../data/postflop/interactive-speed-2026-12-08.json)
 records the measured trade-off and retains all 24 input cases, including refusals
 and the remaining slow monotone turn.
+
+The [betting menu study](fast-postflop-2026-12-13.md) adds three opt-in
+action trees independent of quality. Custom remains the default. A disposable
+worker previews the legal opening actions and planned working memory. Editing
+the tree invalidates the strategy. Qualification also retains up to 512 KiB
+of immediate decision action values for the frozen policy. Chance arrivals
+and deeper uncached decisions still use the full view evaluator.
+The [deep-turn river-size study](river-sizes-2026-12-14.md) found that no
+single added river wager consistently met both omitted-action screens across
+the tested boards. The public menus remain unchanged.
 
 The [exact execution follow-up](../../data/postflop/exact-speed-reconstruction-2026-12-08.json)
 adds structural-zero blocker proofs and reuse of root action EVs from the same
@@ -80,11 +90,23 @@ now passes every quality/safety gate on that paired flop twice, with identical
 0.007414bb NashConv and frozen recipe. It takes 96.72/100.09s, so the earlier
 90s allowance and browser latency goal are not passed. The same frozen settings
 pass NashConv on three preselected fresh flops; two pass every safety gate.
-The high-card rainbow flop still fails recovery gadget/CFV-excess checks despite
+With DCFR recovery the high-card rainbow flop fails gadget/CFV-excess checks despite
 essentially exact training-child responses. This separates a remaining recovery
 blocker from trunk convergence; it does not certify general safety or serving.
 All thresholds/caps, the existing public backend and accepted artifacts remain
 unchanged. Native pilot fixture additions affect no portable WASM source.
+
+The [December 14 native recovery study](cfrd-recovery-2026-12-14.md) reproduces
+the four gadget misses and 58 per-hand misses on that exact frozen trunk.
+Checked sequence-form recovery clears both sets of failures. An independent
+traversal verifies both seats, all 245 cuts and the resulting 0.008685bb
+NashConv. Bounded reuse of river geometry and payoffs cuts the complete
+high-card process from 93.39s to 58.25s. Dense DCFR takes 0.62s on the
+same game and remains the solver for games that fit.
+The [native child reuse follow-up](cfrd-recovery-2026-12-14.md#reusing-identical-river-solves)
+reuses checked results only on exact reach and payoff matches. It reproduced
+all nine frozen strategies and reduced the high-card process to 7.29s.
+Three of five small flops still took over ten seconds.
 
 ## Distinct strategy paths
 

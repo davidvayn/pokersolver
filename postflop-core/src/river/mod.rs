@@ -105,7 +105,7 @@ pub struct RiverSolve {
     iterations: u32,
     estimate: u64,
     snapshot: Option<Snapshot>,
-    root_action_values: Option<Vec<Vec<f64>>>,
+    profile_action_values: Vec<scratch::ProfileActionValues>,
     options: SolveOptions,
     geometry_nodes: u64,
     scratch: Vec<scratch::Frame>,
@@ -226,7 +226,7 @@ impl RiverSolve {
             iterations: 0,
             estimate,
             snapshot: None,
-            root_action_values: None,
+            profile_action_values: Vec::new(),
             options,
             geometry_nodes: census.visited_histories,
             scratch,
@@ -290,7 +290,7 @@ impl RiverSolve {
             ));
         }
         self.snapshot = None;
-        self.root_action_values = None;
+        self.profile_action_values.clear();
         let mut scratch = std::mem::take(&mut self.scratch);
         let mut value = vec![0.0; self.game.spec.ranges.iter().map(Vec::len).max().unwrap()];
         let priors = [self.priors(0), self.priors(1)];
@@ -467,6 +467,10 @@ impl RiverSolve {
                 b.fill(f64::NEG_INFINITY);
             }
         }
+        let mut capture = frame
+            .action_values
+            .iter_mut()
+            .find(|entry| entry.node_id == id);
         for (a, &child) in n.children.iter().enumerate() {
             if actor == p {
                 self.evaluate_into(
@@ -500,8 +504,8 @@ impl RiverSolve {
                     parallel.as_deref_mut(),
                 );
             }
-            if let Some(actions) = frame.root_action_values.as_mut() {
-                actions[a].copy_from_slice(child_value);
+            if let Some(entry) = capture.as_deref_mut() {
+                entry.values[a].copy_from_slice(child_value);
             }
             for h in 0..value.len() {
                 value[h] += child_value[h]
@@ -523,6 +527,13 @@ impl RiverSolve {
         }
     }
     pub fn check(&mut self) -> Result<Snapshot, CoreError> {
+        self.check_with_successor_budget(layout::SUCCESSOR_CAPTURE_BYTES)
+    }
+
+    fn check_with_successor_budget(
+        &mut self,
+        mut successor_bytes: usize,
+    ) -> Result<Snapshot, CoreError> {
         if self.iterations == 0 {
             return Err(invalid("unfinished", "no trained average policy exists"));
         }
@@ -530,8 +541,9 @@ impl RiverSolve {
         let mut br = [0.0; 2];
         let mut residual = 0.0f64;
         // Failed checks must never expose a cache belonging to another policy.
-        self.root_action_values = None;
-        let mut root_action_values = None;
+        self.profile_action_values.clear();
+        let mut captured_values = Vec::new();
+        let root = &self.nodes[0];
         let mut workers = std::mem::take(&mut self.parallel_scratch);
         for p in 0..2 {
             let prior = self.priors(p);
@@ -542,9 +554,37 @@ impl RiverSolve {
             let mut v = vec![0.0; prior.len()];
             let mut b = vec![0.0; prior.len()];
             let mut scratch = scratch::evaluation(&self.scratch, !workers.is_empty());
-            if self.nodes[0].state.to_act == Some(p as u8) {
-                scratch[0].root_action_values =
-                    Some(vec![vec![0.0; prior.len()]; self.nodes[0].actions.len()]);
+            if root.state.to_act == Some(p as u8) {
+                scratch[0]
+                    .action_values
+                    .push(scratch::ProfileActionValues::new(
+                        0,
+                        root.actions.len(),
+                        prior.len(),
+                    ));
+            }
+            // Every node has one ordered path in this frozen game. Before any
+            // public card is dealt, the child actor's pass has the same
+            // opponent reach as a view replaying that one root action. A
+            // chance edge would change this scale and is deliberately uncached.
+            for &child_id in &root.children {
+                let child = &self.nodes[child_id];
+                if child.state.to_act != Some(p as u8) || child.context != root.context {
+                    continue;
+                }
+                let count = child.actions.len();
+                if let Some(remaining) = successor_bytes
+                    .checked_sub(scratch::ProfileActionValues::bytes(count, prior.len()))
+                {
+                    successor_bytes = remaining;
+                    scratch[1]
+                        .action_values
+                        .push(scratch::ProfileActionValues::new(
+                            child_id,
+                            count,
+                            prior.len(),
+                        ));
+                }
             }
             self.evaluate_into(
                 0,
@@ -563,8 +603,8 @@ impl RiverSolve {
                 v.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
             br[p] =
                 b.iter().zip(&prior).map(|(v, w)| v * w).sum::<f64>() / self.game.compatible_mass;
-            if let Some(values) = scratch[0].root_action_values.take() {
-                root_action_values = Some(values);
+            for frame in scratch.iter_mut().take(2) {
+                captured_values.append(&mut frame.action_values);
             }
         }
         self.parallel_scratch = workers;
@@ -657,7 +697,9 @@ impl RiverSolve {
                 qualified: nash <= target,
             },
         };
-        self.root_action_values = root_action_values;
+        if snapshot.quality.qualified {
+            self.profile_action_values = captured_values;
+        }
         self.snapshot = Some(snapshot.clone());
         Ok(snapshot)
     }
@@ -710,7 +752,7 @@ mod tests {
                     },
                 )
                 .unwrap();
-                assert!(solve.root_action_values.is_none());
+                assert!(solve.profile_action_values.is_empty());
                 let snapshot = (0..32)
                     .find_map(|_| {
                         solve.step(64).unwrap();
@@ -719,7 +761,12 @@ mod tests {
                     })
                     .expect("small root fixture must qualify");
                 let root = &solve.nodes[0];
-                let cached = solve.root_action_values.as_ref().unwrap();
+                let cached = &solve
+                    .profile_action_values
+                    .iter()
+                    .find(|entry| entry.node_id == 0)
+                    .unwrap()
+                    .values;
                 assert_eq!(cached.len(), root.actions.len());
                 for (values, &child) in cached.iter().zip(&root.children) {
                     let original =
@@ -731,18 +778,196 @@ mod tests {
                 }
                 let cached_view =
                     serde_json::to_value(solve.view(&snapshot.strategy_key, &[]).unwrap()).unwrap();
-                solve.root_action_values = None;
+                solve.profile_action_values.clear();
                 let uncached_view =
                     serde_json::to_value(solve.view(&snapshot.strategy_key, &[]).unwrap()).unwrap();
                 assert_eq!(cached_view, uncached_view);
                 let checked = solve.check().unwrap();
                 assert_eq!(checked.strategy_key, snapshot.strategy_key);
-                assert!(solve.root_action_values.is_some());
+                assert!(!solve.profile_action_values.is_empty());
                 solve.step(1).unwrap();
-                assert!(solve.root_action_values.is_none());
+                assert!(solve.profile_action_values.is_empty());
                 assert!(solve.view(&snapshot.strategy_key, &[]).is_err());
             }
         }
+    }
+
+    fn successor_view_fixture() -> GameSpec {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.board.truncate(4);
+        spec.stacks = [4_500, 4_500];
+        spec.betting.max_raises = Some(1);
+        for street in &mut spec.betting.streets[1..] {
+            street.bets = std::array::from_fn(|_| vec![crate::rules::Size::To { chips: 1_000 }]);
+            street.raises = std::array::from_fn(|_| vec![crate::rules::Size::To { chips: 2_500 }]);
+        }
+        spec.ranges = std::array::from_fn(|p| {
+            (25 + p as u8..=38 + p as u8)
+                .map(|high| crate::game::ComboWeight {
+                    combo_key: crate::cards::Combo::new(high, high - 1).key() as u16,
+                    weight: (high - 23) as f64 / 16.0,
+                })
+                .collect()
+        });
+        spec
+    }
+
+    fn successor_view_audit() -> Vec<String> {
+        let mut solve = RiverSolve::new(
+            successor_view_fixture(),
+            SolveOptions {
+                target_pot_fraction: 0.02,
+                ..SolveOptions::default()
+            },
+        )
+        .unwrap();
+        let snapshot = (0..8)
+            .find_map(|_| {
+                solve.step(64).unwrap();
+                let checked = solve.check().unwrap();
+                checked.quality.qualified.then_some(checked)
+            })
+            .expect("weighted turn fixture must qualify");
+        let view =
+            |solve: &RiverSolve, path: &[String]| solve.view(&snapshot.strategy_key, path).unwrap();
+        let path = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        let chance_path = path(&["check", "check"]);
+        let chance = view(&solve, &chance_path);
+        let river_paths: Vec<_> = [24, 25]
+            .iter()
+            .map(|card| {
+                assert!(chance.chance_cards.iter().any(|entry| entry.card == *card));
+                let mut path = chance_path.clone();
+                path.push(format!("card:{card}"));
+                path
+            })
+            .collect();
+        let mut paths = vec![
+            vec![],
+            path(&["check"]),
+            path(&["wager:1000"]),
+            path(&["wager:4500"]),
+            path(&["wager:1000", "wager:2500"]),
+            path(&["wager:1000", "fold"]),
+            chance_path,
+        ];
+        paths.extend(river_paths);
+        let cached_ids: Vec<_> = solve
+            .profile_action_values
+            .iter()
+            .map(|e| e.node_id)
+            .collect();
+        for path in &paths[..4] {
+            assert!(cached_ids.contains(&view(&solve, path).node_id));
+        }
+        for path in &paths[4..] {
+            assert!(!cached_ids.contains(&view(&solve, path).node_id));
+        }
+        assert_ne!(
+            view(&solve, &paths[7]).rows.len(),
+            view(&solve, &paths[8]).rows.len()
+        );
+        let render = |engine: &RiverSolve| {
+            paths
+                .iter()
+                .map(|path| serde_json::to_string(&view(engine, path)).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let cached = render(&solve);
+        let first = view(&solve, &paths[1]);
+        let budget = scratch::ProfileActionValues::bytes(first.actions.len(), first.rows.len());
+        let expected_snapshot = serde_json::to_string(&snapshot).unwrap();
+        for (budget, cache_size) in [(budget, 2), (0, 1)] {
+            let checked = solve.check_with_successor_budget(budget).unwrap();
+            assert_eq!(solve.profile_action_values.len(), cache_size);
+            assert_eq!(serde_json::to_string(&checked).unwrap(), expected_snapshot);
+            assert_eq!(render(&solve), cached);
+        }
+        let mut audited = vec![expected_snapshot];
+        audited.extend(cached);
+        audited
+    }
+
+    #[test]
+    fn successor_profile_values_match_uncached_views_with_blockers_and_a_byte_limit() {
+        successor_view_audit();
+    }
+
+    #[cfg(feature = "parallel")]
+    #[test]
+    fn successor_profile_values_match_across_serial_four_and_eight_chance_lanes() {
+        let audit = |threads| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(successor_view_audit)
+        };
+        let serial = audit(1);
+        for threads in [3, 7] {
+            let mut actual = audit(threads);
+            let mut expected: serde_json::Value = serde_json::from_str(&serial[0]).unwrap();
+            let projected: serde_json::Value = serde_json::from_str(&actual[0]).unwrap();
+            assert!(
+                projected["estimatedPeakBytes"].as_u64() > expected["estimatedPeakBytes"].as_u64()
+            );
+            expected["estimatedPeakBytes"] = projected["estimatedPeakBytes"].clone();
+            assert_eq!(projected, expected);
+            assert_eq!(actual.split_off(1), serial[1..]);
+        }
+    }
+
+    #[test]
+    fn successor_profile_values_keep_zero_reach_counterfactuals_unavailable() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.stacks = [1_000, 1_000];
+        let mut solve = RiverSolve::new(spec, SolveOptions::default()).unwrap();
+        solve.step(1).unwrap();
+        // On this board OOP's lone hand wins at showdown. Its pure all-in
+        // and IP's fold are an equilibrium if OOP also calls after check/bet.
+        solve.average.fill(0.0);
+        for (id, n) in solve.nodes.iter().enumerate() {
+            let Some(actor) = n.state.to_act else {
+                continue;
+            };
+            let kind = match (id, actor, n.state.street_bets) {
+                (0, ..) => "bet",
+                (_, 0, _) => "call",
+                (_, _, [0, 0]) => "check",
+                _ => "fold",
+            };
+            let a = n
+                .actions
+                .iter()
+                .position(|action| action.kind == kind)
+                .unwrap();
+            solve.average[n.offset + a] = 1.0;
+        }
+        let snapshot = solve.check().unwrap();
+        assert!(snapshot.quality.qualified);
+        let path = ["check".to_owned()];
+        let cached = solve.view(&snapshot.strategy_key, &path).unwrap();
+        assert!(solve
+            .profile_action_values
+            .iter()
+            .any(|entry| entry.node_id == cached.node_id));
+        assert!(cached.zero_reach);
+        assert!(!cached.rows.is_empty());
+        assert!(cached.rows.iter().all(|row| row.posterior_weight == 0.0
+            && row.action_ev_bb.iter().all(Option::is_none)
+            && row.policy_ev_bb.is_none()));
+        solve.profile_action_values.clear();
+        let uncached = solve.view(&snapshot.strategy_key, &path).unwrap();
+        assert_eq!(
+            serde_json::to_string(&cached).unwrap(),
+            serde_json::to_string(&uncached).unwrap()
+        );
     }
     #[test]
     fn interactive_tolerance_does_not_change_the_frozen_policy_or_core_default() {

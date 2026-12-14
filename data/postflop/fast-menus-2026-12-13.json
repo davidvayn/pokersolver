@@ -1,0 +1,3283 @@
+{
+  "schema": "fast-postflop-menus-v1",
+  "recordedAt": "2026-12-13",
+  "revision": "20a08c6c6328bdedc15d3616614a83cfda81285e",
+  "changes": "Working tree on fast-postflop. Hashes below identify inputs and artifacts.",
+  "device": "Apple M5, 16 GiB, macOS arm64, muted headless Chrome",
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "hardwareConcurrency": 10,
+  "baselineBinarySha256": {
+    "lib/postflop/pkg/postflop_core_bg.wasm": "a0748071aee863c21a1e6b87c38b3c2adf6d0e58762331601fdd5992b76d00f3",
+    "lib/postflop/pkg-threaded/postflop_core_bg.wasm": "ed40f3e6f658a0cd7b22c92fa18f18d06b64c578be73a2a910f057b6f6f2a269"
+  },
+  "workspaceSha256": {
+    "lib/postflop/menus.ts": "532735fa6e69752c9dd601ccd6681e90fb35c92b2ceffa76d2cd3317040bf745",
+    "lib/postflop/menu-audit.test.ts": "b4643a9e426f1805a4288deafb1c6970dd8b5cbfcdf99a8cc8260f12dfdc352d",
+    "lib/postflop/quality.ts": "7f3ebce1295f77285552f057b30ef1bf70814957c0bc511e995a98d8a8a3e8cd",
+    "lib/postflop/worker.ts": "b58b23ee0f9a2023dc20869760c66297fb945de3635b1a3f846cf306503c78c3",
+    "lib/postflop/preview.ts": "79320747e6a57bfbd449397b537d3bb7a8704fd0bbd54a0f5a67c6768eb71cff",
+    "lib/postflop/backend.ts": "bcff7fb82d2f79bf2480e95a228962cf3ebdbbf710ae13229da211085702df1d",
+    "lib/postflop/study.ts": "831126fcf522785365489933824012201bd0df3fc0e9af40bf18c983e262cad1",
+    "lib/postflop/client.ts": "1ef3d567f31deedd974d8e38caaccdef294ab63c8ed00b34a0669dfe112cbb16",
+    "lib/postflop/session.ts": "5e43165b3e08f2fdafc70af7321cd0b361b997fcaa8e0402c0c7d8a726fc4197",
+    "lib/postflop/protocol.ts": "e32a59ba99a008daa0ff33bf046a58256f750894907b3146813090ef492c1b67",
+    "lib/postflop/pkg/manifest.json": "2df82782db436d960ca83865f98c0d83b377309c7041f8631c500c712813d229",
+    "lib/postflop/pkg-threaded/manifest.json": "6d5fcdfe2364a4c093184d341e843629b4556f154bce003fee253fcd24018992",
+    "lib/postflop/pkg/postflop_core_bg.wasm": "3bdc22e661e477090ad4842d33a767b110295770e40bcae6e2f1f47d845f6f64",
+    "lib/postflop/pkg-threaded/postflop_core_bg.wasm": "c6fe5f0818960f488ef4b1586859e9f3226e513798a1629035cff84c25e87572",
+    "scripts/postflop/menu-benchmark.js": "fa48180a45eaded15d7d37c6f2d1f53dd3e85afc7f64b552dbdbba4bd1d3145a",
+    "scripts/postflop/browser-benchmark.js": "e6040fce5914e27b5873a66075a609002ad253b7aa14c28cefb310e1fb160638",
+    "postflop-core/examples/betting_menu_audit.rs": "9888b041b16c82cafbdc0acac9c046262f057dc938d71b2b01ba9d6e7cd8838b",
+    "postflop-core/examples/support/menu_response.rs": "2647fbce9c88463604f8704d81a324c1390c8f085d3d3c7390e4c020e39d7ac9",
+    "postflop-core/examples/support/menu_response_tests.rs": "68ab768844d52a1c4cb0f1ab016b5ead78d6068bf5fe08517e26a9290996ef74",
+    "data/postflop/benchmark-v1.json": "35874dd46b5223925e767021110667d3d6fbe684a7092caf5212c22edd07f67f",
+    "components/solver/RiverWorkspace.tsx": "b5eb265dd7126ebd1609fe836cf559dfd63873db18329e535ccd22824d6f9868",
+    "scripts/postflop/menu-screen.mjs": "09b2e42bd2283f9becabde07c22fbda85808f75180ab9d18ca6157f22d4cc440"
+  },
+  "raw": {
+    "file": "fast-menus-2026-12-13.raw.json.gz",
+    "sha256": "a488da67987a239bd54bb4ff6fe1656de51ac0aa3784ad71fc21d9b6a13a71c1",
+    "contents": [
+      "demo-frames",
+      "turn-frames",
+      "paired",
+      "baseline",
+      "cold",
+      "screen",
+      "repeated",
+      "rss",
+      "ui",
+      "audit",
+      "audit-0.005",
+      "audit-0.02",
+      "plans",
+      "rssprobe"
+    ]
+  },
+  "workingBudgetBytes": 2000000000,
+  "projectedFits": {
+    "wide": 20,
+    "root": 20,
+    "raise": 20,
+    "original": 18
+  },
+  "projectedCasesPerMenu": 24,
+  "projectionUnchanged": true,
+  "timing": "Foreground fresh worker through qualified delivery. Separate first and repeat Check include profile EVs. Single observations are probes. Nearest-rank quantiles over qualified foreground deliveries, Wilson intervals over all attempts. Timeouts, failures and refusals count as misses. A 30-run empirical result is not a population guarantee.",
+  "batches": {
+    "baseline": {
+      "limitMs": 13000,
+      "workerUrl": "baseline build",
+      "groups": [
+        {
+          "id": "river-rainbow/original",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 19.34,
+            "p90": 19.34,
+            "max": 19.34
+          },
+          "firstCheckMs": {
+            "p50": 0.495,
+            "p90": 0.495,
+            "max": 0.495
+          },
+          "repeatCheckMs": {
+            "p50": 0.16,
+            "p90": 0.16,
+            "max": 0.16
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 244676,
+            "wasmMemoryBytes": 1376256
+          },
+          "strategyKey": "990a0e76791e60e7d3747249f29d71ebf2075c024a3e61588dd133f311bd1bac",
+          "updates": 64,
+          "nashConvPercentPot": 1.194762694191115
+        },
+        {
+          "id": "flop-connected/wide",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 6395.585,
+            "p90": 6395.585,
+            "max": 6395.585
+          },
+          "firstCheckMs": {
+            "p50": 466.365,
+            "p90": 466.365,
+            "max": 466.365
+          },
+          "repeatCheckMs": {
+            "p50": 0.225,
+            "p90": 0.225,
+            "max": 0.225
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 680914916,
+            "wasmMemoryBytes": 682557440
+          },
+          "strategyKey": "c86c7587a34228521902c520812f57dbb1daf2e68b555d84d62ab48d146614d1",
+          "updates": 12,
+          "nashConvPercentPot": 1.2481122838000402
+        },
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 3922.875,
+            "p90": 3922.875,
+            "max": 3922.875
+          },
+          "firstCheckMs": {
+            "p50": 205.27,
+            "p90": 205.27,
+            "max": 205.27
+          },
+          "repeatCheckMs": {
+            "p50": 0.15,
+            "p90": 0.15,
+            "max": 0.15
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799746,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "b85ff48af34b1afdaae98e886b87f039b088469f9dfd3ddd42ab21cedd4f444c",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502
+        },
+        {
+          "id": "turn-two-tone/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 3358.565,
+            "p90": 3358.565,
+            "max": 3358.565
+          },
+          "firstCheckMs": {
+            "p50": 21.88,
+            "p90": 21.88,
+            "max": 21.88
+          },
+          "repeatCheckMs": {
+            "p50": 1.99,
+            "p90": 1.99,
+            "max": 1.99
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 73863629,
+            "wasmMemoryBytes": 75104256
+          },
+          "strategyKey": "4be4c0621f41d0ecdb80a7f301080041d421d6f0bf999c261624fed73ac167b5",
+          "updates": 64,
+          "nashConvPercentPot": 1.3140670770901752
+        },
+        {
+          "id": "turn-monotone/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 8694.01,
+            "p90": 8694.01,
+            "max": 8694.01
+          },
+          "firstCheckMs": {
+            "p50": 25.17,
+            "p90": 25.17,
+            "max": 25.17
+          },
+          "repeatCheckMs": {
+            "p50": 1.6,
+            "p90": 1.6,
+            "max": 1.6
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 118240327,
+            "wasmMemoryBytes": 119537664
+          },
+          "strategyKey": "00834ffa69c0f1e3aebb63a59991514f267e63bd03ac6c48a03db8d061b52907",
+          "updates": 160,
+          "nashConvPercentPot": 1.5464566424220472
+        }
+      ]
+    },
+    "cold": {
+      "limitMs": 15000,
+      "workerUrl": "http://127.0.0.1:31973/_next/static/chunks/8665.f2367176e4f2cc04.js",
+      "groups": [
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 11007.05,
+            "p90": 11007.05,
+            "max": 11007.05
+          },
+          "firstCheckMs": {
+            "p50": 1.91,
+            "p90": 1.91,
+            "max": 1.91
+          },
+          "repeatCheckMs": {
+            "p50": 0.87,
+            "p90": 0.87,
+            "max": 0.87
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799810,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "b85ff48af34b1afdaae98e886b87f039b088469f9dfd3ddd42ab21cedd4f444c",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502
+        }
+      ]
+    },
+    "screen": {
+      "limitMs": 15000,
+      "workerUrl": "http://127.0.0.1:31973/_next/static/chunks/8665.f2367176e4f2cc04.js",
+      "groups": [
+        {
+          "id": "river-rainbow/original",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 71.03,
+            "p90": 71.03,
+            "max": 71.03
+          },
+          "firstCheckMs": {
+            "p50": 2.075,
+            "p90": 2.075,
+            "max": 2.075
+          },
+          "repeatCheckMs": {
+            "p50": 0.815,
+            "p90": 0.815,
+            "max": 0.815
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 266172,
+            "wasmMemoryBytes": 1441792
+          },
+          "strategyKey": "990a0e76791e60e7d3747249f29d71ebf2075c024a3e61588dd133f311bd1bac",
+          "updates": 64,
+          "nashConvPercentPot": 1.194762694191115
+        },
+        {
+          "id": "river-rainbow/original",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 75.085,
+            "p90": 75.085,
+            "max": 75.085
+          },
+          "firstCheckMs": {
+            "p50": 1,
+            "p90": 1,
+            "max": 1
+          },
+          "repeatCheckMs": {
+            "p50": 0.875,
+            "p90": 0.875,
+            "max": 0.875
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 266172,
+            "wasmMemoryBytes": 1441792
+          },
+          "strategyKey": "eb2f4539f021b516556ce44ca00c6c4c6a87f27d2aceed22c5f4ec6036bde426",
+          "updates": 128,
+          "nashConvPercentPot": 0.37752389716979584
+        },
+        {
+          "id": "flop-connected/wide",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-connected/wide",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 14172.675,
+            "p90": 14172.675,
+            "max": 14172.675
+          },
+          "firstCheckMs": {
+            "p50": 1.025,
+            "p90": 1.025,
+            "max": 1.025
+          },
+          "repeatCheckMs": {
+            "p50": 0.71,
+            "p90": 0.71,
+            "max": 0.71
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 680914980,
+            "wasmMemoryBytes": 682557440
+          },
+          "strategyKey": "c86c7587a34228521902c520812f57dbb1daf2e68b555d84d62ab48d146614d1",
+          "updates": 12,
+          "nashConvPercentPot": 1.2481122838000402
+        },
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 9081.35,
+            "p90": 9081.35,
+            "max": 9081.35
+          },
+          "firstCheckMs": {
+            "p50": 2.985,
+            "p90": 2.985,
+            "max": 2.985
+          },
+          "repeatCheckMs": {
+            "p50": 0.8,
+            "p90": 0.8,
+            "max": 0.8
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799810,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "b85ff48af34b1afdaae98e886b87f039b088469f9dfd3ddd42ab21cedd4f444c",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502
+        },
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 14234.485,
+            "p90": 14234.485,
+            "max": 14234.485
+          },
+          "firstCheckMs": {
+            "p50": 1.37,
+            "p90": 1.37,
+            "max": 1.37
+          },
+          "repeatCheckMs": {
+            "p50": 0.51,
+            "p90": 0.51,
+            "max": 0.51
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469800570,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "ef752c10cbe9b011c37c4aebca799feea8c6bd2e313075c3ebab6c9edbd020c8",
+          "updates": 16,
+          "nashConvPercentPot": 0.2666306685305102
+        },
+        {
+          "id": "flop-connected/root",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 14006.405,
+            "p90": 14006.405,
+            "max": 14006.405
+          },
+          "firstCheckMs": {
+            "p50": 2.165,
+            "p90": 2.165,
+            "max": 2.165
+          },
+          "repeatCheckMs": {
+            "p50": 8.125,
+            "p90": 8.125,
+            "max": 8.125
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469800442,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "d70b253a1280ce9d8fd17ddf39c6be3dce7eb447d6a19a93f0a2f9f1c5012f19",
+          "updates": 16,
+          "nashConvPercentPot": 0.2666306685305102
+        },
+        {
+          "id": "flop-connected/root",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 9070.44,
+            "p90": 9070.44,
+            "max": 9070.44
+          },
+          "firstCheckMs": {
+            "p50": 1.13,
+            "p90": 1.13,
+            "max": 1.13
+          },
+          "repeatCheckMs": {
+            "p50": 0.805,
+            "p90": 0.805,
+            "max": 0.805
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799682,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "86b25fad13aa0358790e740dfcc1c4bd1e5298362d72383c473762161ba3f27a",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502
+        },
+        {
+          "id": "flop-connected/original",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 13362.005,
+            "p90": 13362.005,
+            "max": 13362.005
+          },
+          "firstCheckMs": {
+            "p50": 0.33,
+            "p90": 0.33,
+            "max": 0.33
+          },
+          "repeatCheckMs": {
+            "p50": 0.16,
+            "p90": 0.16,
+            "max": 0.16
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 1401973572,
+            "wasmMemoryBytes": 1403846656
+          },
+          "strategyKey": "4e6a86aa5053e62386ff1e4f04cd9439e8a15a2505e53962660e12fec3f0dd51",
+          "updates": 12,
+          "nashConvPercentPot": 1.7964697095709
+        },
+        {
+          "id": "flop-connected/original",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "turn-rainbow/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 1292.565,
+            "p90": 1292.565,
+            "max": 1292.565
+          },
+          "firstCheckMs": {
+            "p50": 0.37,
+            "p90": 0.37,
+            "max": 0.37
+          },
+          "repeatCheckMs": {
+            "p50": 0.21,
+            "p90": 0.21,
+            "max": 0.21
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 16510682,
+            "wasmMemoryBytes": 17760256
+          },
+          "strategyKey": "54fc2aee85bf62217d956e74fa3e53eda5738fe771c743eeabef4bd0b943409f",
+          "updates": 192,
+          "nashConvPercentPot": 0.4117286163179301
+        },
+        {
+          "id": "turn-rainbow/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 578.365,
+            "p90": 578.365,
+            "max": 578.365
+          },
+          "firstCheckMs": {
+            "p50": 0.325,
+            "p90": 0.325,
+            "max": 0.325
+          },
+          "repeatCheckMs": {
+            "p50": 0.18,
+            "p90": 0.18,
+            "max": 0.18
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 16510682,
+            "wasmMemoryBytes": 17760256
+          },
+          "strategyKey": "84f7285e92e818c37d7b022a7e9727c07d619be246cd8170bfe1607718b19a4f",
+          "updates": 96,
+          "nashConvPercentPot": 1.6381644081588098
+        },
+        {
+          "id": "turn-two-tone/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 2729.755,
+            "p90": 2729.755,
+            "max": 2729.755
+          },
+          "firstCheckMs": {
+            "p50": 1.5,
+            "p90": 1.5,
+            "max": 1.5
+          },
+          "repeatCheckMs": {
+            "p50": 0.925,
+            "p90": 0.925,
+            "max": 0.925
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 74008397,
+            "wasmMemoryBytes": 75235328
+          },
+          "strategyKey": "4be4c0621f41d0ecdb80a7f301080041d421d6f0bf999c261624fed73ac167b5",
+          "updates": 64,
+          "nashConvPercentPot": 1.3140670770901752
+        },
+        {
+          "id": "turn-two-tone/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 5234.59,
+            "p90": 5234.59,
+            "max": 5234.59
+          },
+          "firstCheckMs": {
+            "p50": 1.53,
+            "p90": 1.53,
+            "max": 1.53
+          },
+          "repeatCheckMs": {
+            "p50": 1.295,
+            "p90": 1.295,
+            "max": 1.295
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 74008397,
+            "wasmMemoryBytes": 75235328
+          },
+          "strategyKey": "c9892c0e42c7f54ae3824d199472d72f099d55f5bdcfad452ed360cda0675e27",
+          "updates": 128,
+          "nashConvPercentPot": 0.3705615769776016
+        },
+        {
+          "id": "turn-two-tone/wide",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 6983.11,
+            "p90": 6983.11,
+            "max": 6983.11
+          },
+          "firstCheckMs": {
+            "p50": 2.08,
+            "p90": 2.08,
+            "max": 2.08
+          },
+          "repeatCheckMs": {
+            "p50": 1.095,
+            "p90": 1.095,
+            "max": 1.095
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 93567103,
+            "wasmMemoryBytes": 94830592
+          },
+          "strategyKey": "ce6fddf40fce6169f64ccd81f630412766019692257820061ab666d6ae8e43b8",
+          "updates": 128,
+          "nashConvPercentPot": 0.3731094464966408
+        },
+        {
+          "id": "turn-two-tone/wide",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 3259.125,
+            "p90": 3259.125,
+            "max": 3259.125
+          },
+          "firstCheckMs": {
+            "p50": 1.88,
+            "p90": 1.88,
+            "max": 1.88
+          },
+          "repeatCheckMs": {
+            "p50": 1.07,
+            "p90": 1.07,
+            "max": 1.07
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 93567103,
+            "wasmMemoryBytes": 94830592
+          },
+          "strategyKey": "fa965ac45aedfd06bd405da466cca47300ef4501abfd30798f49edfa9c51834b",
+          "updates": 48,
+          "nashConvPercentPot": 1.9778465565577459
+        },
+        {
+          "id": "turn-monotone/root",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 5142.565,
+            "p90": 5142.565,
+            "max": 5142.565
+          },
+          "firstCheckMs": {
+            "p50": 2.995,
+            "p90": 2.995,
+            "max": 2.995
+          },
+          "repeatCheckMs": {
+            "p50": 1.215,
+            "p90": 1.215,
+            "max": 1.215
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65141603,
+            "wasmMemoryBytes": 66387968
+          },
+          "strategyKey": "b29fb188d6f64d7666a7c5182fc7aff7f31b9813fbbe9792f3ef35cc5165b9e8",
+          "updates": 160,
+          "nashConvPercentPot": 1.6201712914620536
+        },
+        {
+          "id": "turn-monotone/root",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 9988.33,
+            "p90": 9988.33,
+            "max": 9988.33
+          },
+          "firstCheckMs": {
+            "p50": 1.87,
+            "p90": 1.87,
+            "max": 1.87
+          },
+          "repeatCheckMs": {
+            "p50": 1.135,
+            "p90": 1.135,
+            "max": 1.135
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65141603,
+            "wasmMemoryBytes": 66387968
+          },
+          "strategyKey": "3e373beb8e4ae5f29953b7f5ea2c7b077baba96c8f33ba41ac9870a30a249310",
+          "updates": 320,
+          "nashConvPercentPot": 0.4603792359587721
+        },
+        {
+          "id": "turn-monotone/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 0,
+          "qualifiedMs": {
+            "p50": 11889.64,
+            "p90": 11889.64,
+            "max": 11889.64
+          },
+          "firstCheckMs": {
+            "p50": 1.685,
+            "p90": 1.685,
+            "max": 1.685
+          },
+          "repeatCheckMs": {
+            "p50": 5.485,
+            "p90": 5.485,
+            "max": 5.485
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 118394131,
+            "wasmMemoryBytes": 119668736
+          },
+          "strategyKey": "6b271b70500c01c0a31bccae6f31cf5153049dbdc2116d88375b4fac911c3799",
+          "updates": 288,
+          "nashConvPercentPot": 0.4612488793946534
+        },
+        {
+          "id": "turn-monotone/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 7565.535,
+            "p90": 7565.535,
+            "max": 7565.535
+          },
+          "firstCheckMs": {
+            "p50": 1.74,
+            "p90": 1.74,
+            "max": 1.74
+          },
+          "repeatCheckMs": {
+            "p50": 1.015,
+            "p90": 1.015,
+            "max": 1.015
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 118394131,
+            "wasmMemoryBytes": 119668736
+          },
+          "strategyKey": "00834ffa69c0f1e3aebb63a59991514f267e63bd03ac6c48a03db8d061b52907",
+          "updates": 160,
+          "nashConvPercentPot": 1.5464566424220472
+        },
+        {
+          "id": "turn-stress-deep-full/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "turn-stress-deep-full/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-rainbow/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-rainbow/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "measurement-limit": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-stress-deep-full/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "refused": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-stress-deep-full/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "refused": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-stress-deep-full/root",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "refused": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-stress-deep-full/root",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "refused": 1
+          },
+          "foreground": true,
+          "within10s": 0
+        },
+        {
+          "id": "flop-trips/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 4169.39,
+            "p90": 4169.39,
+            "max": 4169.39
+          },
+          "firstCheckMs": {
+            "p50": 0.51,
+            "p90": 0.51,
+            "max": 0.51
+          },
+          "repeatCheckMs": {
+            "p50": 0.175,
+            "p90": 0.175,
+            "max": 0.175
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65467074,
+            "wasmMemoryBytes": 66977792
+          },
+          "strategyKey": "faf3cab4ef049a75327942507532e740e5dd5bcb5da6b5b8537dfb928c727484",
+          "updates": 24,
+          "nashConvPercentPot": 1.3862938168256633
+        },
+        {
+          "id": "flop-trips/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 6032.17,
+            "p90": 6032.17,
+            "max": 6032.17
+          },
+          "firstCheckMs": {
+            "p50": 1.995,
+            "p90": 1.995,
+            "max": 1.995
+          },
+          "repeatCheckMs": {
+            "p50": 0.25,
+            "p90": 0.25,
+            "max": 0.25
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65467074,
+            "wasmMemoryBytes": 66977792
+          },
+          "strategyKey": "bce0a6ffdd23bc436908193786c269d422525783f3c8fb6f4bb8873db45d99f4",
+          "updates": 48,
+          "nashConvPercentPot": 0.4985424682653439
+        }
+      ]
+    },
+    "repeated": {
+      "limitMs": 15000,
+      "workerUrl": "http://127.0.0.1:31973/_next/static/chunks/8665.f2367176e4f2cc04.js",
+      "groups": [
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.02,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 4369.3,
+            "p90": 6327.215,
+            "max": 7968.155
+          },
+          "firstCheckMs": {
+            "p50": 0.475,
+            "p90": 0.815,
+            "max": 1.11
+          },
+          "repeatCheckMs": {
+            "p50": 0.205,
+            "p90": 0.365,
+            "max": 1.45
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799810,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "b85ff48af34b1afdaae98e886b87f039b088469f9dfd3ddd42ab21cedd4f444c",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.005,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 28,
+          "qualifiedMs": {
+            "p50": 6837.28,
+            "p90": 9399.955,
+            "max": 12568.925
+          },
+          "firstCheckMs": {
+            "p50": 0.485,
+            "p90": 1.49,
+            "max": 10.375
+          },
+          "repeatCheckMs": {
+            "p50": 0.215,
+            "p90": 0.37,
+            "max": 2.36
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469800570,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "ef752c10cbe9b011c37c4aebca799feea8c6bd2e313075c3ebab6c9edbd020c8",
+          "updates": 16,
+          "nashConvPercentPot": 0.2666306685305102,
+          "wilson95": [
+            0.78677,
+            0.98152
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "turn-rainbow/raise",
+          "targetPotFraction": 0.005,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 1516.94,
+            "p90": 2210.225,
+            "max": 2984.375
+          },
+          "firstCheckMs": {
+            "p50": 0.505,
+            "p90": 0.87,
+            "max": 1.495
+          },
+          "repeatCheckMs": {
+            "p50": 0.285,
+            "p90": 0.595,
+            "max": 0.78
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 16510682,
+            "wasmMemoryBytes": 17760256
+          },
+          "strategyKey": "54fc2aee85bf62217d956e74fa3e53eda5738fe771c743eeabef4bd0b943409f",
+          "updates": 192,
+          "nashConvPercentPot": 0.4117286163179301,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "turn-rainbow/raise",
+          "targetPotFraction": 0.02,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 908.42,
+            "p90": 1423.27,
+            "max": 1762.905
+          },
+          "firstCheckMs": {
+            "p50": 0.51,
+            "p90": 0.855,
+            "max": 1.47
+          },
+          "repeatCheckMs": {
+            "p50": 0.29,
+            "p90": 0.495,
+            "max": 0.985
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 16510682,
+            "wasmMemoryBytes": 17760256
+          },
+          "strategyKey": "84f7285e92e818c37d7b022a7e9727c07d619be246cd8170bfe1607718b19a4f",
+          "updates": 96,
+          "nashConvPercentPot": 1.6381644081588098,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "flop-trips/raise",
+          "targetPotFraction": 0.02,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 1988.59,
+            "p90": 2685.34,
+            "max": 4128.665
+          },
+          "firstCheckMs": {
+            "p50": 0.18,
+            "p90": 0.52,
+            "max": 0.965
+          },
+          "repeatCheckMs": {
+            "p50": 0.09,
+            "p90": 0.125,
+            "max": 0.225
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65467074,
+            "wasmMemoryBytes": 66977792
+          },
+          "strategyKey": "faf3cab4ef049a75327942507532e740e5dd5bcb5da6b5b8537dfb928c727484",
+          "updates": 24,
+          "nashConvPercentPot": 1.3862938168256633,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "flop-trips/raise",
+          "targetPotFraction": 0.005,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 3664.235,
+            "p90": 5010.535,
+            "max": 5518.355
+          },
+          "firstCheckMs": {
+            "p50": 0.175,
+            "p90": 0.375,
+            "max": 0.975
+          },
+          "repeatCheckMs": {
+            "p50": 0.095,
+            "p90": 0.115,
+            "max": 0.225
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 65467074,
+            "wasmMemoryBytes": 66977792
+          },
+          "strategyKey": "bce0a6ffdd23bc436908193786c269d422525783f3c8fb6f4bb8873db45d99f4",
+          "updates": 48,
+          "nashConvPercentPot": 0.4985424682653439,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "river-rainbow/original",
+          "targetPotFraction": 0.005,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 31.775,
+            "p90": 50.45,
+            "max": 66.605
+          },
+          "firstCheckMs": {
+            "p50": 0.51,
+            "p90": 0.845,
+            "max": 2.16
+          },
+          "repeatCheckMs": {
+            "p50": 0.26,
+            "p90": 0.405,
+            "max": 5.185
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 266172,
+            "wasmMemoryBytes": 1441792
+          },
+          "strategyKey": "eb2f4539f021b516556ce44ca00c6c4c6a87f27d2aceed22c5f4ec6036bde426",
+          "updates": 128,
+          "nashConvPercentPot": 0.37752389716979584,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        },
+        {
+          "id": "river-rainbow/original",
+          "targetPotFraction": 0.02,
+          "n": 30,
+          "statusCounts": {
+            "qualified": 30
+          },
+          "foreground": true,
+          "within10s": 30,
+          "qualifiedMs": {
+            "p50": 21.105,
+            "p90": 34.085,
+            "max": 67.51
+          },
+          "firstCheckMs": {
+            "p50": 0.49,
+            "p90": 0.705,
+            "max": 0.965
+          },
+          "repeatCheckMs": {
+            "p50": 0.275,
+            "p90": 0.59,
+            "max": 1.09
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 266172,
+            "wasmMemoryBytes": 1441792
+          },
+          "strategyKey": "990a0e76791e60e7d3747249f29d71ebf2075c024a3e61588dd133f311bd1bac",
+          "updates": 64,
+          "nashConvPercentPot": 1.194762694191115,
+          "wilson95": [
+            0.88649,
+            1.0
+          ],
+          "empiricalGoal": true
+        }
+      ]
+    },
+    "rssprobe": {
+      "limitMs": 22000,
+      "workerUrl": "http://127.0.0.1:31973/_next/static/chunks/8665.f2367176e4f2cc04.js",
+      "groups": [
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.02,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 5358.73,
+            "p90": 5358.73,
+            "max": 5358.73
+          },
+          "firstCheckMs": {
+            "p50": 4.34,
+            "p90": 4.34,
+            "max": 4.34
+          },
+          "repeatCheckMs": {
+            "p50": 0.65,
+            "p90": 0.65,
+            "max": 0.65
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469799810,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "b85ff48af34b1afdaae98e886b87f039b088469f9dfd3ddd42ab21cedd4f444c",
+          "updates": 12,
+          "nashConvPercentPot": 0.6001201795574502
+        },
+        {
+          "id": "flop-connected/raise",
+          "targetPotFraction": 0.005,
+          "n": 1,
+          "statusCounts": {
+            "qualified": 1
+          },
+          "foreground": true,
+          "within10s": 1,
+          "qualifiedMs": {
+            "p50": 7778.11,
+            "p90": 7778.11,
+            "max": 7778.11
+          },
+          "firstCheckMs": {
+            "p50": 0.675,
+            "p90": 0.675,
+            "max": 0.675
+          },
+          "repeatCheckMs": {
+            "p50": 0.53,
+            "p90": 0.53,
+            "max": 0.53
+          },
+          "peakBytes": {
+            "allocatorPeakBytes": 469800570,
+            "wasmMemoryBytes": 471334912
+          },
+          "strategyKey": "ef752c10cbe9b011c37c4aebca799feea8c6bd2e313075c3ebab6c9edbd020c8",
+          "updates": 16,
+          "nashConvPercentPot": 0.2666306685305102
+        }
+      ]
+    }
+  },
+  "omittedSizeScreen": {
+    "audit": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "split": "stress",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "split": "stress",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "split": "stress",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "split": "stress",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "split": "stress",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "split": "stress",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "flop-connected",
+        "split": "stress",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "flop-connected",
+        "split": "stress",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      },
+      {
+        "id": "flop-connected",
+        "split": "stress",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unverified",
+        "checkCall": "unverified"
+      }
+    ],
+    "audit-0.005": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "limitPercentPot": 0.5,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      }
+    ],
+    "audit-0.02": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 2,
+        "largerControlRows": "within-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "limitPercentPot": 2,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "limitPercentPot": 2,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "limitPercentPot": 2,
+        "largerControlRows": "over-limit",
+        "checkCall": "over-limit"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "limitPercentPot": 2,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "limitPercentPot": 2,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "limitPercentPot": 2,
+        "largerControlRows": "unchanged",
+        "checkCall": "unchanged"
+      }
+    ]
+  },
+  "baselineQuickParity": {
+    "river-rainbow/original": {
+      "iterations": true,
+      "gameKey": true,
+      "strategyKey": true,
+      "quality": true
+    },
+    "flop-connected/wide": {
+      "iterations": true,
+      "gameKey": true,
+      "strategyKey": true,
+      "quality": true
+    },
+    "flop-connected/raise": {
+      "iterations": true,
+      "gameKey": true,
+      "strategyKey": true,
+      "quality": true
+    },
+    "turn-two-tone/raise": {
+      "iterations": true,
+      "gameKey": true,
+      "strategyKey": true,
+      "quality": true
+    },
+    "turn-monotone/raise": {
+      "iterations": true,
+      "gameKey": true,
+      "strategyKey": true,
+      "quality": true
+    }
+  },
+  "prototypeUi": {
+    "devExampleQuickSeconds": 16.29,
+    "excludedHiddenWarmup": "Qualified for this configured river game · Custom · NashConv 0.14487bb (1.449% of starting pot), target ≤0.20000bbQuality, runtime and assumptionsResponse gains OOP / IP: 0.09262 / 0.05225bb. Exploitability = NashConv / 2: 0.07244bb per configured spot, not full-game bb/hand.48 updates · Waiting for the first usable result frame; 0.04s inside worker including asset initialization, preparation, training, qualification and first view. Projection 64.9 MiB; peak allocator requests 0.2 MiB; WASM linear memory 1.3 MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.EV = final stack minus supplied stack behind. Future actions follow this frozen average policy. Exact information-set responses; no neural leaves, rake or unrestricted-action guarantee. Root-weighted quality is not a pointwise bound on rare branches.Worker phases: assets 0.00s · preparation 0.01s · training 0.02s · freeze/profile/best-response checks 0.01s · first view 0.00s. Other delivery/yield overhead is included in the total.69 distinct history nodes · 69 shared betting shapes · 1 ordered board contexts · 1 exact board-set kernels. Policies are not merged across histories.Strategy 3aeaa46974416d4021863fe1ec103bfece028aff53ace379901bf2c13fdfeae7 · game 70505bdea39826d9ad249e3ee2bc790315d3698ddd691536987f3c5e494518d8 · exact-river-dcfr-1.5-0-2-f64-v1",
+    "riverQuickAfterPreview": "Qualified for this configured river game · Custom · NashConv 0.14487bb (1.449% of starting pot), target ≤0.20000bbQuality, runtime and assumptionsResponse gains OOP / IP: 0.09262 / 0.05225bb. Exploitability = NashConv / 2: 0.07244bb per configured spot, not full-game bb/hand.48 updates · 0.04s form submission to first usable result frame; 0.02s inside worker including asset initialization, preparation, training, qualification and first view. Projection 64.9 MiB; peak allocator requests 0.2 MiB; WASM linear memory 1.3 MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.EV = final stack minus supplied stack behind. Future actions follow this frozen average policy. Exact information-set responses; no neural leaves, rake or unrestricted-action guarantee. Root-weighted quality is not a pointwise bound on rare branches.Worker phases: assets 0.00s · preparation 0.00s · training 0.01s · freeze/profile/best-response checks 0.00s · first view 0.00s. Other delivery/yield overhead is included in the total.69 distinct history nodes · 69 shared betting shapes · 1 ordered board contexts · 1 exact board-set kernels. Policies are not merged across histories.Strategy 3aeaa46974416d4021863fe1ec103bfece028aff53ace379901bf2c13fdfeae7 · game 70505bdea39826d9ad249e3ee2bc790315d3698ddd691536987f3c5e494518d8 · exact-river-dcfr-1.5-0-2-f64-v1",
+    "exampleQuick": "Qualified for this configured flop-through-river game · Opening sizes + pot raise · NashConv 0.11388bb (1.898% of starting pot), target ≤0.12000bbGains from using omitted bet sizes remain unmeasured for this study.Quality, runtime and assumptionsResponse gains OOP / IP: 0.06794 / 0.04593bb. Exploitability = NashConv / 2: 0.05694bb per configured spot, not full-game bb/hand.48 updates · 33.51s form submission to first usable result frame; 33.45s inside worker including asset initialization, preparation, training, qualification and first view. Projection 476.8 MiB; peak allocator requests 326.8 MiB; WASM linear memory 328.9 MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.EV = final stack minus supplied stack behind. Future actions follow this frozen average policy. Exact information-set responses; no neural leaves, rake or unrestricted-action guarantee. Root-weighted quality is not a pointwise bound on rare branches.Worker phases: assets 0.04s · preparation 0.15s · training 22.10s · freeze/profile/best-response checks 11.15s · first view 0.00s. Other delivery/yield overhead is included in the total.297,708 distinct history nodes · 233 shared betting shapes · 2,402 ordered board contexts · 1,226 exact board-set kernels. Policies are not merged across histories.Strategy d8198a431ada96dfe8a077497bc6aa49a4ccf8d11abae912162e3c685dfbd2c7 · game 1038ae25a98eb73d9034b8a7050fc61fb45ccca6ebe2fa502ea4b1fb9643abcb · exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+    "exampleStandard": "Qualified for this configured flop-through-river game · Opening sizes + pot raise · NashConv 0.02751bb (0.458% of starting pot), target ≤0.03000bbGains from using omitted bet sizes remain unmeasured for this study.Quality, runtime and assumptionsResponse gains OOP / IP: 0.01689 / 0.01062bb. Exploitability = NashConv / 2: 0.01375bb per configured spot, not full-game bb/hand.96 updates · 61.98s form submission to first usable result frame; 61.84s inside worker including asset initialization, preparation, training, qualification and first view. Projection 476.8 MiB; peak allocator requests 326.8 MiB; WASM linear memory 328.9 MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.EV = final stack minus supplied stack behind. Future actions follow this frozen average policy. Exact information-set responses; no neural leaves, rake or unrestricted-action guarantee. Root-weighted quality is not a pointwise bound on rare branches.Worker phases: assets 0.05s · preparation 0.45s · training 45.73s · freeze/profile/best-response checks 15.58s · first view 0.00s. Other delivery/yield overhead is included in the total.297,708 distinct history nodes · 233 shared betting shapes · 2,402 ordered board contexts · 1,226 exact board-set kernels. Policies are not merged across histories.Strategy 072bed46aa8f185fef236ea2c9284114a779dc7da13d661f13221c813080d164 · game 1038ae25a98eb73d9034b8a7050fc61fb45ccca6ebe2fa502ea4b1fb9643abcb · exact-flop-turn-river-dcfr-1.5-0-2-f64-v1"
+  },
+  "prototypeNote": "The initial 6bb pot 10bb stack demo had the broad default input ranges. It was replaced with an explicitly labeled 13bb teaching example. Turn timings used the original editor defaults.",
+  "browserRssSampledMaximumBytes": 1459240960,
+  "browserRssNote": "Root and descendant process RSS; shared pages counted repeatedly; orphan crashpad excluded; sampled high-water, not guaranteed peak or physical footprint",
+  "auditScope": "Small weighted games independent of timing inputs. Seat order OOP then IP. NCpct is NashConv as percent of starting pot. Expanded values use frozen larger-tree rows off menu. Passive uses check/call. Only the represented finite trees are evaluated. 512 update Standard prespecified. Both 2048 follow-ups are exploratory.",
+  "audit": {
+    "audit": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.99629522598386,
+          0.003704774016139406
+        ],
+        "ownGainBb": [
+          0.009498153816752897,
+          0.0036813528770920246
+        ],
+        "ownNCpct": 0.32948766734612306,
+        "expandedGainBb": [
+          0.009498153816752897,
+          0.0036813528770920246
+        ],
+        "expandedNCpct": 0.32948766734612306,
+        "expandedExploitabilityBb": 0.006589753346922461,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.000006922810535,
+          -6.922810534812661e-06
+        ],
+        "ownGainBb": [
+          0.0018246829682579957,
+          0.0012398333609469406
+        ],
+        "ownNCpct": 0.07661290823012341,
+        "expandedGainBb": [
+          0.0018451358028732656,
+          0.001245640889444443
+        ],
+        "expandedNCpct": 0.0772694173079427,
+        "expandedExploitabilityBb": 0.0015453883461588542,
+        "addedNCpct": 0.0006565090778193057,
+        "passiveAddedNCpct": 25.014822280253096
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.9998716830550323,
+          0.00012831694496748627
+        ],
+        "ownGainBb": [
+          0.010840005099441274,
+          0.0036336025206512865
+        ],
+        "ownNCpct": 0.361840190502314,
+        "expandedGainBb": [
+          0.011509252545082393,
+          0.03925389662495215
+        ],
+        "expandedNCpct": 1.2690787292508636,
+        "expandedExploitabilityBb": 0.02538157458501727,
+        "addedNCpct": 0.9072385387485495,
+        "passiveAddedNCpct": 25.17254215634019
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.993985848035657,
+          0.006014151964343144
+        ],
+        "ownGainBb": [
+          0.011702789694491678,
+          0.003954070131931428
+        ],
+        "ownNCpct": 0.39142149566057766,
+        "expandedGainBb": [
+          0.01175633087143435,
+          0.0591017243931347
+        ],
+        "expandedNCpct": 1.7714513816142263,
+        "expandedExploitabilityBb": 0.035429027632284525,
+        "addedNCpct": 1.3800298859536486,
+        "passiveAddedNCpct": 25.1058860530951
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.011415107862703316,
+          12.011415107862705
+        ],
+        "ownGainBb": [
+          0.015534428610835975,
+          0.009112367783778552
+        ],
+        "ownNCpct": 0.20538996995512104,
+        "expandedGainBb": [
+          0.015534428610835975,
+          0.009112367783778552
+        ],
+        "expandedNCpct": 0.20538996995512104,
+        "expandedExploitabilityBb": 0.012323398197307264,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.012879762956344938,
+          12.012879762956343
+        ],
+        "ownGainBb": [
+          0.01647242786354885,
+          0.0059500626673436585
+        ],
+        "ownNCpct": 0.18685408775743753,
+        "expandedGainBb": [
+          0.01647242786354885,
+          0.009687768241727568
+        ],
+        "expandedNCpct": 0.21800163421063679,
+        "expandedExploitabilityBb": 0.013080098052638208,
+        "addedNCpct": 0.031147546453199244,
+        "passiveAddedNCpct": 141.06734631647723
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.010804548177070682,
+          12.01080454817707
+        ],
+        "ownGainBb": [
+          0.014400230766298967,
+          0.006703644593763158
+        ],
+        "ownNCpct": 0.17586562800051772,
+        "expandedGainBb": [
+          0.014400230766298967,
+          0.010571865594593888
+        ],
+        "expandedNCpct": 0.20810080300744047,
+        "expandedExploitabilityBb": 0.012486048180446428,
+        "addedNCpct": 0.032235175006922745,
+        "passiveAddedNCpct": 140.06394031672062
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.012577099568797715,
+          12.012577099568794
+        ],
+        "ownGainBb": [
+          0.013710425188922435,
+          0.0052309913661456875
+        ],
+        "ownNCpct": 0.157845137958901,
+        "expandedGainBb": [
+          0.013710425188922435,
+          0.011554182050923956
+        ],
+        "expandedNCpct": 0.2105383936653866,
+        "expandedExploitabilityBb": 0.012632303619923195,
+        "addedNCpct": 0.052693255706485566,
+        "passiveAddedNCpct": 26.476588164486216
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.580451509879737,
+          3.4195484901202633
+        ],
+        "ownGainBb": [
+          0.02362839871787159,
+          0.017735357882714187
+        ],
+        "ownNCpct": 0.41363756600585777,
+        "expandedGainBb": [
+          0.02362839871787159,
+          0.017735357882714187
+        ],
+        "expandedNCpct": 0.41363756600585777,
+        "expandedExploitabilityBb": 0.02068187830029289,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.421114393266159,
+          3.578885606733841
+        ],
+        "ownGainBb": [
+          0.01426958735101902,
+          0.019512494612166975
+        ],
+        "ownNCpct": 0.33782081963185995,
+        "expandedGainBb": [
+          0.5968836106736122,
+          0.05170635591947326
+        ],
+        "expandedNCpct": 6.485899665930854,
+        "expandedExploitabilityBb": 0.3242949832965427,
+        "addedNCpct": 6.148078846298994,
+        "passiveAddedNCpct": 76.89014198553302
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.415274604619416,
+          3.584725395380584
+        ],
+        "ownGainBb": [
+          0.014640070577743636,
+          0.011185269018712862
+        ],
+        "ownNCpct": 0.258253395964565,
+        "expandedGainBb": [
+          0.6242030369509353,
+          0.04765405085384078
+        ],
+        "expandedNCpct": 6.7185708780477595,
+        "expandedExploitabilityBb": 0.335928543902388,
+        "addedNCpct": 6.4603174820831955,
+        "passiveAddedNCpct": 397.9411122209004
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.4113776456314024,
+          3.588622354368599
+        ],
+        "ownGainBb": [
+          0.015320462355299824,
+          0.01614241319344334
+        ],
+        "ownNCpct": 0.31462875548743163,
+        "expandedGainBb": [
+          0.6036981605253189,
+          0.0505316009756851
+        ],
+        "expandedNCpct": 6.54229761501004,
+        "expandedExploitabilityBb": 0.327114880750502,
+        "addedNCpct": 6.227668859522608,
+        "passiveAddedNCpct": 72.60627965492513
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "flop-stress-deep-full",
+        "split": "stress",
+        "status": "unmeasured",
+        "reason": "bounded native audit refused without pruning: publicNodesUpper=138831266, privatePairNodesUpper=192000308927616, projectedSolverBytes=2530748601856"
+      },
+      {
+        "id": "turn-stress-deep-full",
+        "split": "stress",
+        "status": "unmeasured",
+        "reason": "bounded native audit refused without pruning: publicNodesUpper=377631, privatePairNodesUpper=480491642304, projectedSolverBytes=6896343936"
+      },
+      {
+        "id": "flop-connected",
+        "split": "stress",
+        "status": "unmeasured",
+        "reason": "bounded native audit refused without pruning: publicNodesUpper=164416, privatePairNodesUpper=33063399936, projectedSolverBytes=1510304320"
+      }
+    ],
+    "audit-0.005": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.99629522598386,
+          0.003704774016139406
+        ],
+        "ownGainBb": [
+          0.009498153816752897,
+          0.0036813528770920246
+        ],
+        "ownNCpct": 0.32948766734612306,
+        "expandedGainBb": [
+          0.009498153816752897,
+          0.0036813528770920246
+        ],
+        "expandedNCpct": 0.32948766734612306,
+        "expandedExploitabilityBb": 0.006589753346922461,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.000006922810535,
+          -6.922810534812661e-06
+        ],
+        "ownGainBb": [
+          0.0018246829682579957,
+          0.0012398333609469406
+        ],
+        "ownNCpct": 0.07661290823012341,
+        "expandedGainBb": [
+          0.0018451358028732656,
+          0.001245640889444443
+        ],
+        "expandedNCpct": 0.0772694173079427,
+        "expandedExploitabilityBb": 0.0015453883461588542,
+        "addedNCpct": 0.0006565090778193057,
+        "passiveAddedNCpct": 25.014822280253096
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.9998716830550323,
+          0.00012831694496748627
+        ],
+        "ownGainBb": [
+          0.010840005099441274,
+          0.0036336025206512865
+        ],
+        "ownNCpct": 0.361840190502314,
+        "expandedGainBb": [
+          0.011509252545082393,
+          0.03925389662495215
+        ],
+        "expandedNCpct": 1.2690787292508636,
+        "expandedExploitabilityBb": 0.02538157458501727,
+        "addedNCpct": 0.9072385387485495,
+        "passiveAddedNCpct": 25.17254215634019
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.993985848035657,
+          0.006014151964343144
+        ],
+        "ownGainBb": [
+          0.011702789694491678,
+          0.003954070131931428
+        ],
+        "ownNCpct": 0.39142149566057766,
+        "expandedGainBb": [
+          0.01175633087143435,
+          0.0591017243931347
+        ],
+        "expandedNCpct": 1.7714513816142263,
+        "expandedExploitabilityBb": 0.035429027632284525,
+        "addedNCpct": 1.3800298859536486,
+        "passiveAddedNCpct": 25.1058860530951
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.011415107862703316,
+          12.011415107862705
+        ],
+        "ownGainBb": [
+          0.015534428610835975,
+          0.009112367783778552
+        ],
+        "ownNCpct": 0.20538996995512104,
+        "expandedGainBb": [
+          0.015534428610835975,
+          0.009112367783778552
+        ],
+        "expandedNCpct": 0.20538996995512104,
+        "expandedExploitabilityBb": 0.012323398197307264,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.012879762956344938,
+          12.012879762956343
+        ],
+        "ownGainBb": [
+          0.01647242786354885,
+          0.0059500626673436585
+        ],
+        "ownNCpct": 0.18685408775743753,
+        "expandedGainBb": [
+          0.01647242786354885,
+          0.009687768241727568
+        ],
+        "expandedNCpct": 0.21800163421063679,
+        "expandedExploitabilityBb": 0.013080098052638208,
+        "addedNCpct": 0.031147546453199244,
+        "passiveAddedNCpct": 141.06734631647723
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.010804548177070682,
+          12.01080454817707
+        ],
+        "ownGainBb": [
+          0.014400230766298967,
+          0.006703644593763158
+        ],
+        "ownNCpct": 0.17586562800051772,
+        "expandedGainBb": [
+          0.014400230766298967,
+          0.010571865594593888
+        ],
+        "expandedNCpct": 0.20810080300744047,
+        "expandedExploitabilityBb": 0.012486048180446428,
+        "addedNCpct": 0.032235175006922745,
+        "passiveAddedNCpct": 140.06394031672062
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.012577099568797715,
+          12.012577099568794
+        ],
+        "ownGainBb": [
+          0.013710425188922435,
+          0.0052309913661456875
+        ],
+        "ownNCpct": 0.157845137958901,
+        "expandedGainBb": [
+          0.013710425188922435,
+          0.011554182050923956
+        ],
+        "expandedNCpct": 0.2105383936653866,
+        "expandedExploitabilityBb": 0.012632303619923195,
+        "addedNCpct": 0.052693255706485566,
+        "passiveAddedNCpct": 26.476588164486216
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.580451509879737,
+          3.4195484901202633
+        ],
+        "ownGainBb": [
+          0.02362839871787159,
+          0.017735357882714187
+        ],
+        "ownNCpct": 0.41363756600585777,
+        "expandedGainBb": [
+          0.02362839871787159,
+          0.017735357882714187
+        ],
+        "expandedNCpct": 0.41363756600585777,
+        "expandedExploitabilityBb": 0.02068187830029289,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.421114393266159,
+          3.578885606733841
+        ],
+        "ownGainBb": [
+          0.01426958735101902,
+          0.019512494612166975
+        ],
+        "ownNCpct": 0.33782081963185995,
+        "expandedGainBb": [
+          0.5968836106736122,
+          0.05170635591947326
+        ],
+        "expandedNCpct": 6.485899665930854,
+        "expandedExploitabilityBb": 0.3242949832965427,
+        "addedNCpct": 6.148078846298994,
+        "passiveAddedNCpct": 76.89014198553302
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.415274604619416,
+          3.584725395380584
+        ],
+        "ownGainBb": [
+          0.014640070577743636,
+          0.011185269018712862
+        ],
+        "ownNCpct": 0.258253395964565,
+        "expandedGainBb": [
+          0.6242030369509353,
+          0.04765405085384078
+        ],
+        "expandedNCpct": 6.7185708780477595,
+        "expandedExploitabilityBb": 0.335928543902388,
+        "addedNCpct": 6.4603174820831955,
+        "passiveAddedNCpct": 397.9411122209004
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.4113776456314024,
+          3.588622354368599
+        ],
+        "ownGainBb": [
+          0.015320462355299824,
+          0.01614241319344334
+        ],
+        "ownNCpct": 0.31462875548743163,
+        "expandedGainBb": [
+          0.6036981605253189,
+          0.0505316009756851
+        ],
+        "expandedNCpct": 6.54229761501004,
+        "expandedExploitabilityBb": 0.327114880750502,
+        "addedNCpct": 6.227668859522608,
+        "passiveAddedNCpct": 72.60627965492513
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.0022763220399415,
+          -0.0022763220399413028
+        ],
+        "ownGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "ownNCpct": 0.10494004402499399,
+        "expandedGainBb": [
+          0.0017676509706259225,
+          0.002429950790373837
+        ],
+        "expandedNCpct": 0.10494004402499399,
+        "expandedExploitabilityBb": 0.0020988008804998797,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      }
+    ],
+    "audit-0.02": [
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.012792732387171,
+          -0.012792732387170899
+        ],
+        "ownGainBb": [
+          0.0325009642357994,
+          0.030026162327307794
+        ],
+        "ownNCpct": 1.5631781640776796,
+        "expandedGainBb": [
+          0.0325009642357994,
+          0.030026162327307794
+        ],
+        "expandedNCpct": 1.5631781640776796,
+        "expandedExploitabilityBb": 0.031263563281553594,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.00182467992733,
+          -0.0018246799273289828
+        ],
+        "ownGainBb": [
+          0.012495147070508139,
+          0.009999210211652142
+        ],
+        "ownNCpct": 0.562358932054007,
+        "expandedGainBb": [
+          0.012673131235581003,
+          0.021743329325323895
+        ],
+        "expandedNCpct": 0.8604115140226225,
+        "expandedExploitabilityBb": 0.01720823028045245,
+        "addedNCpct": 0.29805258196861545,
+        "passiveAddedNCpct": 25.038055260403887
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          3.9998716830550323,
+          0.00012831694496748627
+        ],
+        "ownGainBb": [
+          0.010840005099441274,
+          0.0036336025206512865
+        ],
+        "ownNCpct": 0.361840190502314,
+        "expandedGainBb": [
+          0.011509252545082393,
+          0.039704119945559446
+        ],
+        "expandedNCpct": 1.280334312266046,
+        "expandedExploitabilityBb": 0.02560668624532092,
+        "addedNCpct": 0.918494121763732,
+        "passiveAddedNCpct": 25.17254215634019
+      },
+      {
+        "id": "turn-rainbow",
+        "split": "development",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.011767599779448,
+          -0.011767599779448428
+        ],
+        "ownGainBb": [
+          0.03270720429263019,
+          0.03193645336100026
+        ],
+        "ownNCpct": 1.6160914413407612,
+        "expandedGainBb": [
+          0.03312474015040223,
+          0.10664814445614389
+        ],
+        "expandedNCpct": 3.494322115163653,
+        "expandedExploitabilityBb": 0.06988644230327307,
+        "addedNCpct": 1.8782306738228918,
+        "passiveAddedNCpct": 25.387071194205213
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.09238784075140444,
+          12.092387840751405
+        ],
+        "ownGainBb": [
+          0.12455980220769083,
+          0.07657722598532146
+        ],
+        "ownNCpct": 1.676141901608436,
+        "expandedGainBb": [
+          0.12455980220769083,
+          0.07657722598532146
+        ],
+        "expandedNCpct": 1.676141901608436,
+        "expandedExploitabilityBb": 0.10056851409650615,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.10249041882032553,
+          12.102490418820324
+        ],
+        "ownGainBb": [
+          0.13044684770513187,
+          0.05262692597842289
+        ],
+        "ownNCpct": 1.5256147806962896,
+        "expandedGainBb": [
+          0.13044684770513187,
+          0.0786418523924386
+        ],
+        "expandedNCpct": 1.7424058341464204,
+        "expandedExploitabilityBb": 0.10454435004878523,
+        "addedNCpct": 0.21679105345013086,
+        "passiveAddedNCpct": 140.31570964088715
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.0875246742925253,
+          12.087524674292528
+        ],
+        "ownGainBb": [
+          0.1156363745355828,
+          0.04935756009762571
+        ],
+        "ownNCpct": 1.3749494552767374,
+        "expandedGainBb": [
+          0.1156363745355828,
+          0.07942383373904427
+        ],
+        "expandedNCpct": 1.6255017356218922,
+        "expandedExploitabilityBb": 0.09753010413731353,
+        "addedNCpct": 0.2505522803451547,
+        "passiveAddedNCpct": 140.1284681669432
+      },
+      {
+        "id": "turn-paired",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          -0.09794205729930977,
+          12.097942057299312
+        ],
+        "ownGainBb": [
+          0.10780272652887479,
+          0.04128483546475081
+        ],
+        "ownNCpct": 1.24239634994688,
+        "expandedGainBb": [
+          0.10786639960257297,
+          0.047426081785339136
+        ],
+        "expandedNCpct": 1.2941040115659341,
+        "expandedExploitabilityBb": 0.07764624069395605,
+        "addedNCpct": 0.05170766161905413,
+        "passiveAddedNCpct": 26.336894602419367
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.542143465634129,
+          3.45785653436587
+        ],
+        "ownGainBb": [
+          0.13251308063720924,
+          0.05834405782513086
+        ],
+        "ownNCpct": 1.9085713846234007,
+        "expandedGainBb": [
+          0.13251308063720924,
+          0.05834405782513086
+        ],
+        "expandedNCpct": 1.9085713846234007,
+        "expandedExploitabilityBb": 0.09542856923117005,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.4124943913400685,
+          3.587505608659932
+        ],
+        "ownGainBb": [
+          0.12045852907230259,
+          0.03921017071232935
+        ],
+        "ownNCpct": 1.5966869978463194,
+        "expandedGainBb": [
+          0.6158356522764148,
+          0.09372049629729373
+        ],
+        "expandedNCpct": 7.095561485737084,
+        "expandedExploitabilityBb": 0.35477807428685426,
+        "addedNCpct": 5.498874487890766,
+        "passiveAddedNCpct": 90.72314455535857
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.393371564032167,
+          3.606628435967833
+        ],
+        "ownGainBb": [
+          0.07033379412041452,
+          0.051548134836797654
+        ],
+        "ownNCpct": 1.2188192895721217,
+        "expandedGainBb": [
+          0.5420371159963651,
+          0.1189609066606021
+        ],
+        "expandedNCpct": 6.6099802265696725,
+        "expandedExploitabilityBb": 0.3304990113284836,
+        "addedNCpct": 5.39116093699755,
+        "passiveAddedNCpct": 415.40896507639536
+      },
+      {
+        "id": "turn-monotone",
+        "split": "held-out",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          6.351700380485577,
+          3.648299619514419
+        ],
+        "ownGainBb": [
+          0.11254310203994589,
+          0.052236997382466566
+        ],
+        "ownNCpct": 1.6478009942241243,
+        "expandedGainBb": [
+          0.4955377103305958,
+          0.1183944525439693
+        ],
+        "expandedNCpct": 6.139321628745651,
+        "expandedExploitabilityBb": 0.30696608143728255,
+        "addedNCpct": 4.491520634521526,
+        "passiveAddedNCpct": 70.09067183723697
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "original",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.017438198462784,
+          -0.01743819846278425
+        ],
+        "ownGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "ownNCpct": 0.8204403441955558,
+        "expandedGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "expandedNCpct": 0.8204403441955558,
+        "expandedExploitabilityBb": 0.016408806883911116,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "raise",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.017438198462784,
+          -0.01743819846278425
+        ],
+        "ownGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "ownNCpct": 0.8204403441955558,
+        "expandedGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "expandedNCpct": 0.8204403441955558,
+        "expandedExploitabilityBb": 0.016408806883911116,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "root",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.017438198462784,
+          -0.01743819846278425
+        ],
+        "ownGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "ownNCpct": 0.8204403441955558,
+        "expandedGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "expandedNCpct": 0.8204403441955558,
+        "expandedExploitabilityBb": 0.016408806883911116,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      },
+      {
+        "id": "river-rainbow",
+        "split": "control",
+        "menu": "wide",
+        "rows": [
+          3,
+          3
+        ],
+        "controlQualified": true,
+        "candidateQualified": true,
+        "profileBb": [
+          4.017438198462784,
+          -0.01743819846278425
+        ],
+        "ownGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "ownNCpct": 0.8204403441955558,
+        "expandedGainBb": [
+          0.014178317801656348,
+          0.01863929596616588
+        ],
+        "expandedNCpct": 0.8204403441955558,
+        "expandedExploitabilityBb": 0.016408806883911116,
+        "addedNCpct": 0.0,
+        "passiveAddedNCpct": 0.0
+      }
+    ]
+  },
+  "alternatingBuilds": {
+    "flop-connected/raise": {
+      "strategyQualityAndIterationParity": true,
+      "before": {
+        "n": 4,
+        "medianDeliveryMs": 5896.849999904633,
+        "medianFirstCheckMs": 285.1124999523163,
+        "medianRepeatCheckMs": 0.2174999713897705,
+        "maxAllocationBytes": 469799746
+      },
+      "after": {
+        "n": 4,
+        "medianDeliveryMs": 6023.887500047684,
+        "medianFirstCheckMs": 0.8675000667572021,
+        "medianRepeatCheckMs": 0.30500006675720215,
+        "maxAllocationBytes": 469799810
+      }
+    },
+    "flop-connected/wide": {
+      "strategyQualityAndIterationParity": true,
+      "before": {
+        "n": 4,
+        "medianDeliveryMs": 8488.872500181198,
+        "medianFirstCheckMs": 552.8450000286102,
+        "medianRepeatCheckMs": 0.23000001907348633,
+        "maxAllocationBytes": 680914916
+      },
+      "after": {
+        "n": 4,
+        "medianDeliveryMs": 9079.83999991417,
+        "medianFirstCheckMs": 1.2249999046325684,
+        "medianRepeatCheckMs": 0.35500001907348633,
+        "maxAllocationBytes": 680914980
+      }
+    }
+  },
+  "turnForm": {
+    "setup": "New editor defaults, switch to Turn then Opening sizes + pot raise. Keep 512 MiB and original ranges. Alternate Standard and Quick using keyboard submission. Timing from the rendered frame counter with 10 ms resolution. Preview elapsed time excluded. Different game from benchmark turn.",
+    "2": {
+      "n": 30,
+      "within10s": 30,
+      "wilson95": [
+        0.88649,
+        1.0
+      ],
+      "p50s": 0.48,
+      "p90s": 0.63,
+      "maxSeconds": 0.81,
+      "strategyKey": "50ce7b348fce766668935be44851f793a40cdeac248c2f7adb3e9c8ed88b6bcc",
+      "gameKey": "a55d4203f9f3d6c1b9ab3d7bfd3cd5b597c91500598e86e4b0b006e169ac0dcf"
+    },
+    "0.5": {
+      "n": 30,
+      "within10s": 30,
+      "wilson95": [
+        0.88649,
+        1.0
+      ],
+      "p50s": 0.78,
+      "p90s": 1.03,
+      "maxSeconds": 1.22,
+      "strategyKey": "ae8c62f82a597b40c9ae3892f1e9f5a091ada7dafd9162eb2efc6818cffce80c",
+      "gameKey": "a55d4203f9f3d6c1b9ab3d7bfd3cd5b597c91500598e86e4b0b006e169ac0dcf"
+    }
+  },
+  "demoForm": {
+    "setup": "Select Flop then Load 13bb pot-raise example, with three weighted combinations each and 1 GiB. Alternate Standard and Quick using keyboard submission. Timing from the rendered frame counter with 10 ms resolution. Preview elapsed time excluded. Separate game from the 24 benchmark inputs.",
+    "2": {
+      "n": 30,
+      "within10s": 30,
+      "wilson95": [
+        0.88649,
+        1.0
+      ],
+      "p50s": 1.06,
+      "p90s": 1.52,
+      "maxSeconds": 1.7,
+      "strategyKey": "cf9a8b69892565646134d5d4bf00f395c4e8f26a16f25eb7d4bcae3b39845994",
+      "gameKey": "5e72e1a01d2e82cb53c8a70acf7e1925132fd735d689196e36236581866fbb94"
+    },
+    "0.5": {
+      "n": 30,
+      "within10s": 30,
+      "wilson95": [
+        0.88649,
+        1.0
+      ],
+      "p50s": 1.36,
+      "p90s": 1.99,
+      "maxSeconds": 2.36,
+      "strategyKey": "f4af09377b9164f9c4047f6df8bbb665acf74d260923884cc00886a7cab5cb1c",
+      "gameKey": "5e72e1a01d2e82cb53c8a70acf7e1925132fd735d689196e36236581866fbb94"
+    }
+  },
+  "productionWorkerSha256": "e8e44ff2eed5f287dd46034c1ff3005e53cf640ab38bf2ec01c083495a9bb9ed",
+  "preservedWorker": true,
+  "checks": {
+    "targetedPostflopParity": "16 passed | 4 skipped (20)\n      Tests  163 passed | 29 skipped (192)",
+    "fullAppBeforeExampleAdjustment": "64 passed | 12 skipped (76)\n      Tests  650 passed | 107 skipped (757)",
+    "nativeAuditExampleTests": 6,
+    "nativeReleaseSerialAndParallel": 116,
+    "benchmarkAndMenuScreenTests": 6,
+    "applicationBuild": "passed, with circular worker chunk and Edge Runtime warnings",
+    "finalTypecheck": "passed",
+    "isolatedBrowser": "Development interactions on desktop and mobile, light and dark, keyboard and reduced motion. Production quality and timings recorded separately.",
+    "productionWorkerUnchangedAcrossTeachingExampleEdit": true
+  },
+  "omittedSizeRule": "Use the largerControlRows column as the primary screen, with checkCall as sensitivity. Added NashConv must be at most 2% of the starting pot on Quick or 0.5% on Standard. Require a qualified candidate and control. Apply to the audited game only. All timing inputs without an exact attack remain unverified.",
+  "productionWorkerPath": ".next/static/chunks/8665.f2367176e4f2cc04.js",
+  "baselineWorkerSha256": "67f3a1f17ea41891b4a2a235bac72ba9c25ebb3491ae63959bdc98f4d46dce2c",
+  "uiFramesSummary": "30 keyboard submissions per target and game using the rendered timer with 10 ms resolution. Form to first usable frame excludes preview and inputs."
+}

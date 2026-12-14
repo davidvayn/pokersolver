@@ -5,6 +5,10 @@ type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' |
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
 let nextJob = 1;
 
+export function createStudyWorker() {
+  return new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+}
+
 /** Browser lifecycle seam: true cancellation destroys the entire worker/WASM
  * instance, not just a callback. Completed workers retain one immutable policy. */
 export class RiverClient {
@@ -17,7 +21,7 @@ export class RiverClient {
   private pending: { path: string[]; restore: boolean } | null = null;
   private lastIteration = 0;
   private update: ((event: RiverUpdate) => void) | null = null;
-  constructor(private factory: () => Port = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })) {}
+  constructor(private factory: () => Port = createStudyWorker) {}
   start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void) {
     this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.pending = null; this.lastIteration = 0; this.update = update;
     const job = this.job;

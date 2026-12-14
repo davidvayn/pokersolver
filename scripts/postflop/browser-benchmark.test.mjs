@@ -45,3 +45,79 @@ test('measurement limits retain the last exact quality and its actual update, no
   assert.equal(row.status,'measurement-limit');assert.equal(row.last.iterations,9);assert.equal(row.last.checkedAt,8);
   assert.deepEqual(row.last.quality,{nashConvBb:0.2});
 });
+
+test('first and repeated navigation exclude the view round trips from the solve timer', async () => {
+  let now = 0;
+  const view = { strategyKey:'s', gameKey:'g', actions:[{id:'check'}] };
+  class Worker {
+    postMessage(request) {
+      const {kind,requestId} = request;
+      if(kind==='start'){
+        now+=45;
+        const quality={qualified:true,requestedPotFraction:0.005,nashConvBb:0,requestedTargetBb:0.05};
+        this.onmessage({data:{kind:'complete',view,snapshot:{...view,quality,estimatedPeakBytes:100}}});
+      } else {
+        assert.equal(request.strategyKey,'s');
+        assert.equal(request.path.join('/'),'check');
+        now+=requestId===1?60:1;
+        this.onmessage({data:{kind:'view',jobId:1,requestId,view:{...view,path:request.path}}});
+      }
+    }
+    terminate(){}
+  }
+  const context=vm.createContext({Worker,performance:{now:()=>now},navigator:{userAgent:'test',hardwareConcurrency:4},
+    crossOriginIsolated:true,setTimeout,clearTimeout});
+  vm.runInContext(source,context);
+  await vm.runInContext("postflopBrowserBenchmark({workerUrl:'test',fixtures:[{id:'turn',gameKey:'g',game:{}}],options:{targetPotFraction:0.005,memoryBudgetBytes:1000},navigation:true})",context);
+  const result=JSON.parse(JSON.stringify(context.postflopBenchmarkReport.results[0]));
+  assert.equal(result.status,'qualified');
+  assert.equal(result.elapsedMs,45);
+  assert.deepEqual(result.navMs,[60,1]);
+});
+
+test('menu trials alternate order, run serially and retain misses and both tolerances', async () => {
+  let active = false;
+  const context = vm.createContext({ navigator: { hardwareConcurrency: 8 }, crossOriginIsolated: true,
+    async postflopBrowserBenchmark({ fixtures, options }) {
+      assert.equal(active, false);
+      active = true;
+      await Promise.resolve();
+      assert.equal(options.memoryBudgetBytes, 2_000_000_000);
+      context.postflopBenchmarkReport = { results: [{ id: fixtures[0].id, status: 'measurement-limit' }] };
+      active = false;
+    },
+  });
+  vm.runInContext(readFileSync(new URL('./menu-benchmark.js', import.meta.url), 'utf8'), context);
+  const jobs = context.postflopMenuSchedule(['wide', 'raise'], 2);
+  await context.postflopMenuBenchmark({ fixtures: [{ id: 'wide' }, { id: 'raise' }], jobs });
+  const { complete, results } = context.postflopMenuReport;
+  assert.equal(complete, true);
+  assert.equal(results.length, 8);
+  assert.deepEqual(Array.from(results, r => r.id), ['wide','wide','raise','raise','raise','raise','wide','wide']);
+  assert.ok(results.every(r => r.status === 'measurement-limit'));
+  for (const id of ['wide', 'raise']) {
+    for (const target of [0.02, 0.005]) assert.equal(results.filter(r => r.id === id && r.targetPotFraction === target).length, 2);
+  }
+});
+
+test('omitted sizes have independent inclusive thresholds, applied only to qualified audited games', async () => {
+  const { screenOmittedSizes } = await import('./menu-screen.mjs');
+  for (const target of [0.005, 0.02]) {
+    const game = gameKey => ({ status: 'qualified', snapshot: { gameKey, quality: { requestedPotFraction: target } } });
+    const attack = { status: 'measured', candidateQualified: true, controlQualified: true,
+      largerControlRows: { addedNashConvPercentPot: target * 100 },
+      checkCall: { addedNashConvPercentPot: target * 100 + 0.00001 } };
+    const spot = { id: 'toy', split: 'development', commonControl: game('large'),
+      withinMenus: { original: game('large'), raise: game('candidate'), wide: game('large') },
+      expandedAttacks: { raise: attack, wide: attack } };
+    const report = { schema: 'postflop-betting-menu-audit-v1', targetPotFraction: target, cases: [spot] };
+    const [wide, root, raise] = screenOmittedSizes(report);
+    assert.equal(raise.largerControlRows, 'within-limit');
+    assert.equal(raise.checkCall, 'over-limit');
+    assert.equal(root.largerControlRows, 'unverified');
+    assert.equal(wide.largerControlRows, 'unchanged');
+    attack.controlQualified = false;
+    assert.equal(screenOmittedSizes(report)[2].largerControlRows, 'unverified');
+    assert.throws(() => screenOmittedSizes({ ...report, targetPotFraction: 0.01 }));
+  }
+});

@@ -1,0 +1,2855 @@
+{
+  "schema": "native-cfrd-recovery-study-v1",
+  "date": "2026-12-14",
+  "base": "5afc9247997937d3e45e2cbad1245be74925cdc9",
+  "binarySha256": "11b79205e7ce30029cf524ad2df1e9635ab4a1083b7ea5fffa4912ca952581b4",
+  "sources": {
+    "postflop-core/examples/cfrd_recovery.rs": "2495b73facb8586ea36838f3b12dc77f702a9d869b06969f8b173c21627cb782",
+    "postflop-core/examples/support/cfrd.rs": "67c0a33dbf55925a6aca7e1a7a874d7f6d6f5b2eb210e15c595f6395716feb53",
+    "postflop-core/examples/support/recovery.rs": "12c1de8271495e3efd0b1a61d215a6ad674fd8771ab2688722973ce3eeae4a27",
+    "postflop-core/examples/support/recovery_audit.rs": "d4d27480569ef72a53d8e3169dea2e36ece92a79f5d47c0985738d0e30e9152d",
+    "postflop-core/examples/support/sequence.rs": "ee3e5a6fa96ae41f3e63f008f6f989646dd3a1a4e89eae4e8bbe132be0a0dbb9",
+    "postflop-core/examples/support/sequence_training.rs": "08731f0cd60a09f803c460a2a5a621943202d86117c3772497d22c6af9742693",
+    "postflop-core/examples/support/small_lp.rs": "09cd869c6fde30d698f70334507dcf3f6a73fca780e1cb3542bc41177ca99ec1",
+    "scripts/postflop/recovery-study.mjs": "4a5811923fc7f75b65138dad79e178c3777a7c855bf6ebe98a22bf3dbbb5da3c",
+    "postflop-core/Cargo.lock": "a44b2a5ae06a5ae052d69856b75beb986391d77ce7aebb7fc324e0abced21431",
+    "data/postflop/reference-v1.json": "1d1d6f3dfdc88339ae12983fa97188afd29c45fd4c908964e71aa12a2ddfd7bd"
+  },
+  "methodology": "Serial fresh native processes on macOS. Dense checks every 16 updates. Train includes 512 trunk updates and sequence-form recovery, excluding recipe file write from solveMs. Separate fresh audit replays each restore the identical frozen recipe. Process time includes I/O and startup. Allocator requests are separate from peak process RSS. No public backend changes.",
+  "runs": [
+    {
+      "spot": "flop-fresh-high",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": false,
+        "independentPass": false,
+        "combinedPass": false
+      },
+      "dense": {
+        "processMs": 624.362875,
+        "processPeakRssBytes": 20414464,
+        "controlledPeakBytes": 17379279,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+          "geometryNodes": 109,
+          "iterations": 64,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.004275134502386757,
+            "bestResponseValueBb": [
+              1.038899499342451,
+              0.9696507696623229
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.004275134502386757,
+            "nashConvBb": 0.008550269004773514,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.0346027241409967,
+              0.9653972758590036
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.004296775201454217,
+              0.004253493803319297
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "05e01b4353756447c213453c274eda5eff5ac9f17952eab8101f6190d76411e8"
+        },
+        "solveMs": 424.85366600000003
+      },
+      "train": {
+        "processMs": 58249.742375,
+        "processPeakRssBytes": 6701056,
+        "controlledPeakBytes": 2315573,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.0418415040211504,
+            0.9668430063895441
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004342255205347256,
+          "nashConvBb": 0.008684510410694513,
+          "nashConvPercentPot": 0.43422552053472563,
+          "profileValueBb": [
+            1.0345153811420338,
+            0.9654846188579663
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.007326122879116603,
+            0.0013583875315777982
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159851,
+        "recipeKey": "a7852c7767632e780005f92449a74431c3364447ad070bfbf6846adba8f58ccc",
+        "recovery": {
+          "buildMs": 127.509324,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 1491,
+            "masterSolveNs": 302663,
+            "maxColumns": 3,
+            "mixNs": 8958976,
+            "riverBuildNs": 211972437,
+            "riverNumericalRejections": 8,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1430252,
+            "riverRescaleAttempts": 8,
+            "riverRescaleSuccesses": 4,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 795730985,
+            "riverSolves": 71904,
+            "rounds": 755,
+            "successes": 490,
+            "verificationNs": 10447181,
+            "worstCheckedSlackBb": 0.00019990173750290848,
+            "worstRetryPricingGapBb": 5.082197683525802e-21
+          },
+          "solveMs": 1064.221334,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.133996,
+          "worstCfvExcessBb": 0.00019990173750290848,
+          "worstGadgetErrorBb": 0.00019990173750290848
+        },
+        "recoveryAndEvaluationMs": 1218.230083,
+        "solveMs": 58245.903416,
+        "training": {
+          "assemblyMs": 880.122921,
+          "buildMs": 1834.628452,
+          "childLimitHits": 0,
+          "childSolveMs": 54611.809997,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 2315573,
+          "cuts": 245,
+          "extractionMs": 10477.734476,
+          "geometryHits": 6021118,
+          "geometryMisses": 2,
+          "lpFallbacks": 0,
+          "lpPivots": 117041162,
+          "lpSuccesses": 6021120,
+          "payoffHits": 4724810,
+          "payoffMisses": 1296310,
+          "peakRetainedBytes": 579615,
+          "preparationMs": 1.579041,
+          "retainedBytes": 559903,
+          "reuse": true,
+          "simplexMs": 42506.907668,
+          "trainingMs": 57024.328792,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 2.6635233370727223e-15
+        }
+      },
+      "checked": {
+        "processMs": 1349.697082999999,
+        "processPeakRssBytes": 6209536,
+        "audit": {
+          "bestResponseValueBb": [
+            1.0418415040211504,
+            0.966843006389544
+          ],
+          "boundaryInputFingerprint": "9320af1c7fece2ce380998d66dfbd142311eec7d865e5ae19b21e18ce2e53793",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "266b0e695ca8b73b401f8816d5795223ff74be32b3b7b8428afce6524478adde",
+          "conservationResidualBb": 0,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.004342255205347145,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.214306433183765e-17,
+          "maxGadgetNativeValueDifferenceBb": 6.938893903907228e-18,
+          "maxRootNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "nashConvBb": 0.00868451041069429,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.0345153811420338,
+            0.9654846188579663
+          ],
+          "responseGainBb": [
+            0.007326122879116603,
+            0.0013583875315776872
+          ],
+          "worstCfvExcessBb": 0.00019990173750290846,
+          "worstCutConservationResidualBb": 1.0408340855860843e-17,
+          "worstGadgetConservationResidualBb": 3.469446951953614e-18,
+          "worstGadgetErrorBb": 0.00019990173750290846,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2325190,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.0418415040211504,
+            0.9668430063895441
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004342255205347256,
+          "nashConvBb": 0.008684510410694513,
+          "nashConvPercentPot": 0.43422552053472563,
+          "profileValueBb": [
+            1.0345153811420338,
+            0.9654846188579663
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.007326122879116603,
+            0.0013583875315777982
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159851,
+        "recipeKey": "a7852c7767632e780005f92449a74431c3364447ad070bfbf6846adba8f58ccc",
+        "recovery": {
+          "buildMs": 130.036151,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 1491,
+            "masterSolveNs": 305251,
+            "maxColumns": 3,
+            "mixNs": 9253348,
+            "riverBuildNs": 217802176,
+            "riverNumericalRejections": 8,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1430252,
+            "riverRescaleAttempts": 8,
+            "riverRescaleSuccesses": 4,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 796600205,
+            "riverSolves": 71904,
+            "rounds": 755,
+            "successes": 490,
+            "verificationNs": 10600292,
+            "worstCheckedSlackBb": 0.00019990173750290848,
+            "worstRetryPricingGapBb": 5.082197683525802e-21
+          },
+          "solveMs": 1072.074219,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.243639,
+          "worstCfvExcessBb": 0.00019990173750290848,
+          "worstGadgetErrorBb": 0.00019990173750290848
+        },
+        "recoveryAndEvaluationMs": 1344.955125,
+        "solveMs": 1345.5159999999998,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 11158.509666999991,
+        "processPeakRssBytes": 6062080,
+        "audit": {
+          "bestResponseValueBb": [
+            1.041933956500193,
+            0.9667326885709062
+          ],
+          "boundaryInputFingerprint": "9320af1c7fece2ce380998d66dfbd142311eec7d865e5ae19b21e18ce2e53793",
+          "cfvHandsAboveLimit": 58,
+          "cfvLimitHits": 58,
+          "cfvSafetyPass": false,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": false,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "826dac7bf33faab1dd7d75436c05c867a7e8ec36a4dd03eb34cde51d9f2205fd",
+          "conservationResidualBb": 9.992007221626409e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.004333322535549133,
+          "gadgetLimitHits": 4,
+          "gadgetSafetyPass": false,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.734723475976807e-17,
+          "maxGadgetNativeValueDifferenceBb": 1.734723475976807e-17,
+          "maxRootNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "nashConvBb": 0.008666645071098267,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.0352898138028315,
+            0.9647101861971695
+          ],
+          "responseGainBb": [
+            0.006644142697361577,
+            0.00202250237373669
+          ],
+          "worstCfvExcessBb": 0.0002343973197083183,
+          "worstCutConservationResidualBb": 1.3877787807814457e-17,
+          "worstGadgetConservationResidualBb": 8.673617379884035e-18,
+          "worstGadgetErrorBb": 0.00032185754723380167,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2276014,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.041933956500193,
+            0.9667326885709062
+          ],
+          "conservationResidualBb": 8.881784197001252e-16,
+          "exploitabilityBb": 0.004333322535549244,
+          "nashConvBb": 0.008666645071098489,
+          "nashConvPercentPot": 0.43333225355492444,
+          "profileValueBb": [
+            1.0352898138028315,
+            0.9647101861971694
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.006644142697361577,
+            0.002022502373736801
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159851,
+        "recipeKey": "a7852c7767632e780005f92449a74431c3364447ad070bfbf6846adba8f58ccc",
+        "recovery": {
+          "buildMs": 130.678719,
+          "cfvExcessLimitHits": 58,
+          "gadgetLimitHits": 4,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 10870.770867,
+          "solves": 490,
+          "updates": 156624,
+          "verifyMs": 5.4278,
+          "worstCfvExcessBb": 0.0002343973197083183,
+          "worstGadgetErrorBb": 0.00032185754723380167
+        },
+        "recoveryAndEvaluationMs": 11154.218291,
+        "solveMs": 11154.748458,
+        "training": null
+      },
+      "uncached": {
+        "processMs": 93385.32274999999,
+        "processPeakRssBytes": 6455296,
+        "controlledPeakBytes": 2199054,
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.0418415040211504,
+            0.9668430063895441
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004342255205347256,
+          "nashConvBb": 0.008684510410694513,
+          "nashConvPercentPot": 0.43422552053472563,
+          "profileValueBb": [
+            1.0345153811420338,
+            0.9654846188579663
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.007326122879116603,
+            0.0013583875315777982
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159851,
+        "recipeKey": "a7852c7767632e780005f92449a74431c3364447ad070bfbf6846adba8f58ccc",
+        "recovery": {
+          "buildMs": 125.874768,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 1491,
+            "masterSolveNs": 286046,
+            "maxColumns": 3,
+            "mixNs": 8777469,
+            "riverBuildNs": 208039371,
+            "riverNumericalRejections": 8,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1430252,
+            "riverRescaleAttempts": 8,
+            "riverRescaleSuccesses": 4,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 773791693,
+            "riverSolves": 71904,
+            "rounds": 755,
+            "successes": 490,
+            "verificationNs": 10170786,
+            "worstCheckedSlackBb": 0.00019990173750290848,
+            "worstRetryPricingGapBb": 5.082197683525802e-21
+          },
+          "solveMs": 1037.47549,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 4.999797,
+          "worstCfvExcessBb": 0.00019990173750290848,
+          "worstGadgetErrorBb": 0.00019990173750290848
+        },
+        "recoveryAndEvaluationMs": 1189.178041,
+        "solveMs": 93381.234541,
+        "training": {
+          "assemblyMs": 9330.844114,
+          "buildMs": 21888.11907,
+          "childLimitHits": 0,
+          "childSolveMs": 66978.666709,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 1753087,
+          "cuts": 245,
+          "extractionMs": 10753.69166,
+          "geometryHits": 0,
+          "geometryMisses": 0,
+          "lpFallbacks": 0,
+          "lpPivots": 117041162,
+          "lpSuccesses": 6021120,
+          "payoffHits": 0,
+          "payoffMisses": 0,
+          "peakRetainedBytes": 0,
+          "preparationMs": 1.543625,
+          "retainedBytes": 0,
+          "reuse": false,
+          "simplexMs": 42875.772978,
+          "trainingMs": 92188.888333,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 2.6635233370727223e-15
+        }
+      },
+      "frozenSha256": "f9035503251412d0836091786e556859f688fc6d2a3d065df95c8469856c31b0"
+    },
+    {
+      "spot": "flop-paired",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "dense": {
+        "processMs": 494.2681659999944,
+        "processPeakRssBytes": 20348928,
+        "controlledPeakBytes": 17379275,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+          "geometryNodes": 109,
+          "iterations": 80,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.0038694991919508426,
+            "bestResponseValueBb": [
+              1.6879298076551896,
+              0.3198091907287116
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.0038694991919508426,
+            "nashConvBb": 0.007738998383901685,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.6812084721292013,
+              0.31879152787079823
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.006721335525988303,
+              0.0010176628579133817
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "1452e33a8b8640db9595e1377009b2054c258f7d4e4c6a6004d23c86bd453486"
+        },
+        "solveMs": 489.63383300000004
+      },
+      "train": {
+        "processMs": 53570.912625,
+        "processPeakRssBytes": 6799360,
+        "controlledPeakBytes": 2317994,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.688624887052801,
+            0.31852166530961323
+          ],
+          "conservationResidualBb": 2.220446049250313e-16,
+          "exploitabilityBb": 0.0035732761812071745,
+          "nashConvBb": 0.007146552362414349,
+          "nashConvPercentPot": 0.35732761812071745,
+          "profileValueBb": [
+            1.6847933919325173,
+            0.31520660806748246
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.003831495120283579,
+            0.00331505724213077
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 160158,
+        "recipeKey": "07dc8fa88f387ba3f1e75c4470aa280a594be4716651b8eb5ac6561d7bc266ba",
+        "recovery": {
+          "buildMs": 131.792756,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 670,
+            "masterSolveNs": 156628,
+            "maxColumns": 3,
+            "mixNs": 9023358,
+            "riverBuildNs": 176132843,
+            "riverNumericalRejections": 204,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1298692,
+            "riverRescaleAttempts": 204,
+            "riverRescaleSuccesses": 204,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 740014285,
+            "riverSolves": 57792,
+            "rounds": 602,
+            "successes": 490,
+            "verificationNs": 10541955,
+            "worstCheckedSlackBb": 0.00012661847278728062,
+            "worstRetryPricingGapBb": 3.3881317890172014e-21
+          },
+          "solveMs": 966.249206,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.237794,
+          "worstCfvExcessBb": 0.00012661847278728062,
+          "worstGadgetErrorBb": 0.00012661847278728062
+        },
+        "recoveryAndEvaluationMs": 1124.9163330000001,
+        "solveMs": 53567.069665999996,
+        "training": {
+          "assemblyMs": 901.138391,
+          "buildMs": 1741.072626,
+          "childLimitHits": 0,
+          "childSolveMs": 50112.5718,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 2317994,
+          "cuts": 245,
+          "extractionMs": 10749.323209,
+          "geometryHits": 6021118,
+          "geometryMisses": 2,
+          "lpFallbacks": 6144,
+          "lpPivots": 114845942,
+          "lpSuccesses": 6014976,
+          "payoffHits": 4830235,
+          "payoffMisses": 1190885,
+          "peakRetainedBytes": 583423,
+          "preparationMs": 1.519792,
+          "retainedBytes": 566271,
+          "reuse": true,
+          "simplexMs": 37015.783932,
+          "trainingMs": 52439.03525,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 0.0016893646037647616
+        }
+      },
+      "checked": {
+        "processMs": 1264.1687910000037,
+        "processPeakRssBytes": 6193152,
+        "audit": {
+          "bestResponseValueBb": [
+            1.6886248870528016,
+            0.31852166530961323
+          ],
+          "boundaryInputFingerprint": "4cba3cf07fd177bacb33adafa31d6518dbb51c5aace4b4731d9e63ca5a9e7896",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "7adecc66d73d6cd7f57cf99c6a5c4f73d1f9bb0f2ebe48c9d21e561e17906808",
+          "conservationResidualBb": 4.996003610813204e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.0035732761812071745,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.3010426069826053e-17,
+          "maxGadgetNativeValueDifferenceBb": 3.469446951953614e-18,
+          "maxRootNativeValueDifferenceBb": 8.881784197001252e-16,
+          "nashConvBb": 0.007146552362414349,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.6847933919325182,
+            0.31520660806748224
+          ],
+          "responseGainBb": [
+            0.003831495120283357,
+            0.003315057242130992
+          ],
+          "worstCfvExcessBb": 0.00012661847278728062,
+          "worstCutConservationResidualBb": 5.9631119486702744e-18,
+          "worstGadgetConservationResidualBb": 3.469446951953614e-18,
+          "worstGadgetErrorBb": 0.00012661847278728062,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2325182,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.688624887052801,
+            0.31852166530961323
+          ],
+          "conservationResidualBb": 2.220446049250313e-16,
+          "exploitabilityBb": 0.0035732761812071745,
+          "nashConvBb": 0.007146552362414349,
+          "nashConvPercentPot": 0.35732761812071745,
+          "profileValueBb": [
+            1.6847933919325173,
+            0.31520660806748246
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.003831495120283579,
+            0.00331505724213077
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 160158,
+        "recipeKey": "07dc8fa88f387ba3f1e75c4470aa280a594be4716651b8eb5ac6561d7bc266ba",
+        "recovery": {
+          "buildMs": 132.603363,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 670,
+            "masterSolveNs": 155246,
+            "maxColumns": 3,
+            "mixNs": 9096021,
+            "riverBuildNs": 179628653,
+            "riverNumericalRejections": 204,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1298692,
+            "riverRescaleAttempts": 204,
+            "riverRescaleSuccesses": 204,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 751870963,
+            "riverSolves": 57792,
+            "rounds": 602,
+            "successes": 490,
+            "verificationNs": 10834157,
+            "worstCheckedSlackBb": 0.00012661847278728062,
+            "worstRetryPricingGapBb": 3.3881317890172014e-21
+          },
+          "solveMs": 982.617258,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.34368,
+          "worstCfvExcessBb": 0.00012661847278728062,
+          "worstGadgetErrorBb": 0.00012661847278728062
+        },
+        "recoveryAndEvaluationMs": 1259.9547499999999,
+        "solveMs": 1260.4763329999998,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 7360.603166999994,
+        "processPeakRssBytes": 6078464,
+        "audit": {
+          "bestResponseValueBb": [
+            1.6888904428636318,
+            0.31852343815249085
+          ],
+          "boundaryInputFingerprint": "4cba3cf07fd177bacb33adafa31d6518dbb51c5aace4b4731d9e63ca5a9e7896",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "adbd07d4abdfd5525643ec36f0044f26f93b2a0d7c1fe5d347aa75918fc04315",
+          "conservationResidualBb": 1.6653345369377348e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.003706940508061307,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 8.673617379884035e-18,
+          "maxGadgetNativeValueDifferenceBb": 2.7755575615628914e-17,
+          "maxRootNativeValueDifferenceBb": 6.661338147750939e-16,
+          "nashConvBb": 0.007413881016122614,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.6850051853889436,
+            0.3149948146110564
+          ],
+          "responseGainBb": [
+            0.003885257474688153,
+            0.0035286235414344613
+          ],
+          "worstCfvExcessBb": 0.00010354474104532026,
+          "worstCutConservationResidualBb": 3.848917712323541e-18,
+          "worstGadgetConservationResidualBb": 8.131516293641283e-18,
+          "worstGadgetErrorBb": 0.00019400545538933442,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2276006,
+        "gameKey": "13c6bb13322172aa92c45002d2e7addc7891aae4a826b277bf9aac735fc8b0a5",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.6888904428636309,
+            0.31852343815249085
+          ],
+          "conservationResidualBb": 4.440892098500626e-16,
+          "exploitabilityBb": 0.003706940508060974,
+          "nashConvBb": 0.007413881016121948,
+          "nashConvPercentPot": 0.3706940508060974,
+          "profileValueBb": [
+            1.6850051853889432,
+            0.3149948146110565
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.003885257474687709,
+            0.0035286235414343503
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 160158,
+        "recipeKey": "07dc8fa88f387ba3f1e75c4470aa280a594be4716651b8eb5ac6561d7bc266ba",
+        "recovery": {
+          "buildMs": 133.914503,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 7066.079276,
+          "solves": 490,
+          "updates": 107680,
+          "verifyMs": 5.698505,
+          "worstCfvExcessBb": 0.00010354474104530574,
+          "worstGadgetErrorBb": 0.00019400545538933442
+        },
+        "recoveryAndEvaluationMs": 7356.265665999999,
+        "solveMs": 7356.804,
+        "training": null
+      },
+      "frozenSha256": "65c89ca32760e145cf2dd8710f1a222607acc4e0365d95226362eb38c7e9fe9f"
+    },
+    {
+      "spot": "flop-fresh-connected",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "dense": {
+        "processMs": 81.01279099998646,
+        "processPeakRssBytes": 20316160,
+        "controlledPeakBytes": 17379284,
+        "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+          "geometryNodes": 109,
+          "iterations": 16,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.004821372091482331,
+            "bestResponseValueBb": [
+              2.0005058264825606,
+              0.009136917700404474
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.004821372091482331,
+            "nashConvBb": 0.009642744182964662,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.9926619054639998,
+              0.007338094536000607
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.007843921018560795,
+              0.001798823164403867
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "1e6b2ed4934965e5449fb02bc5cd485f73d3c252aa169c0b0f7df3f8edec3f05"
+        },
+        "solveMs": 76.586917
+      },
+      "train": {
+        "processMs": 36735.24241700003,
+        "processPeakRssBytes": 6651904,
+        "controlledPeakBytes": 2321351,
+        "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            2.000000067064622,
+            0.00045807125554908623
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.00022906916008547107,
+          "nashConvBb": 0.00045813832017094214,
+          "nashConvPercentPot": 0.022906916008547107,
+          "profileValueBb": [
+            1.9995436628567962,
+            0.000456337143203811
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.00045640420782566693,
+            0.0000017341123452752072
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 151780,
+        "recipeKey": "7d3e103e4d5e59b10d4d464dd356ce34504c032008cca8ab6c649358aa0dbac7",
+        "recovery": {
+          "buildMs": 131.276165,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 24,
+            "masterSolveNs": 10791,
+            "maxColumns": 2,
+            "mixNs": 8762591,
+            "riverBuildNs": 150131505,
+            "riverNumericalRejections": 16,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1024606,
+            "riverRescaleAttempts": 16,
+            "riverRescaleSuccesses": 8,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 513221579,
+            "riverSolves": 47424,
+            "rounds": 494,
+            "successes": 490,
+            "verificationNs": 10577963,
+            "worstCheckedSlackBb": 1.9784871513442292e-8,
+            "worstRetryPricingGapBb": 1.3552527156068805e-20
+          },
+          "solveMs": 707.930423,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.197247,
+          "worstCfvExcessBb": 1.9784871513442292e-8,
+          "worstGadgetErrorBb": 1.9784871513442292e-8
+        },
+        "recoveryAndEvaluationMs": 865.405167,
+        "solveMs": 36730.95120799999,
+        "training": {
+          "assemblyMs": 907.025026,
+          "buildMs": 1787.928186,
+          "childLimitHits": 0,
+          "childSolveMs": 33484.611737,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 2321351,
+          "cuts": 245,
+          "extractionMs": 10761.562039,
+          "geometryHits": 6021118,
+          "geometryMisses": 2,
+          "lpFallbacks": 250,
+          "lpPivots": 87722006,
+          "lpSuccesses": 6020870,
+          "payoffHits": 4769806,
+          "payoffMisses": 1251314,
+          "peakRetainedBytes": 585375,
+          "preparationMs": 1.725125,
+          "retainedBytes": 568095,
+          "reuse": true,
+          "simplexMs": 21035.581118,
+          "trainingMs": 35862.340375,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 0.0007979241195293931
+        }
+      },
+      "checked": {
+        "processMs": 973.3057079999708,
+        "processPeakRssBytes": 6258688,
+        "audit": {
+          "bestResponseValueBb": [
+            2.000000067064622,
+            0.00045807125554908623
+          ],
+          "boundaryInputFingerprint": "66e04bbef4b63c4d55cc09b16492c845831dc763cb112bdc7320916aacf9adc1",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "5f8463eb0497a64a96493b5e8c4e79a57b50fa60cc6323a215af37221892fc99",
+          "conservationResidualBb": 0,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.00022906916008547107,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.734723475976807e-18,
+          "maxGadgetNativeValueDifferenceBb": 3.469446951953614e-18,
+          "maxRootNativeValueDifferenceBb": 0,
+          "nashConvBb": 0.00045813832017094214,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.9995436628567962,
+            0.000456337143203811
+          ],
+          "responseGainBb": [
+            0.00045640420782566693,
+            0.0000017341123452752072
+          ],
+          "worstCfvExcessBb": 1.9784871513442292e-8,
+          "worstCutConservationResidualBb": 4.1081097941833566e-20,
+          "worstGadgetConservationResidualBb": 2.6020852139652106e-18,
+          "worstGadgetErrorBb": 1.9784871513442292e-8,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2325200,
+        "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            2.000000067064622,
+            0.00045807125554908623
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.00022906916008547107,
+          "nashConvBb": 0.00045813832017094214,
+          "nashConvPercentPot": 0.022906916008547107,
+          "profileValueBb": [
+            1.9995436628567962,
+            0.000456337143203811
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.00045640420782566693,
+            0.0000017341123452752072
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 151780,
+        "recipeKey": "7d3e103e4d5e59b10d4d464dd356ce34504c032008cca8ab6c649358aa0dbac7",
+        "recovery": {
+          "buildMs": 129.283621,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 24,
+            "masterSolveNs": 10540,
+            "maxColumns": 2,
+            "mixNs": 9088220,
+            "riverBuildNs": 147102135,
+            "riverNumericalRejections": 16,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1024606,
+            "riverRescaleAttempts": 16,
+            "riverRescaleSuccesses": 8,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 506592459,
+            "riverSolves": 47424,
+            "rounds": 494,
+            "successes": 490,
+            "verificationNs": 10482538,
+            "worstCheckedSlackBb": 1.9784871513442292e-8,
+            "worstRetryPricingGapBb": 1.3552527156068805e-20
+          },
+          "solveMs": 698.618916,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.288199,
+          "worstCfvExcessBb": 1.9784871513442292e-8,
+          "worstGadgetErrorBb": 1.9784871513442292e-8
+        },
+        "recoveryAndEvaluationMs": 968.530583,
+        "solveMs": 969.023708,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 2261.829874999996,
+        "processPeakRssBytes": 5881856,
+        "audit": {
+          "bestResponseValueBb": [
+            2.000000067064622,
+            0.0004581467072912737
+          ],
+          "boundaryInputFingerprint": "66e04bbef4b63c4d55cc09b16492c845831dc763cb112bdc7320916aacf9adc1",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "6470e48e797d520f41541aab46e285e230e300a76f1e26b615118a9e570c6ce8",
+          "conservationResidualBb": 0,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.00022910688595662032,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 6.5052130349130266e-18,
+          "maxGadgetNativeValueDifferenceBb": 2.0816681711721685e-17,
+          "maxRootNativeValueDifferenceBb": 0,
+          "nashConvBb": 0.00045821377191324064,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.9995532510681624,
+            0.00044674893183749287
+          ],
+          "responseGainBb": [
+            0.0004468159964594598,
+            0.000011397775453780845
+          ],
+          "worstCfvExcessBb": 0.00013879370849160684,
+          "worstCutConservationResidualBb": 8.978549240895584e-20,
+          "worstGadgetConservationResidualBb": 3.469446951953614e-18,
+          "worstGadgetErrorBb": 0.00018911417123102563,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2276024,
+        "gameKey": "f1c77e32ce0db6de81c9e0cf20b1bef4a2cfc80213cc424faa483e894f3bf4be",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            2.000000067064622,
+            0.0004581467072912737
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0002291068859565648,
+          "nashConvBb": 0.0004582137719131296,
+          "nashConvPercentPot": 0.02291068859565648,
+          "profileValueBb": [
+            1.9995532510681624,
+            0.00044674893183749287
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.0004468159964594598,
+            0.000011397775453780845
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 151780,
+        "recipeKey": "7d3e103e4d5e59b10d4d464dd356ce34504c032008cca8ab6c649358aa0dbac7",
+        "recovery": {
+          "buildMs": 129.166006,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 1978.589571,
+          "solves": 490,
+          "updates": 28832,
+          "verifyMs": 5.279678,
+          "worstCfvExcessBb": 0.00013879370849160684,
+          "worstGadgetErrorBb": 0.00018911417123102563
+        },
+        "recoveryAndEvaluationMs": 2257.806166,
+        "solveMs": 2258.3152919999998,
+        "training": null
+      },
+      "frozenSha256": "e3b19a98989250dd4ccdfd0c0e681869c09d624ef5af7e242e415863250bb24e"
+    },
+    {
+      "spot": "flop-fresh-monotone",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": false,
+        "recoveryPass": false,
+        "independentPass": false,
+        "combinedPass": false
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "dense": {
+        "processMs": 603.539000000048,
+        "processPeakRssBytes": 20381696,
+        "controlledPeakBytes": 17379283,
+        "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+          "geometryNodes": 109,
+          "iterations": 96,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.003277408918903768,
+            "bestResponseValueBb": [
+              1.6945787983327985,
+              0.3119760195050083
+            ],
+            "conservationResidualBb": 8.881784197001252e-16,
+            "exploitabilityBb": 0.003277408918903768,
+            "nashConvBb": 0.006554817837807536,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.6890942853424318,
+              0.31090571465756744
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.0054845129903666745,
+              0.0010703048474408616
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "6921b5330927f063ba28fd6f8e6a1f1b3a64f5143c552ea783eb0e10e3a92051"
+        },
+        "solveMs": 597.150791
+      },
+      "train": {
+        "processMs": 61052.40758400003,
+        "processPeakRssBytes": 6684672,
+        "controlledPeakBytes": 2327577,
+        "failure": {
+          "kind": "numerical",
+          "lowerBoundBb": null,
+          "message": "protected-hand master failed its checked LP",
+          "path": [
+            "check",
+            "check",
+            "card:48",
+            "check",
+            "wager:1000",
+            "call"
+          ],
+          "reconstructSeat": 0,
+          "upperBoundBb": null
+        },
+        "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "recipeBytes": 160217,
+        "recipeKey": "5a9fea77d9024a0b90313d5862185bc5bbd862871b443563ca9cd7d65968191a",
+        "recovery": {
+          "buildMs": 79.307052,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 487,
+            "masterSolveNs": 137492,
+            "maxColumns": 3,
+            "mixNs": 5710298,
+            "riverBuildNs": 114251124,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 800162,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 507082664,
+            "riverSolves": 34032,
+            "rounds": 356,
+            "successes": 272,
+            "verificationNs": 6511378,
+            "worstCheckedSlackBb": 0.00016159302940255517,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 651.957251,
+          "solves": 273,
+          "updates": 0,
+          "verifyMs": 3.210162,
+          "worstCfvExcessBb": 0.00016159302940255517,
+          "worstGadgetErrorBb": 0.00016159302940255517
+        },
+        "recoveryAndEvaluationMs": 749.74425,
+        "solveMs": 61043.880208999995,
+        "training": {
+          "assemblyMs": 906.154332,
+          "buildMs": 1745.929738,
+          "childLimitHits": 0,
+          "childSolveMs": 57952.362979,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 2327577,
+          "cuts": 245,
+          "extractionMs": 10658.010353,
+          "geometryHits": 6021118,
+          "geometryMisses": 2,
+          "lpFallbacks": 21988,
+          "lpPivots": 119729339,
+          "lpSuccesses": 5999132,
+          "payoffHits": 4827644,
+          "payoffMisses": 1193476,
+          "peakRetainedBytes": 590879,
+          "preparationMs": 1.7491670000000001,
+          "retainedBytes": 573343,
+          "reuse": true,
+          "simplexMs": 42399.421626,
+          "trainingMs": 60290.765333999996,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 0.001999442238847029
+        }
+      },
+      "checked": {
+        "processMs": 820.7090420000022,
+        "processPeakRssBytes": 6078464,
+        "controlledPeakBytes": 2316736,
+        "failure": {
+          "kind": "numerical",
+          "lowerBoundBb": null,
+          "message": "protected-hand master failed its checked LP",
+          "path": [
+            "check",
+            "check",
+            "card:48",
+            "check",
+            "wager:1000",
+            "call"
+          ],
+          "reconstructSeat": 0,
+          "upperBoundBb": null
+        },
+        "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "recipeBytes": 160217,
+        "recipeKey": "5a9fea77d9024a0b90313d5862185bc5bbd862871b443563ca9cd7d65968191a",
+        "recovery": {
+          "buildMs": 78.77233,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 487,
+            "masterSolveNs": 121283,
+            "maxColumns": 3,
+            "mixNs": 5639643,
+            "riverBuildNs": 112296380,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 800162,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 505977387,
+            "riverSolves": 34032,
+            "rounds": 356,
+            "successes": 272,
+            "verificationNs": 6545826,
+            "worstCheckedSlackBb": 0.00016159302940255517,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 648.389453,
+          "solves": 273,
+          "updates": 0,
+          "verifyMs": 3.243037,
+          "worstCfvExcessBb": 0.00016159302940255517,
+          "worstGadgetErrorBb": 0.00016159302940255517
+        },
+        "recoveryAndEvaluationMs": 815.837666,
+        "solveMs": 816.40225,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 5468.585124999983,
+        "processPeakRssBytes": 5947392,
+        "audit": {
+          "bestResponseValueBb": [
+            1.6965737155310674,
+            0.3116199482462847
+          ],
+          "boundaryInputFingerprint": "df810aa10c6e3beebe3913052fee67842f2e68ece791745b5649cf6eb9c3ef15",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "d33772d2aaf21203272b76641ef392259523bc9bfb59beee9f2d3d263db8826f",
+          "conservationResidualBb": 5.551115123125783e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.004096831888675767,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.0408340855860843e-17,
+          "maxGadgetNativeValueDifferenceBb": 6.938893903907228e-18,
+          "maxRootNativeValueDifferenceBb": 7.771561172376096e-16,
+          "nashConvBb": 0.008193663777351534,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.6922414439996643,
+            0.3077585560003363
+          ],
+          "responseGainBb": [
+            0.004332271531403142,
+            0.003861392245948392
+          ],
+          "worstCfvExcessBb": 0.00010582529645712421,
+          "worstCutConservationResidualBb": 5.5294310796760726e-18,
+          "worstGadgetConservationResidualBb": 1.214306433183765e-17,
+          "worstGadgetErrorBb": 0.00019726877957566746,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2276104,
+        "gameKey": "722c87961b5644f5cd3d78dd8a06d7b2bc9f9a0106ca38b47c9bfe8137dee00a",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.6965737155310674,
+            0.3116199482462838
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0040968318886756006,
+          "nashConvBb": 0.008193663777351201,
+          "nashConvPercentPot": 0.40968318886756006,
+          "profileValueBb": [
+            1.692241443999664,
+            0.30775855600033597
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.004332271531403364,
+            0.0038613922459478367
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 160217,
+        "recipeKey": "5a9fea77d9024a0b90313d5862185bc5bbd862871b443563ca9cd7d65968191a",
+        "recovery": {
+          "buildMs": 132.99695,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 5177.40517,
+          "solves": 490,
+          "updates": 78496,
+          "verifyMs": 5.390461,
+          "worstCfvExcessBb": 0.00010582529645712421,
+          "worstGadgetErrorBb": 0.00019726877957592897
+        },
+        "recoveryAndEvaluationMs": 5463.994624999999,
+        "solveMs": 5464.592,
+        "training": null
+      },
+      "frozenSha256": "577fcdba2f7403a13bf8802468072060c16c9cd2fcd17e5113644f4acf143bf3"
+    },
+    {
+      "spot": "flop-unseen",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "dense": {
+        "processMs": 410.18908300000476,
+        "processPeakRssBytes": 20348928,
+        "controlledPeakBytes": 17379275,
+        "gameKey": "5d1f423c6052813f4de26563f0565094bc42147cfb780f26fac3ffa4a1dc2b1f",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 2378,
+          "boardKernels": 1214,
+          "comboActionCells": 217144,
+          "estimatedPeakBytes": 110711392,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "5d1f423c6052813f4de26563f0565094bc42147cfb780f26fac3ffa4a1dc2b1f",
+          "geometryNodes": 109,
+          "iterations": 64,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 139082,
+          "quality": {
+            "attainedPotFraction": 0.0039137410605568634,
+            "bestResponseValueBb": [
+              1.6825188346707434,
+              0.32530864745037064
+            ],
+            "conservationResidualBb": 4.440892098500626e-16,
+            "exploitabilityBb": 0.0039137410605568634,
+            "nashConvBb": 0.007827482121113727,
+            "probabilityResidual": 3.3306690738754696e-16,
+            "profileValueBb": [
+              1.6768075274995997,
+              0.32319247250040056
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.005711307171143654,
+              0.0021161749499700733
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "a1dc73b031d814660c8518d7da176456ef69aa6f776e803ff8076da59f296c58"
+        },
+        "solveMs": 405.538542
+      },
+      "train": {
+        "processMs": 53789.110292,
+        "processPeakRssBytes": 6701056,
+        "controlledPeakBytes": 2328813,
+        "gameKey": "5d1f423c6052813f4de26563f0565094bc42147cfb780f26fac3ffa4a1dc2b1f",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.6812415968926242,
+            0.3251381628262231
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0031898798594235944,
+          "nashConvBb": 0.006379759718847189,
+          "nashConvPercentPot": 0.31898798594235944,
+          "profileValueBb": [
+            1.6765423528880847,
+            0.3234576471119154
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.004699244004539471,
+            0.0016805157143077176
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159887,
+        "recipeKey": "95b22b7f6966d91fb54fc9e807fbc09294a9702e8362c2a2c3537ad5cfe05f5d",
+        "recovery": {
+          "buildMs": 134.530087,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 616,
+            "masterSolveNs": 147667,
+            "maxColumns": 2,
+            "mixNs": 9306565,
+            "riverBuildNs": 178474003,
+            "riverNumericalRejections": 1328,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1274730,
+            "riverRescaleAttempts": 1328,
+            "riverRescaleSuccesses": 608,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 761145642,
+            "riverSolves": 56880,
+            "rounds": 593,
+            "successes": 490,
+            "verificationNs": 10744945,
+            "worstCheckedSlackBb": 0.00014189209966236182,
+            "worstRetryPricingGapBb": 3.3881317890172014e-21
+          },
+          "solveMs": 990.605162,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.294086,
+          "worstCfvExcessBb": 0.00014189209966236182,
+          "worstGadgetErrorBb": 0.00014189209966236182
+        },
+        "recoveryAndEvaluationMs": 1152.6195420000001,
+        "solveMs": 53784.910792,
+        "training": {
+          "assemblyMs": 915.69054,
+          "buildMs": 1854.882391,
+          "childLimitHits": 0,
+          "childSolveMs": 50180.09643,
+          "childSolves": 6021120,
+          "controlledPeakBytes": 2328813,
+          "cuts": 245,
+          "extractionMs": 10849.748283,
+          "geometryHits": 6021118,
+          "geometryMisses": 2,
+          "lpFallbacks": 2320,
+          "lpPivots": 113061297,
+          "lpSuccesses": 6018800,
+          "payoffHits": 4750860,
+          "payoffMisses": 1270260,
+          "peakRetainedBytes": 590111,
+          "preparationMs": 1.624291,
+          "retainedBytes": 572575,
+          "reuse": true,
+          "simplexMs": 36836.185764,
+          "trainingMs": 52629.053084,
+          "trunkPublicNodes": 1632,
+          "updates": 512,
+          "worstChildErrorBb": 0.0018662294648877844
+        }
+      },
+      "checked": {
+        "processMs": 1331.2656670000288,
+        "processPeakRssBytes": 6733824,
+        "audit": {
+          "bestResponseValueBb": [
+            1.6812415968926233,
+            0.3251381628262232
+          ],
+          "boundaryInputFingerprint": "01d5a6e068e1ece73744179354b57bd5276df440fc1f5270cb064f65d03069ee",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "79cc42823131a47f9cff1454da05d5caba43d8f83a3a0a6ee24ccca2195899a6",
+          "conservationResidualBb": 5.551115123125783e-17,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.0031898798594232614,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 2.6020852139652106e-18,
+          "maxGadgetNativeValueDifferenceBb": 3.469446951953614e-18,
+          "maxRootNativeValueDifferenceBb": 7.771561172376096e-16,
+          "nashConvBb": 0.006379759718846523,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.6765423528880845,
+            0.3234576471119155
+          ],
+          "responseGainBb": [
+            0.004699244004538805,
+            0.0016805157143077176
+          ],
+          "worstCfvExcessBb": 0.0001418920996623618,
+          "worstCutConservationResidualBb": 1.3010426069826053e-18,
+          "worstGadgetConservationResidualBb": 3.903127820947816e-18,
+          "worstGadgetErrorBb": 0.0001418920996623618,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2325264,
+        "gameKey": "5d1f423c6052813f4de26563f0565094bc42147cfb780f26fac3ffa4a1dc2b1f",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.6812415968926242,
+            0.3251381628262231
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0031898798594235944,
+          "nashConvBb": 0.006379759718847189,
+          "nashConvPercentPot": 0.31898798594235944,
+          "profileValueBb": [
+            1.6765423528880847,
+            0.3234576471119154
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.004699244004539471,
+            0.0016805157143077176
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159887,
+        "recipeKey": "95b22b7f6966d91fb54fc9e807fbc09294a9702e8362c2a2c3537ad5cfe05f5d",
+        "recovery": {
+          "buildMs": 138.450332,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 616,
+            "masterSolveNs": 193459,
+            "maxColumns": 2,
+            "mixNs": 9543592,
+            "riverBuildNs": 184163193,
+            "riverNumericalRejections": 1328,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 1274730,
+            "riverRescaleAttempts": 1328,
+            "riverRescaleSuccesses": 608,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 794298577,
+            "riverSolves": 56880,
+            "rounds": 593,
+            "successes": 490,
+            "verificationNs": 11370947,
+            "worstCheckedSlackBb": 0.00014189209966236182,
+            "worstRetryPricingGapBb": 3.3881317890172014e-21
+          },
+          "solveMs": 1031.880872,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 5.65383,
+          "worstCfvExcessBb": 0.00014189209966236182,
+          "worstGadgetErrorBb": 0.00014189209966236182
+        },
+        "recoveryAndEvaluationMs": 1322.381042,
+        "solveMs": 1322.975,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 4821.233999999997,
+        "processPeakRssBytes": 5947392,
+        "audit": {
+          "bestResponseValueBb": [
+            1.6815263118980404,
+            0.32513816999494405
+          ],
+          "boundaryInputFingerprint": "01d5a6e068e1ece73744179354b57bd5276df440fc1f5270cb064f65d03069ee",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 920,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 3,
+          "completeStrategyFingerprint": "12b349a4d95c651636a33dc9ce3b0d42c7c218a3248fda4b834a8ab6f5b74a61",
+          "conservationResidualBb": 5.551115123125783e-17,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.0033322409464923153,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 1.0408340855860843e-17,
+          "maxGadgetNativeValueDifferenceBb": 6.938893903907228e-18,
+          "maxRootNativeValueDifferenceBb": 7.771561172376096e-16,
+          "nashConvBb": 0.0066644818929846306,
+          "nashPass": true,
+          "privatePolicyRows": 104872,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.6770500183767534,
+            0.3229499816232464
+          ],
+          "responseGainBb": [
+            0.004476293521286978,
+            0.0021881883716976525
+          ],
+          "worstCfvExcessBb": 0.0001338815873058211,
+          "worstCutConservationResidualBb": 1.4094628242311558e-18,
+          "worstGadgetConservationResidualBb": 3.469446951953614e-18,
+          "worstGadgetErrorBb": 0.0001961895019307754,
+          "zeroCompatibleMassHands": 60
+        },
+        "controlledPeakBytes": 2276088,
+        "gameKey": "5d1f423c6052813f4de26563f0565094bc42147cfb780f26fac3ffa4a1dc2b1f",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.681526311898041,
+            0.32513816999494394
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0033322409464924263,
+          "nashConvBb": 0.006664481892984853,
+          "nashConvPercentPot": 0.33322409464924263,
+          "profileValueBb": [
+            1.6770500183767538,
+            0.3229499816232463
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.0044762935212872,
+            0.0021881883716976525
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 159887,
+        "recipeKey": "95b22b7f6966d91fb54fc9e807fbc09294a9702e8362c2a2c3537ad5cfe05f5d",
+        "recovery": {
+          "buildMs": 133.75501,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 4526.899553,
+          "solves": 490,
+          "updates": 68064,
+          "verifyMs": 5.465428,
+          "worstCfvExcessBb": 0.00013388158730595187,
+          "worstGadgetErrorBb": 0.00019618950193090614
+        },
+        "recoveryAndEvaluationMs": 4815.886292,
+        "solveMs": 4816.4495,
+        "training": null
+      },
+      "frozenSha256": "e42b62dbb9ea5da93704d5ae0797292ea754374a35a22b78f1fc2d8927bf8428"
+    },
+    {
+      "spot": "turn-weighted",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      },
+      "dense": {
+        "processMs": 15.783125000016298,
+        "processPeakRssBytes": 2965504,
+        "controlledPeakBytes": 276746,
+        "gameKey": "91439c672ed014b5243d0e532dc93165c6cc0e2ddde11249d837a2ddbe5310d6",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 49,
+          "boardKernels": 49,
+          "comboActionCells": 4362,
+          "estimatedPeakBytes": 67860216,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "91439c672ed014b5243d0e532dc93165c6cc0e2ddde11249d837a2ddbe5310d6",
+          "geometryNodes": 50,
+          "iterations": 112,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 1695,
+          "quality": {
+            "attainedPotFraction": 0.004022690539822293,
+            "bestResponseValueBb": [
+              1.3668766076169578,
+              0.641168773462687
+            ],
+            "conservationResidualBb": 0,
+            "exploitabilityBb": 0.004022690539822293,
+            "nashConvBb": 0.008045381079644587,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.3609112811994082,
+              0.639088718800592
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.0059653264175496545,
+              0.0020800546620949323
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "2eabfeb803a149fd7e7c220c4cb9cf99ae4a67e6e87428b11e059bd3537da944"
+        },
+        "solveMs": 11.954333
+      },
+      "train": {
+        "processMs": 3533.92074999999,
+        "processPeakRssBytes": 4702208,
+        "controlledPeakBytes": 1069738,
+        "gameKey": "91439c672ed014b5243d0e532dc93165c6cc0e2ddde11249d837a2ddbe5310d6",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3667746818442479,
+            0.6416443368895854
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004209509366916608,
+          "nashConvBb": 0.008419018733833217,
+          "nashConvPercentPot": 0.42095093669166084,
+          "profileValueBb": [
+            1.3625315924604209,
+            0.6374684075395791
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.004243089383827003,
+            0.004175929350006324
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 2860,
+        "recipeKey": "a302b75a34eddc7cb75e53a000b0b1842644f4264eda2d2cdad597592a65dd35",
+        "recovery": {
+          "buildMs": 2.234667,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 262,
+            "masterSolveNs": 70922,
+            "maxColumns": 10,
+            "mixNs": 233803,
+            "riverBuildNs": 10736769,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 102097,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 100864715,
+            "riverSolves": 2736,
+            "rounds": 39,
+            "successes": 6,
+            "verificationNs": 170500,
+            "worstCheckedSlackBb": 0.00017958660836630595,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 113.604624,
+          "solves": 6,
+          "updates": 0,
+          "verifyMs": 0.078834,
+          "worstCfvExcessBb": 0.00017958660836630595,
+          "worstGadgetErrorBb": 0.00017958660836630595
+        },
+        "recoveryAndEvaluationMs": 116.27604199999999,
+        "solveMs": 3530.4600830000004,
+        "training": {
+          "assemblyMs": 29.193713,
+          "buildMs": 5.184212,
+          "childLimitHits": 0,
+          "childSolveMs": 3401.060907,
+          "childSolves": 73728,
+          "controlledPeakBytes": 321369,
+          "cuts": 3,
+          "extractionMs": 190.475609,
+          "geometryHits": 73726,
+          "geometryMisses": 2,
+          "lpFallbacks": 5,
+          "lpPivots": 3102087,
+          "lpSuccesses": 73723,
+          "payoffHits": 72610,
+          "payoffMisses": 1118,
+          "peakRetainedBytes": 250631,
+          "preparationMs": 0.077583,
+          "retainedBytes": 250631,
+          "reuse": true,
+          "simplexMs": 3167.014701,
+          "trainingMs": 3414.0093340000003,
+          "trunkPublicNodes": 15,
+          "updates": 512,
+          "worstChildErrorBb": 0.0018833565305616106
+        }
+      },
+      "checked": {
+        "processMs": 119.3600420000148,
+        "processPeakRssBytes": 4636672,
+        "audit": {
+          "bestResponseValueBb": [
+            1.3667746818442477,
+            0.6416443368895857
+          ],
+          "boundaryInputFingerprint": "3164a7ead1017b60b4bb0c1ac817ee63a41002fd3cafdeb48e1c3144846f7d59",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 18,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 7,
+          "completeStrategyFingerprint": "fb5e46a64156b5bb4d5ce73174830feee6b5e5c3edb2d17107dcb2b60a0bab61",
+          "conservationResidualBb": 1.942890293094024e-16,
+          "cutsVerified": 3,
+          "decisionHistories": 678,
+          "exploitabilityBb": 0.00420950936691683,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 6,
+          "maxCutNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "maxGadgetNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "maxRootNativeValueDifferenceBb": 4.440892098500626e-16,
+          "nashConvBb": 0.00841901873383366,
+          "nashPass": true,
+          "privatePolicyRows": 2034,
+          "probabilityResidual": 1.1102230246251565e-16,
+          "profileValueBb": [
+            1.3625315924604204,
+            0.6374684075395792
+          ],
+          "responseGainBb": [
+            0.0042430893838272254,
+            0.004175929350006435
+          ],
+          "worstCfvExcessBb": 0.00017958660836638429,
+          "worstCutConservationResidualBb": 6.938893903907228e-17,
+          "worstGadgetConservationResidualBb": 1.6653345369377348e-16,
+          "worstGadgetErrorBb": 0.00017958660836638429,
+          "zeroCompatibleMassHands": 0
+        },
+        "controlledPeakBytes": 1067872,
+        "gameKey": "91439c672ed014b5243d0e532dc93165c6cc0e2ddde11249d837a2ddbe5310d6",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3667746818442479,
+            0.6416443368895854
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004209509366916608,
+          "nashConvBb": 0.008419018733833217,
+          "nashConvPercentPot": 0.42095093669166084,
+          "profileValueBb": [
+            1.3625315924604209,
+            0.6374684075395791
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.004243089383827003,
+            0.004175929350006324
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 2860,
+        "recipeKey": "a302b75a34eddc7cb75e53a000b0b1842644f4264eda2d2cdad597592a65dd35",
+        "recovery": {
+          "buildMs": 2.263293,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 262,
+            "masterSolveNs": 69788,
+            "maxColumns": 10,
+            "mixNs": 239565,
+            "riverBuildNs": 10824582,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 102097,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 98482395,
+            "riverSolves": 2736,
+            "rounds": 39,
+            "successes": 6,
+            "verificationNs": 169791,
+            "worstCheckedSlackBb": 0.00017958660836630595,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 111.287166,
+          "solves": 6,
+          "updates": 0,
+          "verifyMs": 0.076458,
+          "worstCfvExcessBb": 0.00017958660836630595,
+          "worstGadgetErrorBb": 0.00017958660836630595
+        },
+        "recoveryAndEvaluationMs": 115.735166,
+        "solveMs": 115.79529199999999,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 401.295334000024,
+        "processPeakRssBytes": 4210688,
+        "audit": {
+          "bestResponseValueBb": [
+            1.3682225613845387,
+            0.64157679503132
+          ],
+          "boundaryInputFingerprint": "3164a7ead1017b60b4bb0c1ac817ee63a41002fd3cafdeb48e1c3144846f7d59",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 18,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 7,
+          "completeStrategyFingerprint": "fe66fd6901457b6b6c6624e9fa685ac24171050eda4beb971a4f5f8f36e3f0a8",
+          "conservationResidualBb": 1.5265566588595902e-16,
+          "cutsVerified": 3,
+          "decisionHistories": 678,
+          "exploitabilityBb": 0.004899678207929414,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 6,
+          "maxCutNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "maxGadgetNativeValueDifferenceBb": 5.551115123125783e-17,
+          "maxRootNativeValueDifferenceBb": 8.881784197001252e-16,
+          "nashConvBb": 0.009799356415858829,
+          "nashPass": true,
+          "privatePolicyRows": 2034,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.3620538501600215,
+            0.6379461498399784
+          ],
+          "responseGainBb": [
+            0.0061687112245172315,
+            0.003630645191341597
+          ],
+          "worstCfvExcessBb": 0.00019025891015497096,
+          "worstCutConservationResidualBb": 4.163336342344337e-17,
+          "worstGadgetConservationResidualBb": 2.498001805406602e-16,
+          "worstGadgetErrorBb": 0.0001903053935636302,
+          "zeroCompatibleMassHands": 0
+        },
+        "controlledPeakBytes": 981670,
+        "gameKey": "91439c672ed014b5243d0e532dc93165c6cc0e2ddde11249d837a2ddbe5310d6",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3682225613845396,
+            0.6415767950313198
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.004899678207929692,
+          "nashConvBb": 0.009799356415859384,
+          "nashConvPercentPot": 0.4899678207929692,
+          "profileValueBb": [
+            1.362053850160022,
+            0.6379461498399782
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.006168711224517676,
+            0.003630645191341597
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 2860,
+        "recipeKey": "a302b75a34eddc7cb75e53a000b0b1842644f4264eda2d2cdad597592a65dd35",
+        "recovery": {
+          "buildMs": 2.312459,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 393.217168,
+          "solves": 6,
+          "updates": 4480,
+          "verifyMs": 0.075584,
+          "worstCfvExcessBb": 0.00019025891015497096,
+          "worstGadgetErrorBb": 0.0001903053935636302
+        },
+        "recoveryAndEvaluationMs": 397.946958,
+        "solveMs": 398.00012499999997,
+        "training": null
+      },
+      "frozenSha256": "b1b234724fe8d2a6e5ba2c935437dcb07b68331880f162b81821c598bf5382a7"
+    },
+    {
+      "spot": "turn-raise",
+      "sequenceVerdict": {
+        "trainingPass": true,
+        "nashPass": false,
+        "recoveryPass": true,
+        "independentPass": false,
+        "combinedPass": false
+      },
+      "legacyVerdict": {
+        "trainingPass": true,
+        "nashPass": false,
+        "recoveryPass": true,
+        "independentPass": false,
+        "combinedPass": false
+      },
+      "dense": {
+        "processMs": 17.291833999974187,
+        "processPeakRssBytes": 2965504,
+        "controlledPeakBytes": 330765,
+        "gameKey": "ea0dcd62845276ac535180bbd5e932cf5d55834a6c7935b88fedfe3618facab7",
+        "method": "dense",
+        "snapshot": {
+          "algorithm": "exact-turn-river-dcfr-1.5-0-2-f64-v1",
+          "boardContexts": 49,
+          "boardKernels": 49,
+          "comboActionCells": 5244,
+          "estimatedPeakBytes": 68002984,
+          "evBasis": "incremental-from-study-root",
+          "gameKey": "ea0dcd62845276ac535180bbd5e932cf5d55834a6c7935b88fedfe3618facab7",
+          "geometryNodes": 64,
+          "iterations": 112,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "nodes": 2085,
+          "quality": {
+            "attainedPotFraction": 0.003945108719899393,
+            "bestResponseValueBb": [
+              1.383879507057304,
+              0.6240107103824958
+            ],
+            "conservationResidualBb": 8.881784197001252e-16,
+            "exploitabilityBb": 0.003945108719899393,
+            "nashConvBb": 0.007890217439798786,
+            "probabilityResidual": 2.220446049250313e-16,
+            "profileValueBb": [
+              1.3802925434607562,
+              0.6197074565392447
+            ],
+            "qualified": true,
+            "requestedPotFraction": 0.005,
+            "requestedTargetBb": 0.01,
+            "responseGainBb": [
+              0.003586963596547754,
+              0.0043032538432510314
+            ],
+            "startingPotBb": 2
+          },
+          "schemaVersion": 1,
+          "strategyKey": "5866fff7d57936057d0f99ede72adae2e2260625f3d5977ed4b88a796276c081"
+        },
+        "solveMs": 13.674791
+      },
+      "train": {
+        "processMs": 5572.2639999999665,
+        "processPeakRssBytes": 5226496,
+        "controlledPeakBytes": 1306825,
+        "gameKey": "ea0dcd62845276ac535180bbd5e932cf5d55834a6c7935b88fedfe3618facab7",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3893472798323452,
+            0.62633104043742
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.007839160134882533,
+          "nashConvBb": 0.015678320269765067,
+          "nashConvPercentPot": 0.7839160134882533,
+          "profileValueBb": [
+            1.380473437472485,
+            0.6195265625275151
+          ],
+          "qualified": false,
+          "responseGainBb": [
+            0.008873842359860218,
+            0.006804477909904905
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 3364,
+        "recipeKey": "7af48e080972e5759bddc5688baa68c7c7af1809354ded6da1ea7b497a24a5fb",
+        "recovery": {
+          "buildMs": 2.788208,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 142,
+            "masterSolveNs": 59542,
+            "maxColumns": 9,
+            "mixNs": 316823,
+            "riverBuildNs": 10782801,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 84900,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 127157807,
+            "riverSolves": 2064,
+            "rounds": 25,
+            "successes": 6,
+            "verificationNs": 204000,
+            "worstCheckedSlackBb": 0.00019595451856022875,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 139.981666,
+          "solves": 6,
+          "updates": 0,
+          "verifyMs": 0.09254,
+          "worstCfvExcessBb": 0.00019595451856022875,
+          "worstGadgetErrorBb": 0.00019595451856022875
+        },
+        "recoveryAndEvaluationMs": 143.308583,
+        "solveMs": 5568.930042,
+        "training": {
+          "assemblyMs": 40.923162,
+          "buildMs": 6.264862,
+          "childLimitHits": 0,
+          "childSolveMs": 5411.009515,
+          "childSolves": 73728,
+          "controlledPeakBytes": 395123,
+          "cuts": 3,
+          "extractionMs": 228.207285,
+          "geometryHits": 73726,
+          "geometryMisses": 2,
+          "lpFallbacks": 178,
+          "lpPivots": 3328164,
+          "lpSuccesses": 73550,
+          "payoffHits": 72610,
+          "payoffMisses": 1118,
+          "peakRetainedBytes": 290148,
+          "preparationMs": 0.0815,
+          "retainedBytes": 290148,
+          "reuse": true,
+          "simplexMs": 5071.527006,
+          "trainingMs": 5425.42875,
+          "trunkPublicNodes": 21,
+          "updates": 512,
+          "worstChildErrorBb": 0.0019541015959027514
+        }
+      },
+      "checked": {
+        "processMs": 148.24733300000662,
+        "processPeakRssBytes": 5029888,
+        "audit": {
+          "bestResponseValueBb": [
+            1.3893472798323452,
+            0.6263310404374202
+          ],
+          "boundaryInputFingerprint": "40ce22618d54460ef7fd38841abd8d7194cb4ec91f1f8248485d9b084e843dfa",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 18,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": false,
+          "compatiblePrivateDeals": 7,
+          "completeStrategyFingerprint": "7cde594aa24d301ca02ff320bfb99c9dbeb7de5028f698346d6baf8a34583c81",
+          "conservationResidualBb": 4.0245584642661925e-16,
+          "cutsVerified": 3,
+          "decisionHistories": 776,
+          "exploitabilityBb": 0.007839160134882395,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 6,
+          "maxCutNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "maxGadgetNativeValueDifferenceBb": 2.7755575615628914e-17,
+          "maxRootNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "nashConvBb": 0.01567832026976479,
+          "nashPass": false,
+          "privatePolicyRows": 2328,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.3804734374724852,
+            0.6195265625275154
+          ],
+          "responseGainBb": [
+            0.008873842359859996,
+            0.006804477909904794
+          ],
+          "worstCfvExcessBb": 0.00019595451856022875,
+          "worstCutConservationResidualBb": 1.249000902703301e-16,
+          "worstGadgetConservationResidualBb": 1.6653345369377348e-16,
+          "worstGadgetErrorBb": 0.00019595451856022875,
+          "zeroCompatibleMassHands": 0
+        },
+        "controlledPeakBytes": 1304959,
+        "gameKey": "ea0dcd62845276ac535180bbd5e932cf5d55834a6c7935b88fedfe3618facab7",
+        "method": "take-follow-minimum-slack-sequence-form-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3893472798323452,
+            0.62633104043742
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.007839160134882533,
+          "nashConvBb": 0.015678320269765067,
+          "nashConvPercentPot": 0.7839160134882533,
+          "profileValueBb": [
+            1.380473437472485,
+            0.6195265625275151
+          ],
+          "qualified": false,
+          "responseGainBb": [
+            0.008873842359860218,
+            0.006804477909904905
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 3364,
+        "recipeKey": "7af48e080972e5759bddc5688baa68c7c7af1809354ded6da1ea7b497a24a5fb",
+        "recovery": {
+          "buildMs": 2.84521,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 142,
+            "masterSolveNs": 51581,
+            "maxColumns": 9,
+            "mixNs": 319012,
+            "riverBuildNs": 10803720,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 84900,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 125742155,
+            "riverSolves": 2064,
+            "rounds": 25,
+            "successes": 6,
+            "verificationNs": 213624,
+            "worstCheckedSlackBb": 0.00019595451856022875,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 138.571959,
+          "solves": 6,
+          "updates": 0,
+          "verifyMs": 0.095875,
+          "worstCfvExcessBb": 0.00019595451856022875,
+          "worstGadgetErrorBb": 0.00019595451856022875
+        },
+        "recoveryAndEvaluationMs": 144.179041,
+        "solveMs": 144.24058300000002,
+        "training": null
+      },
+      "legacy": {
+        "processMs": 575.8194999999832,
+        "processPeakRssBytes": 4538368,
+        "audit": {
+          "bestResponseValueBb": [
+            1.3885665246950503,
+            0.6261740791577224
+          ],
+          "boundaryInputFingerprint": "40ce22618d54460ef7fd38841abd8d7194cb4ec91f1f8248485d9b084e843dfa",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 18,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": false,
+          "compatiblePrivateDeals": 7,
+          "completeStrategyFingerprint": "2f3cc588bc476e0ee2e40b0ab771c3839b2340dc8e0996a115693e6969fb626f",
+          "conservationResidualBb": 4.0245584642661925e-16,
+          "cutsVerified": 3,
+          "decisionHistories": 776,
+          "exploitabilityBb": 0.0073703019263861025,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 6,
+          "maxCutNativeValueDifferenceBb": 2.220446049250313e-16,
+          "maxGadgetNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "maxRootNativeValueDifferenceBb": 8.326672684688674e-17,
+          "nashConvBb": 0.014740603852772205,
+          "nashPass": false,
+          "privatePolicyRows": 2328,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.3793145099923663,
+            0.6206854900076342
+          ],
+          "responseGainBb": [
+            0.009252014702683997,
+            0.005488589150088208
+          ],
+          "worstCfvExcessBb": 0.0001741522279250755,
+          "worstCutConservationResidualBb": 1.0408340855860843e-16,
+          "worstGadgetConservationResidualBb": 5.551115123125783e-17,
+          "worstGadgetErrorBb": 0.00017419686746464268,
+          "zeroCompatibleMassHands": 0
+        },
+        "controlledPeakBytes": 1157580,
+        "gameKey": "ea0dcd62845276ac535180bbd5e932cf5d55834a6c7935b88fedfe3618facab7",
+        "method": "take-follow-dcfr-v1",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.3885665246950503,
+            0.6261740791577222
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.00737030192638613,
+          "nashConvBb": 0.01474060385277226,
+          "nashConvPercentPot": 0.737030192638613,
+          "profileValueBb": [
+            1.3793145099923663,
+            0.620685490007634
+          ],
+          "qualified": false,
+          "responseGainBb": [
+            0.009252014702683997,
+            0.005488589150088208
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 3364,
+        "recipeKey": "7af48e080972e5759bddc5688baa68c7c7af1809354ded6da1ea7b497a24a5fb",
+        "recovery": {
+          "buildMs": 2.759415,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 0,
+            "masterSolveNs": 0,
+            "maxColumns": 0,
+            "mixNs": 0,
+            "riverBuildNs": 0,
+            "riverNumericalRejections": 0,
+            "riverPermutationAttempts": 0,
+            "riverPermutationSuccesses": 0,
+            "riverPivots": 0,
+            "riverRescaleAttempts": 0,
+            "riverRescaleSuccesses": 0,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 0,
+            "riverSolves": 0,
+            "rounds": 0,
+            "successes": 0,
+            "verificationNs": 0,
+            "worstCheckedSlackBb": 0,
+            "worstRetryPricingGapBb": 0
+          },
+          "solveMs": 566.203042,
+          "solves": 6,
+          "updates": 3968,
+          "verifyMs": 0.089459,
+          "worstCfvExcessBb": 0.0001741522279250755,
+          "worstGadgetErrorBb": 0.00017419686746464268
+        },
+        "recoveryAndEvaluationMs": 571.9329170000001,
+        "solveMs": 571.997125,
+        "training": null
+      },
+      "frozenSha256": "af02557390d21c7803fda4affd21d6f98ec4dcbc34e0df29234b0d29c36fcab7"
+    }
+  ]
+}

@@ -2,6 +2,9 @@
 //! f32-policy/action-EV census. No allocation is authorized by an incomplete walk.
 use crate::{game::ValidatedGame, invalid, memory::MemoryPlan, CoreError};
 
+pub(super) const SUCCESSOR_CAPTURE_BYTES: usize = 512 * 1024;
+const ADAPTER_ALLOWANCE_BYTES: u64 = 64 * 1024 * 1024;
+
 pub(super) fn workers() -> usize {
     #[cfg(feature = "parallel")]
     // The coordinator runs one chunk itself; only the other lanes need pool
@@ -72,8 +75,15 @@ pub(super) fn peak(
                         .checked_add(buffers.checked_mul(rows)?.checked_mul(8)?)?
                         .checked_add(1024)
                 })?;
-        // Explicit adapter/input/JSON/view-cache allowance plus private support,
-        // root values and up to 19 simultaneously retained action-value vectors.
+        // The adapter allowance includes 8MiB of retained worker JSON, 32MiB
+        // for view construction/serialization and message/review overlap, and
+        // SUCCESSOR_CAPTURE_BYTES plus 4KiB for temporary container overlap.
+        // Capture moves the row buffers out of coordinator scratch,
+        // never copies them to the chance lanes, and drops the previous rows
+        // before checking again. The remaining headroom covers inputs and
+        // adapter overhead; this is not a bound on browser-engine RSS.
+        // The support allowance includes the existing root values and one
+        // uncached view's up to 19 temporary action-value vectors.
         [
             arrays,
             public,
@@ -81,7 +91,7 @@ pub(super) fn peak(
             hands,
             scratch,
             support.checked_mul(4096 + workers as u64 * 16)?,
-            64 * 1024 * 1024 + workers as u64 * 4 * 1024 * 1024,
+            ADAPTER_ALLOWANCE_BYTES + workers as u64 * 4 * 1024 * 1024,
         ]
         .into_iter()
         .try_fold(0u64, u64::checked_add)
