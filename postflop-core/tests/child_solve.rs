@@ -239,3 +239,34 @@ fn sequence_children_pass_all_unchanged_turn_gates_after_json_recovery() {
         assert_eq!(ctx.recovery_limit_hits, 0, "{spot}");
     }
 }
+
+#[test]
+fn dcfr_keeps_every_action_when_rows_outgrow_inline_storage() {
+    let mut spec = cfrd::specification("turn-dry");
+    spec.stacks = [20000; 2];
+    let bets = (1..=16)
+        .map(|i| postflop_core::rules::Size::To { chips: i * 1000 })
+        .collect::<Vec<_>>();
+    spec.betting.streets[2].bets = [bets.clone(), bets];
+    let mut ctx = Context::new(spec);
+    let betting = &ctx.game.spec.betting;
+    let river = ctx
+        .game
+        .root()
+        .play("check", betting)
+        .unwrap()
+        .play("check", betting)
+        .unwrap()
+        .deal(28, betting)
+        .unwrap();
+    let mut tree = Tree::build(&mut ctx, river, false);
+    tree.train(&mut ctx, &Options::default(), 16);
+    let (_, _, actions, policy) = tree.audit_node(0);
+    assert_eq!(actions.len(), 18); // check, 16 bets, shove
+    let policy = policy.unwrap();
+    assert_eq!(policy.len(), 36);
+    for row in policy.chunks_exact(18) {
+        assert!(row.iter().all(|&x| x > 0.0));
+        assert!((row.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+}

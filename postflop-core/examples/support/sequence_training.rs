@@ -1,13 +1,15 @@
 //! River-only training workspace. Public chance and the trunk keep separate
 //! ordered nodes. Reuse checked values only for bit-identical child inputs.
-use super::super::{Context, Options, Reaches, Tree, Values};
+use super::super::{ChildSolver, Context, Options, Reaches, Tree, Values};
 use super::{small_lp::Basis, solve_compiled, Form, Workspace};
 use postflop_core::rules::{Phase, State};
 use std::{mem::size_of, time::Instant};
 
 pub const CACHE_BUDGET_BYTES: usize = 2 * 1024 * 1024;
 const MAX_GEOMETRIES: usize = 32;
-const PAYOFF_SLOTS: usize = 4096;
+const CARDS: usize = 52;
+const BOARD_SLOTS: usize = CARDS * CARDS;
+const CHECKED_PER_CLASS: usize = 16;
 
 #[derive(PartialEq, Eq)]
 struct RiverGeometry {
@@ -34,20 +36,53 @@ impl RiverGeometry {
     }
 }
 
-// The compiled geometry fixes every action, sequence and hand index. The
-// remaining inputs are both players' reaches and ALL weighted terminal rows,
-// including blocked deals and hands with zero reach. Never key on the joint
-// LP matrix alone: zero own reach can hide different counterfactual values.
-struct CheckedChild {
-    reach: [[u64; 8]; 2],
-    payoffs: Box<[u64]>,
-    result: Option<(Values, usize)>,
+// Fixed root weights and chance divisors leave four possibilities per private
+// pair: blocked (or zero pair weight), loss, tie and win. Two bits per pair
+// identify all weighted terminal rows for a given betting geometry, including
+// folds, odd chips and counterfactual values at zero own reach.
+struct PayoffClass {
+    outcomes: [u64; 2],
+    masses: Reaches,
 }
 
-fn payoff_bits<'a>(tree: &'a Tree, form: &'a Form) -> impl Iterator<Item = u64> + 'a {
-    form.terminals
-        .iter()
-        .flat_map(|(_, id)| tree.nodes[*id].leaf.iter().map(|v| v.to_bits()))
+struct CheckedChild {
+    reach: [[u64; 8]; 2],
+    values: Values,
+    cold_pivots: usize,
+}
+
+struct PayoffKernel {
+    terminal_weights: Box<[f64]>,
+    checked: Vec<CheckedChild>,
+    next: usize,
+    recent: usize,
+}
+impl PayoffKernel {
+    fn get(&mut self, reach: &[[u64; 8]; 2]) -> Option<&CheckedChild> {
+        let recent = self.checked.get(self.recent)?;
+        if &recent.reach == reach {
+            return Some(recent);
+        }
+        self.recent = self.checked.iter().position(|v| &v.reach == reach)?;
+        self.checked.get(self.recent)
+    }
+
+    fn save(&mut self, child: CheckedChild) {
+        let capacity = self.checked.capacity();
+        if capacity == 0 {
+            return;
+        }
+        if self.checked.len() < capacity {
+            self.checked.push(child);
+        } else {
+            self.checked[self.next] = child;
+        }
+        self.recent = self.next;
+        self.next += 1;
+        if self.next == capacity {
+            self.next = 0;
+        }
+    }
 }
 
 struct Compiled {
@@ -56,8 +91,7 @@ struct Compiled {
     form: Form,
     workspace: Workspace,
     basis: Option<Box<Basis>>,
-    checked: Box<[CheckedChild]>,
-    next: usize,
+    kernels: Vec<Option<Box<PayoffKernel>>>,
 }
 impl Compiled {
     fn solve(
@@ -65,27 +99,13 @@ impl Compiled {
         ctx: &mut Context,
         reach: &Reaches,
         options: &Options,
-    ) -> (Values, f64, u32) {
+    ) -> ((Values, f64, u32), Option<usize>) {
         let mark = Instant::now();
-        let bits = reach.map(|seat| seat.map(f64::to_bits));
         let accepted = ctx.lp_successes;
         let mut solved_pivots = None;
         let result = self
             .tree
             .solve_child_with(ctx, reach, options, |tree, ctx, reach| {
-                for slot in &self.checked {
-                    if let Some((values, pivots)) = &slot.result {
-                        if slot.reach == bits
-                            && payoff_bits(tree, &self.form).eq(slot.payoffs.iter().copied())
-                        {
-                            ctx.sequence_stats.child_hits += 1;
-                            ctx.sequence_stats.saved_pivots += *pivots as u64;
-                            // solve_child_with still checks actual compatible
-                            // mass, finite values and the current child gate.
-                            return Ok((values.clone(), 0));
-                        }
-                    }
-                }
                 let skipped = ctx.sequence_stats.basis_saved_pivots;
                 let solved = solve_compiled(
                     tree,
@@ -101,25 +121,10 @@ impl Compiled {
                 Ok(solved)
             });
         let fallback = self.tree.updates != 0;
-        if let Some(pivots) =
-            solved_pivots.filter(|_| ctx.lp_successes > accepted && !self.checked.is_empty())
-        {
-            let slot = &mut self.checked[self.next];
-            slot.reach = bits;
-            for (dst, src) in slot
-                .payoffs
-                .iter_mut()
-                .zip(payoff_bits(&self.tree, &self.form))
-            {
-                *dst = src;
-            }
-            slot.result = Some((result.0.clone(), pivots));
-            self.next = (self.next + 1) % self.checked.len();
-        }
         self.tree.updates = 0;
         for node in &mut self.tree.nodes {
             if let Some(bank) = &mut node.bank {
-                bank.frozen = Vec::new();
+                bank.frozen.clear();
                 if fallback {
                     bank.regret.fill(0.0);
                     bank.average.fill(0.0);
@@ -127,7 +132,10 @@ impl Compiled {
             }
         }
         ctx.child_solve_ns += mark.elapsed().as_nanos();
-        result
+        (
+            result,
+            solved_pivots.filter(|_| ctx.lp_successes > accepted),
+        )
     }
 
     fn heap_bytes(&self) -> usize {
@@ -138,7 +146,8 @@ impl Compiled {
                 vec_bytes(&node.state.board) + vec_bytes(&node.children) + vec_bytes(&node.leaf);
             bytes += vec_bytes(&node.path) + node.path.iter().map(String::capacity).sum::<usize>();
             if let Some(bank) = &node.bank {
-                bytes += vec_bytes(&bank.regret) + vec_bytes(&bank.average);
+                bytes +=
+                    vec_bytes(&bank.regret) + vec_bytes(&bank.average) + vec_bytes(&bank.frozen);
             }
         }
         let form = &self.form;
@@ -151,12 +160,7 @@ impl Compiled {
         }
         let lp = &self.workspace;
 
-        bytes += std::mem::size_of_val(self.checked.as_ref());
-        bytes += self
-            .checked
-            .iter()
-            .map(|entry| std::mem::size_of_val(entry.payoffs.as_ref()))
-            .sum::<usize>();
+        bytes += vec_bytes(&self.kernels);
         bytes + rows_bytes(&lp.a) + vec_bytes(&lp.b) + vec_bytes(&lp.c) + rows_bytes(&lp.payoff)
     }
 }
@@ -169,30 +173,25 @@ fn rows_bytes<T>(rows: &Vec<Vec<T>>) -> usize {
     vec_bytes(rows) + rows.iter().map(vec_bytes).sum::<usize>()
 }
 
-struct Payoffs {
-    board_mask: u64,
-    geometry: usize,
-    terminal_weights: Box<[f64]>,
-}
-
 pub struct TrainingCache {
     reuse_children: bool,
     reuse_basis: bool,
     geometries: Vec<Compiled>,
-    payoffs: Box<[Option<Payoffs>]>,
+    ordered_boards: Box<[u16; BOARD_SLOTS]>,
+    classes: Vec<PayoffClass>,
     bytes: usize,
 }
 impl TrainingCache {
     pub fn new(reuse_children: bool, reuse_basis: bool) -> Self {
         let geometries = Vec::with_capacity(MAX_GEOMETRIES);
-        let payoffs: Box<[Option<Payoffs>]> =
-            std::iter::repeat_with(|| None).take(PAYOFF_SLOTS).collect();
-        let bytes = vec_bytes(&geometries) + std::mem::size_of_val(payoffs.as_ref());
+        let ordered_boards = Box::new([0; BOARD_SLOTS]);
+        let bytes = vec_bytes(&geometries) + size_of::<[u16; BOARD_SLOTS]>();
         Self {
             reuse_children,
             reuse_basis,
             geometries,
-            payoffs,
+            ordered_boards,
+            classes: Vec::new(),
             bytes,
         }
     }
@@ -200,13 +199,13 @@ impl TrainingCache {
     fn child(
         &mut self,
         ctx: &mut Context,
-        state: State,
+        state: &State,
         reach: &Reaches,
         options: &Options,
     ) -> (Values, f64, u32) {
         let mark = Instant::now();
-        let Some(key) = RiverGeometry::new(&state) else {
-            let tree = Tree::build(ctx, state, false);
+        let Some(key) = RiverGeometry::new(state) else {
+            let tree = Tree::build(ctx, state.clone(), false);
             return uncached(ctx, tree, reach, options, mark);
         };
         let (index, fresh) =
@@ -215,7 +214,7 @@ impl TrainingCache {
                 (index, false)
             } else {
                 ctx.sequence_stats.geometry_misses += 1;
-                let tree = Tree::build(ctx, state.clone(), false);
+                let mut tree = Tree::build(ctx, state.clone(), false);
                 if self.geometries.len() == MAX_GEOMETRIES {
                     return uncached(ctx, tree, reach, options, mark);
                 }
@@ -228,18 +227,13 @@ impl TrainingCache {
                     return uncached(ctx, tree, reach, options, Instant::now());
                 };
                 let workspace = Workspace::new(&form);
-                let count = form.terminals.len() * ctx.n[0] * ctx.n[1];
-                let slots = if self.reuse_children {
-                    (64 * 1024 / (size_of::<CheckedChild>() + count * size_of::<u64>())).min(8)
-                } else {
-                    0
-                };
-                let checked = (0..slots)
-                    .map(|_| CheckedChild {
-                        reach: [[0; 8]; 2],
-                        payoffs: vec![0; count].into_boxed_slice(),
-                        result: None,
-                    })
+                for node in &mut tree.nodes {
+                    if let Some(bank) = &mut node.bank {
+                        bank.frozen.reserve_exact(bank.average.len());
+                    }
+                }
+                let kernels = std::iter::repeat_with(|| None)
+                    .take(max_classes(ctx.game.spec.board.len()))
                     .collect();
                 let mut entry = Compiled {
                     key,
@@ -247,8 +241,7 @@ impl TrainingCache {
                     form,
                     workspace,
                     basis: None,
-                    checked,
-                    next: 0,
+                    kernels,
                 };
                 let mut bytes = entry.heap_bytes();
                 let available = CACHE_BUDGET_BYTES - self.bytes;
@@ -279,43 +272,72 @@ impl TrainingCache {
                 ctx.child_solve_ns += nanos;
                 if bytes > CACHE_BUDGET_BYTES - self.bytes {
                     ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(entry.tree.nodes());
-                    return entry.solve(ctx, reach, options);
+                    return entry.solve(ctx, reach, options).0;
                 }
                 self.bytes += bytes;
                 self.geometries.push(entry);
                 (self.geometries.len() - 1, true)
             };
         let load = if fresh { Instant::now() } else { mark };
-        self.load_payoffs(ctx, index, &state.board, fresh);
-        ctx.child_build_ns += load.elapsed().as_nanos();
-        ctx.sequence_stats.retained_bytes = self.bytes;
-        ctx.sequence_stats.peak_retained_bytes =
-            ctx.sequence_stats.peak_retained_bytes.max(self.bytes);
+        let class = self.payoff_class(ctx, &state.board);
         let entry = &mut self.geometries[index];
-        ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(entry.tree.nodes());
-        entry.solve(ctx, reach, options)
-    }
-
-    fn load_payoffs(&mut self, ctx: &mut Context, index: usize, board: &[u8], fresh: bool) {
-        let entry = &mut self.geometries[index];
-        if !fresh {
-            // Keep ordered public arrivals in the scratch tree even when two
-            // orders share the terminal board set and exact payoff kernel.
-            for node in &mut entry.tree.nodes {
-                node.state.board.copy_from_slice(board);
+        let bits = reach.map(|seat| seat.map(f64::to_bits));
+        let kernel = class.map(|class| &mut entry.kernels[class]);
+        let mut kernel = match kernel {
+            Some(slot) if slot.is_some() => {
+                ctx.sequence_stats.payoff_hits += 1;
+                slot.as_deref_mut()
+            }
+            slot => {
+                ctx.sequence_stats.payoff_misses += 1;
+                if !fresh {
+                    update_board(&mut entry.tree, &state.board);
+                    for (_, id) in &entry.form.terminals {
+                        let node = &mut entry.tree.nodes[*id];
+                        node.leaf.copy_from_slice(&ctx.leaf(&node.state));
+                    }
+                }
+                let count = ctx.n[0] * ctx.n[1] * entry.form.terminals.len();
+                let bytes = size_of::<PayoffKernel>() + count * size_of::<f64>();
+                if let Some(slot) = slot.filter(|_| bytes <= CACHE_BUDGET_BYTES - self.bytes) {
+                    let mut terminal_weights = Vec::with_capacity(count);
+                    for (_, id) in &entry.form.terminals {
+                        terminal_weights.extend_from_slice(&entry.tree.nodes[*id].leaf);
+                    }
+                    self.bytes += bytes;
+                    *slot = Some(Box::new(PayoffKernel {
+                        terminal_weights: terminal_weights.into_boxed_slice(),
+                        checked: Vec::new(),
+                        next: 0,
+                        recent: 0,
+                    }));
+                }
+                None
+            }
+        };
+        if self.reuse_children && options.child_solver == ChildSolver::SequenceForm {
+            if let Some((class, cached)) = class.zip(kernel.as_deref_mut()) {
+                if let Some(child) = cached.get(&bits) {
+                    let masses = &self.classes[class].masses;
+                    if let Some(error) =
+                        Tree::checked_child_error_with_masses(ctx, &child.values, options, masses)
+                    {
+                        ctx.child_build_ns += load.elapsed().as_nanos();
+                        ctx.lp_attempts += 1;
+                        ctx.lp_successes += 1;
+                        ctx.sequence_stats.child_hits += 1;
+                        ctx.sequence_stats.saved_pivots += child.cold_pivots as u64;
+                        return (child.values.clone(), error, 0);
+                    }
+                }
             }
         }
-        let board_mask = board.iter().fold(0, |mask, card| mask | 1u64 << *card);
-        let mut hash = board_mask ^ (index as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
-        hash = (hash ^ (hash >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        hash = (hash ^ (hash >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        let slot = &mut self.payoffs[(hash ^ (hash >> 31)) as usize % PAYOFF_SLOTS];
-        let pair_count = ctx.n[0] * ctx.n[1];
-        if let Some(cached) = slot
-            .as_ref()
-            .filter(|p| p.board_mask == board_mask && p.geometry == index)
-        {
-            ctx.sequence_stats.payoff_hits += 1;
+
+        // Only an actual solve needs a scratch tree. The public traversal
+        // retains the input arrival order even when classes share a kernel.
+        if let Some(cached) = kernel {
+            update_board(&mut entry.tree, &state.board);
+            let pair_count = ctx.n[0] * ctx.n[1];
             for ((_, id), row) in entry
                 .form
                 .terminals
@@ -324,40 +346,102 @@ impl TrainingCache {
             {
                 entry.tree.nodes[*id].leaf.copy_from_slice(row);
             }
-            return;
         }
-        ctx.sequence_stats.payoff_misses += 1;
-        if !fresh {
-            for (_, id) in &entry.form.terminals {
-                let node = &mut entry.tree.nodes[*id];
-                node.leaf.copy_from_slice(&ctx.leaf(&node.state));
+        ctx.child_build_ns += load.elapsed().as_nanos();
+        ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(entry.tree.nodes());
+        let (result, pivots) = entry.solve(ctx, reach, options);
+        let kernel = class.and_then(|class| entry.kernels[class].as_deref_mut());
+        if let Some((cold_pivots, cached)) = pivots.zip(kernel).filter(|_| self.reuse_children) {
+            let bytes = CHECKED_PER_CLASS * size_of::<CheckedChild>();
+            if cached.checked.capacity() == 0 && bytes <= CACHE_BUDGET_BYTES - self.bytes {
+                cached.checked = Vec::with_capacity(CHECKED_PER_CLASS);
+                self.bytes += vec_bytes(&cached.checked);
             }
-        }
-        let old_bytes = slot
-            .as_ref()
-            .map_or(0, |p| std::mem::size_of_val(p.terminal_weights.as_ref()));
-        let count = pair_count * entry.form.terminals.len();
-        let bytes = count * size_of::<f64>();
-        if bytes <= CACHE_BUDGET_BYTES - (self.bytes - old_bytes) {
-            *slot = None;
-            self.bytes -= old_bytes;
-            let mut kernel = Vec::with_capacity(count);
-            for (_, id) in &entry.form.terminals {
-                kernel.extend_from_slice(&entry.tree.nodes[*id].leaf);
-            }
-            *slot = Some(Payoffs {
-                board_mask,
-                geometry: index,
-                terminal_weights: kernel.into_boxed_slice(),
+            cached.save(CheckedChild {
+                reach: bits,
+                values: result.0.clone(),
+                cold_pivots,
             });
-            self.bytes += bytes;
+        }
+        ctx.sequence_stats.retained_bytes = self.bytes;
+        ctx.sequence_stats.peak_retained_bytes =
+            ctx.sequence_stats.peak_retained_bytes.max(self.bytes);
+        result
+    }
+
+    fn payoff_class(&mut self, ctx: &mut Context, board: &[u8]) -> Option<usize> {
+        let root = &ctx.game.spec.board;
+        let root_len = root.len();
+        if !board.starts_with(root) {
+            return None;
+        }
+        let slot = board_slot(board);
+        if self.ordered_boards[slot] != 0 {
+            return Some(usize::from(self.ordered_boards[slot] - 1));
+        }
+        let mut outcomes = [0; 2];
+        for (pair, row) in ctx.outcomes(board).iter().enumerate() {
+            let outcome = row.iter().position(|&p| p == 1.0).map_or(0, |k| k + 1) as u64;
+            outcomes[pair / 32] |= outcome << (2 * (pair % 32));
+        }
+        let class = if let Some(i) = self.classes.iter().position(|c| c.outcomes == outcomes) {
+            i
+        } else {
+            if self.classes.len() == self.classes.capacity() {
+                let grow = self
+                    .classes
+                    .capacity()
+                    .max(4)
+                    .min(max_classes(root_len) - self.classes.len());
+                if grow == 0 || grow * size_of::<PayoffClass>() > CACHE_BUDGET_BYTES - self.bytes {
+                    return None;
+                }
+                let previous = vec_bytes(&self.classes);
+                self.classes.reserve_exact(grow);
+                self.bytes += vec_bytes(&self.classes) - previous;
+            }
+            let i = self.classes.len();
+            self.classes.push(PayoffClass {
+                outcomes,
+                masses: ctx.masses(board, &ctx.reach()),
+            });
+            i
+        };
+        self.ordered_boards[slot] = (class + 1) as u16;
+        if root_len == 3 {
+            // Reversing the two public arrivals keeps the same terminal rank
+            // and blockers, while their ordered traversal remains distinct.
+            let reverse = usize::from(board[4]) * CARDS + usize::from(board[3]);
+            self.ordered_boards[reverse] = (class + 1) as u16;
+        }
+        Some(class)
+    }
+}
+
+fn max_classes(root_board_len: usize) -> usize {
+    match root_board_len {
+        3 => 49 * 48 / 2,
+        4 => 48,
+        5 => 1,
+        _ => unreachable!("validated root board"),
+    }
+}
+
+fn board_slot(board: &[u8]) -> usize {
+    usize::from(board[3]) * CARDS + usize::from(board[4])
+}
+
+fn update_board(tree: &mut Tree, board: &[u8]) {
+    if tree.nodes[0].state.board != board {
+        for node in &mut tree.nodes {
+            node.state.board.copy_from_slice(board);
         }
     }
 }
 
 pub fn training_child(
     ctx: &mut Context,
-    state: State,
+    state: &State,
     reach: &Reaches,
     options: &Options,
 ) -> (Values, f64, u32) {
@@ -387,7 +471,7 @@ fn uncached(
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::{specification, ChildSolver};
+    use super::super::super::specification;
     use super::*;
 
     #[test]
@@ -415,6 +499,7 @@ mod tests {
         for (cards, reaches, hit) in [
             ([24, 28], [[1.0, 1.0], [1.0, 1.0]], false),
             ([28, 24], [[1.0, 1.0], [1.0, 1.0]], true),
+            ([24, 33], [[1.0, 1.0], [1.0, 1.0]], true),
             ([28, 24], [[0.0, 1.0], [0.2, 0.8]], false),
             ([24, 28], [[1e-300, 0.1], [1.0, 0.0]], false),
             // With zero joint reach the LP matrix alone is identical, but
@@ -429,8 +514,7 @@ mod tests {
             let state = root_for(&cached, cards);
             let expected_board = state.board.clone();
             let before = cached.sequence_stats.child_hits;
-            let (fast, error, updates) =
-                training_child(&mut cached, state.clone(), &reach, &options);
+            let (fast, error, updates) = training_child(&mut cached, &state, &reach, &options);
             assert_eq!(cached.sequence_stats.child_hits - before, u64::from(hit));
             let mut legacy = Tree::build(&mut control, state, false);
             let (slow, legacy_error, legacy_updates) =
@@ -448,20 +532,36 @@ mod tests {
                 (legacy_error.to_bits(), legacy_updates)
             );
             let table = cached.sequence_training.as_ref().unwrap();
-            assert_eq!(
-                table.geometries[0].tree.nodes[0].state.board,
-                expected_board
-            );
+            assert_ne!(table.ordered_boards[board_slot(&expected_board)], 0);
+            if !hit {
+                assert_eq!(
+                    table.geometries[0].tree.nodes[0].state.board,
+                    expected_board
+                );
+            }
             assert!(table.bytes <= CACHE_BUDGET_BYTES);
         }
-        assert_eq!(cached.sequence_stats.geometry_hits, 5);
-        assert_eq!(cached.sequence_stats.payoff_hits, 3);
+        assert_eq!(cached.sequence_stats.geometry_hits, 6);
+        assert_eq!(cached.sequence_stats.payoff_hits, 5);
         assert_eq!(cached.lp_successes, control.lp_successes);
         assert_eq!(cached.lp_fallbacks, control.lp_fallbacks);
         assert_eq!(
             cached.lp_pivots + cached.sequence_stats.saved_pivots,
             control.lp_pivots
         );
+
+        let state = root_for(&cached, [24, 28]);
+        let reach = cached.reach();
+        let hits = cached.sequence_stats.child_hits;
+        let rejected = Options {
+            child_error_bb: -1.0,
+            child_max_updates: 1,
+            ..options.clone()
+        };
+        assert_eq!(training_child(&mut cached, &state, &reach, &rejected).2, 1);
+        assert_eq!(cached.sequence_stats.child_hits, hits);
+        assert_eq!(training_child(&mut cached, &state, &reach, &options).2, 0);
+        assert_eq!(cached.sequence_stats.child_hits, hits + 1);
     }
 
     #[test]
@@ -517,12 +617,12 @@ mod tests {
             child_max_updates: 1,
             ..Options::default()
         };
-        let initial = training_child(&mut ctx, state.clone(), &reach, &options);
+        let initial = training_child(&mut ctx, &state, &reach, &options);
         assert_eq!(initial.2, 0);
         assert_eq!(ctx.sequence_stats.basis_attempts, 1);
         let pivots = ctx.lp_pivots;
 
-        let warm = training_child(&mut ctx, state.clone(), &reach, &options);
+        let warm = training_child(&mut ctx, &state, &reach, &options);
         assert_eq!(warm.2, 0);
         assert_eq!(ctx.sequence_stats.basis_hits, 2);
         assert_eq!(ctx.lp_pivots, 2 * pivots);
@@ -530,7 +630,7 @@ mod tests {
 
         // Force the child quality gate to reject even an optimal LP.
         options.child_error_bb = -1.0;
-        let fallback = training_child(&mut ctx, state, &reach, &options);
+        let fallback = training_child(&mut ctx, &state, &reach, &options);
         assert_eq!(fallback.2, 1);
         assert_eq!(ctx.sequence_stats.basis_attempts, 3);
         assert_eq!(ctx.sequence_stats.basis_hits, 2);

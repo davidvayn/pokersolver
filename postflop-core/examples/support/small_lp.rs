@@ -64,7 +64,7 @@ impl Basis {
             return None;
         }
         let mut initial = initialize(a, b, c);
-        initial.run(true, leading).ok()?;
+        initial.run::<true>(leading).ok()?;
         if initial.pivots == 0 {
             return None;
         }
@@ -91,7 +91,7 @@ impl Basis {
             + [&self.work, &self.initial]
                 .into_iter()
                 .map(|t| {
-                    matrix(&t.d)
+                    t.d.capacity() * size_of::<f64>()
                         + t.basic.capacity()
                         + t.artificial.capacity()
                         + t.basis.capacity() * size_of::<usize>()
@@ -104,14 +104,16 @@ impl Basis {
     }
 
     pub fn try_solve(&mut self, a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<Solution, Failure> {
-        check_input(a, b, c)?;
+        check_dimensions(a, b, c)?;
         let first = self.fixed.len();
         if c.len() != self.columns
             || b != self.rhs
             || a[..first] != self.fixed
-            || a[first..]
-                .iter()
-                .any(|row| row[..self.leading].iter().any(|v| *v != 0.0))
+            || c.iter().any(|v| !v.is_finite())
+            || a[first..].iter().any(|row| {
+                row[..self.leading].iter().any(|v| *v != 0.0)
+                    || row[self.leading..].iter().any(|v| !v.is_finite())
+            })
         {
             return Err(Failure::Numerical);
         }
@@ -120,10 +122,11 @@ impl Basis {
         t.basis.copy_from_slice(&self.initial.basis);
         // Charge the prefix against the same pivot limit as a cold solve.
         t.pivots = self.initial.pivots;
-        for (row, src) in t.d.iter_mut().zip(&self.initial.d) {
-            row.copy_from_slice(src);
-        }
-        for (row, src) in t.d[first..].iter_mut().zip(&a[first..]) {
+        t.d.copy_from_slice(&self.initial.d);
+        for (row, src) in t.d[first * t.width..]
+            .chunks_exact_mut(t.width)
+            .zip(&a[first..])
+        {
             row[..self.columns].copy_from_slice(src);
         }
         let mut result = finish(t, a, b, c, true)?;
@@ -175,31 +178,39 @@ mod tests {
 
 #[derive(Clone)]
 struct Tableau {
-    d: Vec<Vec<f64>>,
+    d: Vec<f64>,
+    width: usize,
     basis: Vec<usize>,
     basic: Vec<bool>,
     artificial: Vec<bool>,
     pivots: usize,
 }
 impl Tableau {
+    fn row(&self, index: usize) -> &[f64] {
+        &self.d[index * self.width..][..self.width]
+    }
+
     fn pivot(&mut self, row: usize, col: usize) -> Result<(), Failure> {
         if self.pivots >= 10_000 {
             return Err(Failure::Budget);
         }
         self.pivots += 1;
-        let divisor = self.d[row][col];
+        // Borrow the pivot separately so elimination can stream through
+        // disjoint slices without aliasing or changing arithmetic order.
+        let (before, rest) = self.d.split_at_mut(row * self.width);
+        let (pivot, after) = rest.split_at_mut(self.width);
+        let divisor = pivot[col];
         if !divisor.is_finite() || divisor.abs() <= EPS {
             return Err(Failure::Numerical);
         }
-        for x in &mut self.d[row] {
+        for x in pivot.iter_mut() {
             *x /= divisor;
         }
-        self.d[row][col] = 1.0;
-        // Borrow the pivot separately so elimination can stream through
-        // disjoint slices without aliasing or changing arithmetic order.
-        let (before, rest) = self.d.split_at_mut(row);
-        let (pivot, after) = rest.split_first_mut().unwrap();
-        for target in before.iter_mut().chain(after) {
+        pivot[col] = 1.0;
+        for target in before
+            .chunks_exact_mut(self.width)
+            .chain(after.chunks_exact_mut(self.width))
+        {
             let factor = target[col];
             if factor != 0.0 {
                 for (cell, source) in target.iter_mut().zip(pivot.iter()) {
@@ -213,25 +224,30 @@ impl Tableau {
         self.basic[col] = true;
         Ok(())
     }
-    fn run(&mut self, phase_one: bool, limit: usize) -> Result<(), Failure> {
+    fn run<const PHASE_ONE: bool>(&mut self, limit: usize) -> Result<(), Failure> {
         let obj = self.basis.len();
         let rhs = self.basic.len();
         loop {
-            let Some(col) = (0..rhs).find(|j| {
-                !self.basic[*j] && (phase_one || !self.artificial[*j]) && self.d[obj][*j] < -EPS
-            }) else {
+            let Some(col) = self.row(obj)[..rhs]
+                .iter()
+                .enumerate()
+                .find_map(|(j, &cost)| {
+                    (cost < -EPS && !self.basic[j] && (PHASE_ONE || !self.artificial[j]))
+                        .then_some(j)
+                })
+            else {
                 return Ok(());
             };
             if col >= limit {
                 return Ok(());
             }
-            let row = (0..obj)
-                .filter(|i| self.d[*i][col] > EPS)
-                .min_by(|i, j| {
-                    let a = self.d[*i][rhs] / self.d[*i][col];
-                    let b = self.d[*j][rhs] / self.d[*j][col];
+            let (row, _) = self.d[..obj * self.width]
+                .chunks_exact(self.width)
+                .enumerate()
+                .filter_map(|(i, row)| (row[col] > EPS).then(|| (i, row[rhs] / row[col])))
+                .min_by(|(i, a), (j, b)| {
                     if (a - b).abs() > EPS {
-                        a.total_cmp(&b)
+                        a.total_cmp(b)
                     } else {
                         self.basis[*i].cmp(&self.basis[*j])
                     }
@@ -247,7 +263,7 @@ pub fn solve(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<Solution, Failure> 
     finish(&mut t, a, b, c, b.iter().any(|v| *v < 0.))
 }
 
-fn check_input(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure> {
+fn check_dimensions(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure> {
     let m = b.len();
     let n = c.len();
     if m == 0
@@ -259,6 +275,11 @@ fn check_input(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure> {
     {
         return Err(Failure::Budget);
     }
+    Ok(())
+}
+
+fn check_input(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure> {
+    check_dimensions(a, b, c)?;
     if a.iter().flatten().chain(b).chain(c).any(|v| !v.is_finite()) {
         return Err(Failure::Numerical);
     }
@@ -270,25 +291,28 @@ fn initialize(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Tableau {
     let n = c.len();
     let neg = b.iter().filter(|x| **x < 0.0).count();
     let cols = n + m + neg;
+    let width = cols + 1;
     let mut t = Tableau {
-        d: vec![vec![0.0; cols + 1]; m + 1],
+        d: vec![0.0; (m + 1) * width],
+        width,
         basis: vec![0; m],
         basic: vec![false; cols],
         artificial: vec![false; cols],
         pivots: 0,
     };
     let mut next = n + m;
-    for i in 0..m {
+    let (rows, objective) = t.d.split_at_mut(m * width);
+    for (i, row) in rows.chunks_exact_mut(width).enumerate() {
         let sign = if b[i] < 0.0 { -1.0 } else { 1.0 };
-        for j in 0..n {
-            t.d[i][j] = sign * a[i][j];
+        for (cell, coefficient) in row[..n].iter_mut().zip(&a[i]) {
+            *cell = sign * coefficient;
         }
-        t.d[i][n + i] = sign;
-        t.d[i][cols] = sign * b[i];
+        row[n + i] = sign;
+        row[cols] = sign * b[i];
         let basis = if sign < 0.0 {
             let k = next;
             next += 1;
-            t.d[i][k] = 1.0;
+            row[k] = 1.0;
             t.artificial[k] = true;
             k
         } else {
@@ -298,15 +322,15 @@ fn initialize(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Tableau {
         t.basic[basis] = true;
     }
     if neg > 0 {
-        for j in 0..cols {
-            if t.artificial[j] {
-                t.d[m][j] = 1.0;
+        for (cell, artificial) in objective.iter_mut().zip(&t.artificial) {
+            if *artificial {
+                *cell = 1.0;
             }
         }
-        for i in 0..m {
-            if t.artificial[t.basis[i]] {
-                for j in 0..=cols {
-                    t.d[m][j] -= t.d[i][j];
+        for (row, &basis) in rows.chunks_exact(width).zip(&t.basis) {
+            if t.artificial[basis] {
+                for (cell, coefficient) in objective.iter_mut().zip(row) {
+                    *cell -= coefficient;
                 }
             }
         }
@@ -324,42 +348,44 @@ fn finish(
     let n = c.len();
     let cols = t.basic.len();
     if phase_one {
-        t.run(true, usize::MAX)?;
-        if t.d[m][cols] < -1e-8 {
+        t.run::<true>(usize::MAX)?;
+        if t.row(m)[cols] < -1e-8 {
             return Err(Failure::Infeasible);
         }
         for i in 0..m {
             if t.artificial[t.basis[i]] {
+                let row = t.row(i);
                 if let Some(j) =
-                    (0..cols).find(|j| !t.artificial[*j] && !t.basic[*j] && t.d[i][*j].abs() > EPS)
+                    (0..cols).find(|j| !t.artificial[*j] && !t.basic[*j] && row[*j].abs() > EPS)
                 {
                     t.pivot(i, j)?;
-                } else if t.d[i][cols].abs() > 1e-8 {
+                } else if row[cols].abs() > 1e-8 {
                     return Err(Failure::Infeasible);
                 }
             }
         }
     }
-    t.d[m].fill(0.0);
-    for j in 0..n {
-        t.d[m][j] = -c[j];
+    let (rows, objective) = t.d.split_at_mut(m * t.width);
+    objective.fill(0.0);
+    for (cell, cost) in objective.iter_mut().zip(c) {
+        *cell = -cost;
     }
-    for i in 0..m {
-        let cost = if t.basis[i] < n { c[t.basis[i]] } else { 0.0 };
+    for (row, &basis) in rows.chunks_exact(t.width).zip(&t.basis) {
+        let cost = c.get(basis).copied().unwrap_or(0.0);
         if cost != 0.0 {
-            for j in 0..=cols {
-                t.d[m][j] += cost * t.d[i][j];
+            for (cell, coefficient) in objective.iter_mut().zip(row) {
+                *cell += cost * coefficient;
             }
         }
     }
-    t.run(false, usize::MAX)?;
+    t.run::<false>(usize::MAX)?;
     let mut x = vec![0.0; n];
     for i in 0..m {
         if t.basis[i] < n {
-            x[t.basis[i]] = t.d[i][cols];
+            x[t.basis[i]] = t.row(i)[cols];
         }
     }
-    let y: Vec<_> = (0..m).map(|i| t.d[m][n + i]).collect();
+    let y = t.row(m)[n..n + m].to_vec();
 
     let value: f64 = x.iter().zip(c).map(|(x, c)| x * c).sum();
     let dual_value: f64 = y.iter().zip(b).map(|(y, b)| y * b).sum();
@@ -367,9 +393,19 @@ fn finish(
     let primal_ok = (0..b.len()).all(|i| {
         a[i].iter().zip(&x).map(|(a, x)| a * x).sum::<f64>() <= b[i] + 1e-8 * (1.0 + b[i].abs())
     });
-    let dual_ok = (0..c.len()).all(|j| {
-        (0..b.len()).map(|i| a[i][j] * y[i]).sum::<f64>() >= c[j] - 1e-8 * (1.0 + c[j].abs())
-    });
+    // Accumulate each column in row order while reading the input row
+    // contiguously. The summation order and tolerance are unchanged.
+    let mut dual_activity = [0.0; MAX_COLUMNS];
+    let dual_activity = &mut dual_activity[..n];
+    for (row, price) in a.iter().zip(&y) {
+        for (activity, coefficient) in dual_activity.iter_mut().zip(row) {
+            *activity += coefficient * price;
+        }
+    }
+    let dual_ok = dual_activity
+        .iter()
+        .zip(c)
+        .all(|(activity, cost)| *activity >= cost - 1e-8 * (1.0 + cost.abs()));
     if !finite
         || !value.is_finite()
         || !dual_value.is_finite()

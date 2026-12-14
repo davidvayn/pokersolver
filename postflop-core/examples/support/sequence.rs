@@ -263,17 +263,20 @@ fn extract(
     scale: f64,
     s: small_lp::Solution,
 ) -> Result<(Values, usize), Failure> {
-    let [nx, ny] = f.flows.each_ref().map(|flow| flow.count);
-    let plans = [
-        s.primal[..nx].to_vec(),
-        s.dual[workspace.dual_start..].to_vec(),
-    ];
-    if !f.flow_ok(0, &plans[0]) || !f.flow_ok(1, &plans[1]) {
+    let nx = f.flows[0].count;
+    let plans = [&s.primal[..nx], &s.dual[workspace.dual_start..]];
+    if !f.flow_ok(0, plans[0]) || !f.flow_ok(1, plans[1]) {
         return Err(Failure::Numerical);
     }
-    let game_value: f64 = (0..nx)
-        .flat_map(|i| (0..ny).map(move |j| (i, j)))
-        .map(|(i, j)| plans[0][i] * workspace.payoff[i][j] * plans[1][j] / scale)
+    let game_value: f64 = workspace
+        .payoff
+        .iter()
+        .zip(plans[0])
+        .flat_map(|(row, x)| {
+            row.iter()
+                .zip(plans[1])
+                .map(move |(payoff, y)| x * payoff * y / scale)
+        })
         .sum();
     if (game_value - s.value).abs() > 1e-8 * (1.0 + s.value.abs()) {
         return Err(Failure::Numerical);
@@ -281,72 +284,226 @@ fn extract(
     for (id, n) in tree.nodes.iter_mut().enumerate() {
         if let Some(bank) = &mut n.bank {
             let p = n.state.to_act.unwrap() as usize;
-            let actions = bank.actions;
-            let mut pi = vec![];
-            for h in 0..ctx.n[p] {
-                let row: Vec<_> = (0..actions)
-                    .map(|a| plans[p][f.actions[id][h * actions + a]].max(0.0))
-                    .collect();
-                pi.extend(super::normalized(&row));
+            bank.frozen.clear();
+            bank.frozen.extend(
+                f.actions[id]
+                    .iter()
+                    .map(|&sequence| plans[p][sequence].max(0.0)),
+            );
+            for row in bank.frozen.chunks_exact_mut(bank.actions) {
+                let sum: f64 = row.iter().sum();
+                if sum > 0.0 {
+                    for probability in row {
+                        *probability /= sum;
+                    }
+                } else {
+                    row.fill(1.0 / row.len() as f64);
+                }
             }
-            bank.frozen = pi;
         }
     }
-    // An ordinary LP equilibrium may prescribe arbitrary play at zero OWN
-    // reach. Correct it by counterfactual, not joint-reach, best responses.
-    for p in 0..2 {
-        patch(tree, ctx, 0, *reach, p);
-    }
-    let value = tree.walk(
-        ctx,
-        0,
-        *reach,
-        ctx.reach(),
-        false,
-        false,
-        None,
-        &Options::default(),
-    );
+    let mut deferred = Vec::with_capacity(tree.nodes.len() - 1);
+    let value = patch_and_evaluate(tree, ctx, 0, *reach, &mut deferred);
     Ok((value, s.pivots))
 }
-fn patch(tree: &mut Tree, ctx: &Context, id: usize, reach: Reaches, player: usize) -> Values {
+
+// An LP equilibrium may prescribe arbitrary play at zero own reach. Patching
+// those rows cannot change the reaches received by descendants, so the same
+// traversal can patch both seats and evaluate the resulting policy. Use each
+// child's counterfactual best response, including hands with zero own reach.
+fn patch_and_evaluate(
+    tree: &mut Tree,
+    ctx: &Context,
+    id: usize,
+    reach: Reaches,
+    deferred: &mut Vec<Values>,
+) -> Values {
     let node = &tree.nodes[id];
     if !node.leaf.is_empty() {
         return leaf_values(ctx, &node.leaf, &reach);
     }
     let actor = node.state.to_act.unwrap() as usize;
-    let children = node.children.clone();
-    let a = children.len();
-    let mut pi = node.bank.as_ref().unwrap().policy(true);
-    let mut values = vec![];
-    for (action, child) in children.into_iter().enumerate() {
-        let mut r = reach;
-        for h in 0..ctx.n[actor] {
-            r[actor][h] *= pi[h * a + action];
-        }
-        values.push(patch(tree, ctx, child, r, player));
-    }
-    if actor == player {
-        for h in 0..ctx.n[player] {
-            if reach[player][h] == 0.0 {
-                let best = (0..a)
-                    .max_by(|a, b| {
-                        values[*a].best[player][h]
-                            .total_cmp(&values[*b].best[player][h])
-                            .then_with(|| b.cmp(a))
-                    })
-                    .unwrap();
-                for action in 0..a {
-                    pi[h * a + action] = if action == best { 1.0 } else { 0.0 };
-                }
-            }
-        }
-        tree.nodes[id].bank.as_mut().unwrap().frozen = pi.clone();
+    let a = node.children.len();
+    let patch = reach[actor][..ctx.n[actor]].contains(&0.0);
+    let start = deferred.len();
+    if patch {
+        deferred.resize(start + a, Values::zero(ctx.n));
     }
     let mut out = Values::zero(ctx.n);
     out.best[actor][..ctx.n[actor]].fill(f64::NEG_INFINITY);
-    for (action, v) in values.iter().enumerate() {
-        merge(ctx, &mut out, v, Some(actor), Some(&pi), a, action);
+    for action in 0..a {
+        let node = &tree.nodes[id];
+        let child = node.children[action];
+        let policy = &node.bank.as_ref().unwrap().frozen;
+        let mut r = reach;
+        for h in 0..ctx.n[actor] {
+            r[actor][h] *= policy[h * a + action];
+        }
+        let value = patch_and_evaluate(tree, ctx, child, r, deferred);
+        if patch {
+            deferred[start + action] = value;
+        } else {
+            let policy = &tree.nodes[id].bank.as_ref().unwrap().frozen;
+            merge(ctx, &mut out, &value, Some(actor), Some(policy), a, action);
+        }
+    }
+    if patch {
+        let values = &deferred[start..];
+        let policy = &mut tree.nodes[id].bank.as_mut().unwrap().frozen;
+        for (h, row) in policy.chunks_exact_mut(a).enumerate() {
+            if reach[actor][h] == 0.0 {
+                let best = (0..a)
+                    .max_by(|a, b| {
+                        values[*a].best[actor][h]
+                            .total_cmp(&values[*b].best[actor][h])
+                            .then_with(|| b.cmp(a))
+                    })
+                    .unwrap();
+                row.fill(0.0);
+                row[best] = 1.0;
+            }
+        }
+        for (action, value) in values.iter().enumerate() {
+            merge(ctx, &mut out, value, Some(actor), Some(policy), a, action);
+        }
+        deferred.truncate(start);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The original extraction patches one seat at a time, then evaluates
+    // the resulting policy from the root in a separate walk.
+    fn reference_patch(
+        tree: &mut Tree,
+        ctx: &Context,
+        id: usize,
+        reach: Reaches,
+        p: usize,
+    ) -> [f64; 8] {
+        let node = &tree.nodes[id];
+        if !node.leaf.is_empty() {
+            return leaf_values(ctx, &node.leaf, &reach).best[p];
+        }
+        let actor = node.state.to_act.unwrap() as usize;
+        let children = node.children.clone();
+        let a = children.len();
+        let mut policy = node.bank.as_ref().unwrap().policy(true);
+        let scores: Vec<_> = children
+            .into_iter()
+            .enumerate()
+            .map(|(action, child)| {
+                let mut r = reach;
+                for h in 0..ctx.n[actor] {
+                    r[actor][h] *= policy[h * a + action];
+                }
+                reference_patch(tree, ctx, child, r, p)
+            })
+            .collect();
+        let mut best = [0.0; 8];
+        for h in 0..ctx.n[p] {
+            if actor == p {
+                if reach[p][h] == 0.0 {
+                    let action = (0..a)
+                        .max_by(|a, b| {
+                            scores[*a][h]
+                                .total_cmp(&scores[*b][h])
+                                .then_with(|| b.cmp(a))
+                        })
+                        .unwrap();
+                    policy[h * a..(h + 1) * a].fill(0.0);
+                    policy[h * a + action] = 1.0;
+                }
+                best[h] = scores
+                    .iter()
+                    .map(|v| v[h])
+                    .fold(f64::NEG_INFINITY, f64::max);
+            } else {
+                for score in &scores {
+                    best[h] += score[h];
+                }
+            }
+        }
+        tree.nodes[id].bank.as_mut().unwrap().frozen = policy;
+        best
+    }
+
+    #[test]
+    fn combined_patch_keeps_counterfactuals_and_frozen_rows_bit_identical() {
+        let mut ctx = Context::new(super::super::specification("flop-fresh-high"));
+        let rules = &ctx.game.spec.betting;
+        let root = [24, 28].into_iter().fold(ctx.game.root(), |state, card| {
+            state
+                .play("check", rules)
+                .unwrap()
+                .play("check", rules)
+                .unwrap()
+                .deal(card, rules)
+                .unwrap()
+        });
+        let mut tree = Tree::build(&mut ctx, root, false);
+        for (id, node) in tree.nodes.iter_mut().enumerate() {
+            if let Some(bank) = &mut node.bank {
+                let p = node.state.to_act.unwrap() as usize;
+                for h in 0..ctx.n[p] {
+                    let row: Vec<_> = (0..bank.actions)
+                        .map(|a| ((id + h + 2 * a) % 4) as f64)
+                        .collect();
+                    bank.frozen.extend(super::super::normalized(&row));
+                }
+            }
+        }
+        let tiny = f64::from_bits(1);
+        for rows in [
+            [[0.0, 0.0], [0.0, 0.0]],
+            [[-0.0, 0.3], [1.1, 0.0]],
+            [[tiny, 1.0], [0.6, tiny]],
+            [[1.0, 1.0], [1.0, 1.0]],
+        ] {
+            let mut reach = [[0.0; 8]; 2];
+            for p in 0..2 {
+                reach[p][..2].copy_from_slice(&rows[p]);
+            }
+            let mut reference = tree.clone();
+            for p in 0..2 {
+                reference_patch(&mut reference, &ctx, 0, reach, p);
+            }
+            let own = ctx.reach();
+            let expected = reference.walk(
+                &mut ctx,
+                0,
+                reach,
+                own,
+                false,
+                false,
+                None,
+                &Options::default(),
+            );
+
+            let mut actual = tree.clone();
+            let result = patch_and_evaluate(&mut actual, &ctx, 0, reach, &mut vec![]);
+            assert_eq!(
+                result.profile.map(|row| row.map(f64::to_bits)),
+                expected.profile.map(|row| row.map(f64::to_bits))
+            );
+            assert_eq!(
+                result.best.map(|row| row.map(f64::to_bits)),
+                expected.best.map(|row| row.map(f64::to_bits))
+            );
+            for (actual, expected) in actual.nodes.iter().zip(&reference.nodes) {
+                if let Some(bank) = &actual.bank {
+                    assert!(bank.frozen.iter().map(|v| v.to_bits()).eq(expected
+                        .bank
+                        .as_ref()
+                        .unwrap()
+                        .frozen
+                        .iter()
+                        .map(|v| v.to_bits())));
+                }
+            }
+        }
+    }
 }

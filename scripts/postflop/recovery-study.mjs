@@ -21,7 +21,7 @@ const sources = [
 function measure(...args) {
   return measureBinary(binary, ...args);
 }
-function measureBinary(executable, ...args) {
+export function measureBinary(executable, ...args) {
   const start = performance.now();
   const proc = spawnSync('/usr/bin/time',['-l',executable,...args],{encoding:'utf8',timeout:900_000,maxBuffer:8*1024*1024});
   const processMs = performance.now() - start;
@@ -110,10 +110,20 @@ function basisStudy(output, report, original) {
           assert.equal(t.basisAttempts, t.basisHits + t.basisRestarts);
           assert.equal(t.basisHits > 0, t.reuseBasis);
         }
-        for (const key of ['lpSuccesses','lpFallbacks','childSolves','childHits','childLimitHits','worstChildErrorBb','savedPivots']) {
+        for (const key of ['lpSuccesses','lpFallbacks','childSolves','childLimitHits','worstChildErrorBb']) {
           assert.equal(t[key], control.train.training[key]);
         }
-        assert.equal(t.lpPivots + (t.basisSavedPivots ?? 0), control.train.training.lpPivots);
+        // Cache layouts can differ from the archived control. Cold and warm
+        // modes of this same build must still hit the same exact children.
+        if (variant !== 'original') {
+          const other = row[variant === 'warm' ? 'cold' : 'warm']?.training;
+          if (other) {
+            assert.equal(t.childHits, other.childHits);
+            assert.equal(t.savedPivots, other.savedPivots);
+          }
+        }
+        assert.equal(t.lpPivots + t.savedPivots + (t.basisSavedPivots ?? 0),
+          control.train.training.lpPivots + control.train.training.savedPivots);
         row[variant] = {
           processMs:train.processMs, processPeakRssBytes:train.processPeakRssBytes,
           controlledPeakBytes:train.controlledPeakBytes, training:t, verdict,

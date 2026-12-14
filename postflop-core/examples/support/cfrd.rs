@@ -135,14 +135,32 @@ impl Bank {
         if !self.frozen.is_empty() {
             return self.frozen.clone();
         }
-        (if average {
-            self.average.clone()
+        let mut result = vec![0.0; self.regret.len()];
+        self.policy_into(average, &mut result);
+        result
+    }
+    fn policy_into(&self, average: bool, result: &mut [f64]) {
+        if !self.frozen.is_empty() {
+            result.copy_from_slice(&self.frozen);
+            return;
+        }
+        if average {
+            result.copy_from_slice(&self.average);
         } else {
-            self.regret.iter().map(|x| x.max(0.0)).collect()
-        })
-        .chunks(self.actions)
-        .flat_map(normalized)
-        .collect()
+            for (dst, &src) in result.iter_mut().zip(&self.regret) {
+                *dst = src.max(0.0);
+            }
+        }
+        for row in result.chunks_exact_mut(self.actions) {
+            let sum = row.iter().sum::<f64>();
+            if sum > 0.0 {
+                for x in row {
+                    *x /= sum;
+                }
+            } else {
+                row.fill(1.0 / self.actions as f64);
+            }
+        }
     }
     fn discount(&mut self, t: u32) {
         let pos = (t as f64).powf(1.5);
@@ -524,16 +542,8 @@ impl Tree {
         if self.nodes[id].cut.is_some() {
             if train {
                 let state = &self.nodes[id].state;
-                let roots = if state.phase == Phase::Chance {
-                    (0..52)
-                        .filter(|c| !state.board.contains(c))
-                        .map(|c| state.deal(c, &ctx.game.spec.betting).unwrap())
-                        .collect::<Vec<_>>()
-                } else {
-                    vec![state.clone()]
-                };
                 let mut v = Values::zero(ctx.n);
-                for state in roots {
+                let mut visit = |ctx: &mut Context, state: &State| {
                     let (value, error, updates) = if options.child_solver
                         == ChildSolver::SequenceForm
                         && ctx.sequence_training.is_some()
@@ -541,7 +551,7 @@ impl Tree {
                         sequence::training_child(ctx, state, &reach, options)
                     } else {
                         let start = Instant::now();
-                        let mut sub = Tree::build(ctx, state, false);
+                        let mut sub = Tree::build(ctx, state.clone(), false);
                         ctx.child_build_ns += start.elapsed().as_nanos();
                         ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(sub.nodes());
                         let start = Instant::now();
@@ -556,6 +566,20 @@ impl Tree {
                         ctx.child_limit_hits += 1;
                     }
                     merge(ctx, &mut v, &value, None, None, 0, 0);
+                };
+                if state.phase == Phase::Chance {
+                    // The deal transition resets betting identically for every
+                    // legal card. Reuse its board allocation in public order.
+                    let mut cards = (0..52).filter(|c| !state.board.contains(c));
+                    let first = cards.next().unwrap();
+                    let mut next = state.deal(first, &ctx.game.spec.betting).unwrap();
+                    visit(ctx, &next);
+                    for card in cards {
+                        *next.board.last_mut().unwrap() = card;
+                        visit(ctx, &next);
+                    }
+                } else {
+                    visit(ctx, state);
                 }
                 let sum = self.nodes[id].cut.as_mut().unwrap();
                 let factor = if discount {
@@ -593,38 +617,52 @@ impl Tree {
                 b.discount(self.updates);
             }
         }
-        let policy = self.nodes[id].bank.as_ref().map(|b| b.policy(!train));
-        let children = self.nodes[id].children.clone();
-        let a = children.len();
+        let actions = self.nodes[id].children.len();
+        // Only the updating player's action values are needed after recursion.
+        // Keep common small rows on the stack and retain wider menus in full.
+        let cells = actor.map_or(0, |p| ctx.n[p] * actions);
+        let mut inline = [0.0; 2 * 8 * 4];
+        let mut wide;
+        let scratch = if cells * 2 <= inline.len() {
+            &mut inline[..cells * 2]
+        } else {
+            wide = vec![0.0; cells * 2];
+            wide.as_mut_slice()
+        };
+        let (pi, values) = scratch.split_at_mut(cells);
+        if let Some(bank) = &self.nodes[id].bank {
+            bank.policy_into(!train, pi);
+        }
         let mut out = Values::zero(ctx.n);
         if let Some(p) = actor {
             out.best[p][..ctx.n[p]].fill(f64::NEG_INFINITY);
         }
-        let mut values = vec![];
-        for (action, child) in children.into_iter().enumerate() {
-            let mut r = reach.clone();
-            let mut local = own.clone();
+        for action in 0..actions {
+            let child = self.nodes[id].children[action];
+            let mut r = reach;
+            let mut local = own;
             if let Some(p) = actor {
                 for h in 0..ctx.n[p] {
-                    let prob = policy.as_ref().unwrap()[h * a + action];
+                    let prob = pi[h * actions + action];
                     r[p][h] *= prob;
                     local[p][h] *= prob;
                 }
             }
             let v = self.walk(ctx, child, r, local, train, discount, update, options);
-            merge(ctx, &mut out, &v, actor, policy.as_deref(), a, action);
-            values.push(v);
-        }
-        if updating {
-            if let Some(p) = actor {
-                let bank = self.nodes[id].bank.as_mut().unwrap();
-                let policy = policy.unwrap();
+            merge(ctx, &mut out, &v, actor, Some(pi), actions, action);
+            if let Some(p) = actor.filter(|_| updating) {
                 for h in 0..ctx.n[p] {
-                    for action in 0..a {
-                        let k = h * a + action;
-                        bank.regret[k] += values[action].profile[p][h] - out.profile[p][h];
-                        bank.average[k] += own[p][h] * policy[k];
-                    }
+                    values[h * actions + action] = v.profile[p][h];
+                }
+            }
+        }
+        if let Some(p) = actor.filter(|_| updating) {
+            let bank = self.nodes[id].bank.as_mut().unwrap();
+            for h in 0..ctx.n[p] {
+                for action in 0..actions {
+                    let k = h * actions + action;
+                    bank.regret[k] += values[k] - out.profile[p][h];
+                    bank.average[k] += own[p][h] * pi[k];
                 }
             }
         }
@@ -657,6 +695,9 @@ impl Tree {
     }
     fn child_error(&self, ctx: &Context, result: &Values) -> f64 {
         let masses = ctx.masses(&self.nodes[0].state.board, &ctx.reach());
+        Self::child_error_with_masses(ctx, result, &masses)
+    }
+    fn child_error_with_masses(ctx: &Context, result: &Values, masses: &Reaches) -> f64 {
         (0..2)
             .flat_map(|p| (0..ctx.n[p]).map(move |h| (p, h)))
             .map(|(p, h)| {
@@ -671,6 +712,15 @@ impl Tree {
     // A rejected warm start must retry the original LP before DCFR fallback.
     // Use the same hand-level gate on both paths, including zero-reach hands.
     fn checked_child_error(&self, ctx: &Context, value: &Values, options: &Options) -> Option<f64> {
+        let masses = ctx.masses(&self.nodes[0].state.board, &ctx.reach());
+        Self::checked_child_error_with_masses(ctx, value, options, &masses)
+    }
+    fn checked_child_error_with_masses(
+        ctx: &Context,
+        value: &Values,
+        options: &Options,
+        masses: &Reaches,
+    ) -> Option<f64> {
         if !value
             .profile
             .iter()
@@ -680,7 +730,7 @@ impl Tree {
         {
             return None;
         }
-        let error = self.child_error(ctx, value);
+        let error = Self::child_error_with_masses(ctx, value, masses);
         (error <= options.child_error_bb).then_some(error)
     }
     fn solve_child(
