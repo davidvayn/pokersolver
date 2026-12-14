@@ -303,6 +303,10 @@ POSTFLOP_RECOVERY_REPLAY=1 node --test scripts/postflop/*.test.mjs
 
 ## Scaling decision
 
+The [later training and scaling study](flop-training-2026-12-14.md) brings
+all five small flops under ten seconds with the original quality checks.
+The additional range and stack tests still favor dense DCFR when it fits.
+
 **Keep this native and defer oversized games.** Three of five small native
 flops finished within ten seconds in the three-way study. Two or three
 holdings per seat do not establish viability for arbitrary ranges, deep

@@ -5,6 +5,8 @@
 mod cfrd;
 #[path = "support/recovery_audit.rs"]
 mod recovery_audit;
+#[path = "support/scale_fixtures.rs"]
+mod scale_fixtures;
 
 use cfrd::{ChildSolver, Context, Options, Recipe, RecoveryMethod, Tree};
 use postflop_core::{
@@ -37,23 +39,29 @@ fn fixture(name: &str) -> GameSpec {
             }
             g
         }
-        _ => cfrd::specification(name),
+        _ => scale_fixtures::fixture(name).unwrap_or_else(|| cfrd::specification(name)),
     }
 }
 
-fn dense(spec: GameSpec, start: Instant) -> Value {
-    let mut solve = RiverSolve::new(
+fn dense(spec: GameSpec, start: Instant, budget_ms: Option<u64>) -> Value {
+    let mut solve = match RiverSolve::new(
         spec,
         SolveOptions {
             target_pot_fraction: 0.005,
             memory_budget_bytes: 2_000_000_000,
         },
-    )
-    .unwrap();
+    ) {
+        Ok(solve) => solve,
+        Err(e) if e.code == "memory-budget" => return json!({"method":"dense","failure":e}),
+        Err(e) => panic!("{e:?}"),
+    };
     let snapshot = loop {
         solve.step(16).unwrap();
         let check = solve.check().unwrap();
-        if check.quality.qualified || solve.iterations() >= 8192 {
+        if check.quality.qualified
+            || solve.iterations() >= 8192
+            || budget_ms.is_some_and(|b| start.elapsed().as_millis() >= b as u128)
+        {
             break check;
         }
     };
@@ -135,6 +143,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(allocation::stats().enabled, "enable allocation-tracking");
     let spec = fixture(&args[1]);
+    let budget_ms = args
+        .iter()
+        .find_map(|s| s.strip_prefix("--budget-ms="))
+        .map(|value| value.parse::<u64>().expect("integer time budget in ms"));
     let trunk_updates = args
         .iter()
         .find_map(|s| s.strip_prefix("--raise-updates="))
@@ -153,9 +165,13 @@ fn main() {
     allocation::reset_peak();
     let start = Instant::now();
     if args[0] == "dense" {
-        println!("{}", dense(spec, start));
+        println!("{}", dense(spec, start, budget_ms));
         return;
     }
+    assert!(
+        spec.ranges.iter().all(|r| r.len() <= 8),
+        "more than 8 hands requires dense mode"
+    );
     let method = match args[2].as_str() {
         "dcfr" => RecoveryMethod::Dcfr,
         "sequence" => RecoveryMethod::SequenceForm,
@@ -179,13 +195,20 @@ fn main() {
             let mut tree = Tree::build(&mut ctx, state, true);
             let prep = start.elapsed();
             let train = Instant::now();
-            tree.train(&mut ctx, &options, options.trunk_updates);
+            // Stop only between complete updates. Never freeze a partial trunk
+            // or attach a quality claim to a throughput measurement.
+            if let Some(limit) = budget_ms {
+                while tree.updates < options.trunk_updates && start.elapsed().as_millis() < limit as u128 {
+                    tree.train(&mut ctx, &options, 1);
+                }
+            } else {
+                tree.train(&mut ctx, &options, options.trunk_updates);
+            }
             let ms = train.elapsed().as_secs_f64() * 1e3;
-            let encoded = serde_json::to_vec(&tree.freeze(spec.clone(), options.clone())).unwrap();
             let s = &ctx.sequence_stats;
             training = json!({"updates":tree.updates,"preparationMs":prep.as_secs_f64()*1e3,
                 "trainingMs":ms,"trunkPublicNodes":tree.nodes(),"cuts":tree.cuts(),"reuse":reuse,
-                "childSolves":ctx.child_solves,"childLimitHits":ctx.child_limit_hits,
+                "childSolves":ctx.child_solves,"childUpdates":ctx.child_updates,"childLimitHits":ctx.child_limit_hits,
                 "worstChildErrorBb":ctx.worst_child_error_bb,"lpSuccesses":ctx.lp_successes,
                 "lpFallbacks":ctx.lp_fallbacks,"lpPivots":ctx.lp_pivots,
                 "reuseChildren":reuse_children,"childHits":s.child_hits,"savedPivots":s.saved_pivots,
@@ -199,11 +222,16 @@ fn main() {
                 "payoffHits":s.payoff_hits,"payoffMisses":s.payoff_misses,
                 "retainedBytes":s.retained_bytes,"peakRetainedBytes":s.peak_retained_bytes,
                 "controlledPeakBytes":allocation::stats().peak_bytes});
-            encoded
+            if tree.updates < options.trunk_updates {
+                println!("{}", json!({"gameKey":ctx.game.key,"failure":{"kind":"training-time-limit"},
+                    "options":options,"training":training}));
+                return;
+            }
+            serde_json::to_vec(&tree.freeze(spec.clone(), options.clone())).unwrap()
         }
         "replay" => fs::read(&args[3]).unwrap(),
         _ => panic!(
-            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse] [--no-basis-reuse]"
+            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse] [--no-basis-reuse] [--budget-ms=N]"
         ),
     };
     let recipe: Recipe = serde_json::from_slice(&encoded).unwrap();
