@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PostflopStudy } from './session';
+import { PostflopStudy, studySolvePending } from './session';
 import type { RiverUpdate } from './client';
+import { applyBettingMenu } from './menus';
+import { fastFlopExample, riverGame } from './study';
 import { testKey, testRuntime, testSnapshot, testView } from './test-support';
 import type { PostflopGameSpec, RiverView } from './types';
-function setup() {
+function setup(now: () => number = () => 100) {
   const transport={start:vi.fn(),view:vi.fn(),cancel:vi.fn(),dispose:vi.fn()};
-  const study=new PostflopStudy(transport,()=>100);
+  const study=new PostflopStudy(transport,now);
   const game=()=>transport.start.mock.calls.at(-1)![0] as PostflopGameSpec;
   const emit=(event:RiverUpdate,index=transport.start.mock.calls.length-1)=>transport.start.mock.calls[index][2](event);
   const complete=()=>emit({schemaVersion:1,kind:'complete',jobId:1,gameKey:testKey,snapshot:testSnapshot(game()),view:testView(game()),runtime:testRuntime});
@@ -13,6 +15,38 @@ function setup() {
   return {study,transport,game,emit,complete,view,state:study.getSnapshot};
 }
 describe('general study session interface',()=>{
+  it('submits the exact selected menu and keeps the accuracy target independent',()=>{
+    const f=setup();
+    const draft=fastFlopExample();
+    const original=riverGame(draft);
+    expect(f.state().menu).toBe('original');
+    f.study.edit(draft,'flop',{targetPotFraction:0.005});
+    f.study.solve();expect(f.game()).toEqual(original);
+    f.study.setMenu('raise');
+    expect(f.state().phase).toBe('dirty');
+    expect(f.state().options.targetPotFraction).toBe(0.005);
+    f.complete();expect(f.state().snapshot).toBeNull();
+    f.study.solve();expect(f.game()).toEqual(applyBettingMenu(original,'raise'));
+    f.study.edit({},'flop',{targetPotFraction:0.02});
+    f.study.solve();expect(f.game()).toEqual(applyBettingMenu(original,'raise'));
+    f.study.setMenu('original');f.study.solve();expect(f.game()).toEqual(original);
+  });
+  it('retains Custom when an edit makes the selected menu unavailable',()=>{
+    const f=setup();f.study.edit(fastFlopExample(),'flop');f.study.setMenu('root');
+    expect(f.state().menu).toBe('root');
+    f.study.edit({actor:'1',oopActed:true,oopWager:'2',lastFullRaise:'2'});
+    expect(f.state().menu).toBe('original');
+    expect(f.state().menuNotice).toContain('facing-bet');
+    f.study.solve();expect(f.game()).toEqual(riverGame(f.state().draft));
+    f.study.edit({actor:'0',oopActed:false,oopWager:'0',lastFullRaise:'1'});
+    expect(f.state().menu).toBe('original');
+  });
+  it('rejects a worker result that disagrees with the game identity of the preview',()=>{
+    const f=setup();f.study.solve('f'.repeat(64));f.complete();
+    expect(f.state().phase).toBe('error');
+    expect(f.state().snapshot).toBeNull();
+    expect(f.state().error?.message).toContain('different game');
+  });
   it('invalidates results on edits, releases work and ignores late callbacks',()=>{
     const f=setup();f.study.solve();f.complete();f.study.act('check');f.view(['check']);
     f.study.edit({pot:'15'});expect(f.state().snapshot).toBeNull();expect(f.state().display).toBeNull();expect(f.state().path).toEqual(['check']);
@@ -28,6 +62,36 @@ describe('general study session interface',()=>{
     expect(f.state().unapplied).toEqual(['check']);f.view([]);
     expect(f.state().path).toEqual([]);expect(f.state().unapplied).toEqual(['check']);expect(f.state().notice).toContain('longest valid prefix');
     f.study.resetLine();f.view([]);expect(f.state().unapplied).toEqual([]);
+  });
+  it('warns at ten seconds across solving and first retained-line restoration',()=>{
+    vi.useFakeTimers();
+    try {
+      const f=setup(Date.now);f.study.solve();f.complete();f.study.act('check');f.view(['check']);f.study.markResultFrame();
+      f.study.edit({pot:'15'});f.study.solve();vi.advanceTimersByTime(4000);f.complete();
+      expect(studySolvePending(f.state())).toBe(true);
+      vi.advanceTimersByTime(5999);expect(f.state().overrun).toBe(false);
+      vi.advanceTimersByTime(1);expect(f.state().overrun).toBe(true);
+      expect(f.state().phase).toBe('restoring');
+      expect(f.transport.view).toHaveBeenLastCalledWith(['check'],true);
+      f.view(['check']);expect(studySolvePending(f.state())).toBe(false);expect(f.state().path).toEqual(['check']);
+      f.study.markResultFrame();expect(f.state().runtime?.clientElapsedMs).toBe(10000);
+    } finally { vi.useRealTimers(); }
+  });
+  it('cancels a pending restoration, retains the line and ignores its late reply and warning',()=>{
+    vi.useFakeTimers();
+    try {
+      const f=setup(Date.now);f.study.solve();f.complete();f.study.act('check');f.view(['check']);
+      f.study.edit({pot:'15'});f.study.solve();f.complete();
+      expect(studySolvePending(f.state())).toBe(true);
+      const previousCancels=f.transport.cancel.mock.calls.length;
+      f.study.cancel();const cancelled=f.state();
+      expect(f.transport.cancel.mock.calls).toHaveLength(previousCancels+1);
+      expect(cancelled.phase).toBe('cancelled');expect(cancelled.snapshot).toBeNull();expect(cancelled.runtime).toBeNull();
+      expect(cancelled.unapplied).toEqual(['check']);expect(studySolvePending(cancelled)).toBe(false);
+      f.view(['check']);vi.advanceTimersByTime(10000);expect(f.state()).toBe(cancelled);
+      f.study.solve();f.complete();expect(f.transport.view).toHaveBeenLastCalledWith(['check'],true);
+      f.study.dispose();expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
   });
   it('prevents double actions, retries and resets while a view is in flight',()=>{
     const f=setup();f.study.solve();expect(f.study.solve()).toBe(false);f.complete();

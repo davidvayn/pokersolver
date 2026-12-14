@@ -1,4 +1,4 @@
-import type { PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import type { CoreAction, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
@@ -40,6 +40,13 @@ export function validateSnapshot(value: unknown, game: PostflopGameSpec, options
   requireData(typeof q.qualified === 'boolean' && q.qualified === (q.nashConvBb <= q.requestedTargetBb) && (!qualified || q.qualified), 'unqualified snapshot');
 }
 
+export function validateActions(actions: CoreAction[]) {
+  requireData(Array.isArray(actions) && new Set(actions.map(a => a?.id)).size === actions.length, 'actions');
+  for (const a of actions) {
+    requireData(object(a) && ['check','fold','call','bet','raise'].includes(a.kind) && typeof a.allIn === 'boolean', 'action kind');
+    requireData(a.kind === 'bet' || a.kind === 'raise' ? integer(a.target) && a.target > 0 && a.id === `wager:${a.target}` : a.target === null && a.id === a.kind, 'action target');
+  }
+}
 export function validateView(value: unknown, game: PostflopGameSpec, snapshot: RiverSnapshot, requested: string[], restore = false): asserts value is RiverView {
   requireData(object(value), 'missing view'); const v = value as RiverView;
   requireData(v.gameKey === snapshot.gameKey && v.strategyKey === snapshot.strategyKey && integer(v.nodeId), 'view identity');
@@ -55,11 +62,7 @@ export function validateView(value: unknown, game: PostflopGameSpec, snapshot: R
   const total = (a: {potBeforeStreet:number; stacks:number[]; streetBets:number[]}) => a.potBeforeStreet + a.stacks[0]+a.stacks[1]+a.streetBets[0]+a.streetBets[1];
   requireData(total(s) === total(game), 'chip conservation');
   requireData(probability(v.reachProbability) && typeof v.zeroReach === 'boolean' && v.zeroReach === (v.reachProbability === 0), 'line reach');
-  requireData(Array.isArray(v.actions) && new Set(v.actions.map(a => a?.id)).size === v.actions.length, 'actions');
-  for (const a of v.actions) {
-    requireData(object(a) && ['check','fold','call','bet','raise'].includes(a.kind) && typeof a.allIn === 'boolean', 'action kind');
-    requireData(a.kind === 'bet' || a.kind === 'raise' ? integer(a.target) && a.target > 0 && a.id === `wager:${a.target}` : a.target === null && a.id === a.kind, 'action target');
-  }
+  validateActions(v.actions);
   requireData(Array.isArray(v.rows) && Array.isArray(v.chanceCards), 'missing rows/cards');
   if (s.phase === 'decision') {
     requireData(v.actions.length > 0 && v.chanceCards.length === 0 && v.terminalValueBb === null, 'decision contents');

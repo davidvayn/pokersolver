@@ -6,27 +6,80 @@ import { PokerCard } from '@/components/cards/PokerCard';
 import { cardToStr } from '@/lib/cards';
 import { StrategyView, colorForActions } from '@/components/solver/SolverResults';
 import { Select } from '@/components/ui/Select';
-import { PostflopStudy, studyBusy } from '@/lib/postflop/session';
+import { BETTING_MENUS, prepareBettingMenu, RIVER_MENU_REASON, type BettingMenu } from '@/lib/postflop/menus';
+import { previewGame } from '@/lib/postflop/preview';
+import { PostflopStudy, studyBusy, studySolvePending } from '@/lib/postflop/session';
 import { STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
-import { actionLabel, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
+import { actionLabel, configuredStudyGame, fastFlopExample, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
+import type { CoreSize, PostflopGameSpec, RiverOptions } from '@/lib/postflop/types';
 
 const control = 'min-h-11 w-full min-w-0 rounded border border-border bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const button = 'min-h-11 rounded border border-border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40';
 function Field({ name, value, onChange, id, invalid }: { name: string; value: string; onChange: (value: string) => void; id: string; invalid?: boolean }) {
   return <label className="grid min-w-0 gap-1 text-xs text-muted">{name}<input id={id} className={control} value={value} aria-invalid={invalid || undefined} aria-describedby={invalid ? 'study-error' : undefined} onChange={e => onChange(e.target.value)} /></label>;
 }
+function sizeList(sizes: CoreSize[], unitsPerBb: number): string {
+  return sizes.map(size => size.kind === 'pot' ? `${size.basisPoints / 100}%` : `to ${size.chips / unitsPerBb}bb`).join(', ') || 'none';
+}
+function EffectiveMenus({ game }: { game: PostflopGameSpec }) {
+  const { betting, unitsPerBb } = game;
+  const firstStreet = game.board.length - 3;
+  return <div className="space-y-2 text-xs">
+    <p className="font-semibold">Effective betting sizes</p>
+    <ul className="grid gap-2 md:grid-cols-3" aria-label="Effective betting sizes by street">
+      {betting.streets.slice(firstStreet).map(({ bets, raises }, index) => <li key={index} className="min-w-0 rounded border border-border p-2">
+        <p className="font-medium">{streetName(firstStreet + index + 3)}</p>
+        {([0, 1] as const).map(seat => <p key={seat} className="break-words text-muted">
+          {seat === 0 ? 'OOP' : 'IP'} bets {sizeList(bets[seat], unitsPerBb)} · regular raises {betting.maxRaises === 0 ? 'none' : sizeList(raises[seat], unitsPerBb)}
+        </p>)}
+      </li>)}
+    </ul>
+    <p className="text-muted">Minimum bet {betting.minBet / unitsPerBb}bb · {betting.maxRaises === null ? 'no configured raise limit' : `${betting.maxRaises} ${betting.maxRaises === 1 ? 'raise' : 'raises'} per street`} · effective all-in size {betting.includeAllIn ? 'included when legal' : 'not added'}. Wagers still follow minimums, reopening and effective caps.</p>
+  </div>;
+}
+
+type PreviewResult = Awaited<ReturnType<typeof previewGame>>;
+type PreviewReply = { game: PostflopGameSpec; options: RiverOptions } & ({ result: PreviewResult } | { error: string });
+
 export function RiverWorkspace() {
   const [study] = useState(() => new PostflopStudy());
   const state = useSyncExternalStore(study.subscribe, study.getSnapshot, study.getSnapshot);
-  const { draft, street, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
-  const busy = state.phase === 'solving';
+  const { draft, street, menu, menuNotice, options, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
+  const busy = studySolvePending(state);
   const viewPending = state.phase === 'navigating' || state.phase === 'restoring';
   const display = useMemo(() => state.display ? riverStrategy(state.display) : null, [state.display]);
   const [configOpen, setConfigOpen] = useState(true);
   const [customSize, setCustomSize] = useState('');
   const [cardEdit, setCardEdit] = useState<number | null>(null);
+  const [previewReply, setPreviewReply] = useState<PreviewReply | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const configured = useMemo(() => {
+    try { return configuredStudyGame(draft, street, menu); }
+    catch { return null; }
+  }, [draft, street, menu]);
+  const game = configured?.game;
+  const preview = previewReply && previewReply.game === game && previewReply.options === options ? previewReply : null;
+  const plan = preview && 'result' in preview ? preview.result : null;
+  const previewPending = !!game && !preview;
+  const menuOptions = BETTING_MENUS.map(option => {
+    if (option.value === 'original') return option;
+    const reason = configured ? prepareBettingMenu(configured.custom, option.value).reason : 'Complete the game inputs to choose this menu.';
+    return reason ? { ...option, disabled: true, description: reason } : option;
+  });
+  useEffect(() => {
+    if (!game || !configOpen || busy || preview) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await previewGame(game, options, controller.signal);
+        if (!controller.signal.aborted) setPreviewReply({ game, options, result });
+      } catch (error) {
+        if (!controller.signal.aborted) setPreviewReply({ game, options, error: error instanceof Error ? error.message : String(error) });
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [game, options, configOpen, busy, preview]);
   useEffect(() => () => study.dispose(), [study]);
   useEffect(() => { if (!snapshot) setCardEdit(null); }, [snapshot]);
   useEffect(() => {
@@ -43,7 +96,9 @@ export function RiverWorkspace() {
   function change<K extends keyof RiverDraft>(key: K, value: RiverDraft[K]) { study.edit({ [key]: value }); setCardEdit(null); if (key === 'board') setConfigOpen(true); }
   const field = (key: keyof RiverDraft, name: string) => <Field key={key} id={`study-${key}`} name={name} value={String(draft[key])} invalid={error?.field === key} onChange={v => study.edit({ [key]: v })} />;
   function solve(e: FormEvent) {
-    e.preventDefault(); setCardEdit(null); study.solve();
+    e.preventDefault();
+    if (previewPending || plan?.fits === false) return;
+    setCardEdit(null); study.solve(plan?.gameKey);
   }
   function navigate(next: string[]) { setCardEdit(null); study.navigate(next); }
   function focusField(key = error?.field) {
@@ -63,7 +118,19 @@ export function RiverWorkspace() {
     <div id="study-board" tabIndex={-1} className="solver-settings focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><div className="solver-board"><CardSlots label="Starting board" count={streetCards[street]} cards={draft.board} used={new Set(draft.board)} onChange={cards => change('board', cards)} size="xl" /></div></div>
     <form id="river-configuration" hidden={!configOpen} onSubmit={solve} className="space-y-4 rounded-lg border border-border bg-surface p-4">
       <Select label="Starting street" value={street} onChange={value => { study.setStreet(value as StudyStreet); setCardEdit(null); }} options={[{ value: 'river', label: 'River only' }, { value: 'turn', label: 'Turn through river (joint solve)' }, { value:'flop',label:'Flop through river (joint solve)' }]} />
-      {street === 'flop' && <div className="space-y-2 text-xs text-muted"><p>Complete flop trees can exceed the budget or take longer than ten seconds. No ranges or actions are silently removed.</p><button type="button" className={button} onClick={() => study.edit(flopExample(), 'flop', { memoryBudgetBytes: 1073741824 })}>Load 10bb-stack flop example · 1GiB budget</button><p>The example replaces ranges, board, pot, stacks and sizing grids. Your accuracy target is kept.</p></div>}
+      {street === 'flop' && <div className="space-y-2 text-xs text-muted">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => study.edit(flopExample(), 'flop', { memoryBudgetBytes: 1073741824 }, 'original')}>Load 10bb-stack flop example · 1GiB budget</button>
+          <button type="button" className={button} onClick={() => study.edit(fastFlopExample(), 'flop', { memoryBudgetBytes: 1073741824 }, 'raise')}>Load 13bb pot-raise example · 3 weighted combos per seat</button>
+        </div>
+        <p>Examples replace the board, ranges, pot, stacks and sizes and set a 1 GiB budget. Your accuracy target is kept.</p>
+      </div>}
+      <div className="space-y-1">
+        <Select label="Betting menu" value={menu} options={menuOptions} onChange={value => { study.setMenu(value as BettingMenu); setCardEdit(null); }} />
+        <p className="text-xs text-muted">{menu === 'original' ? 'Custom uses the sizes entered below. Smaller menus keep the cards, ranges and current wagers and limit later betting choices.' : 'NashConv covers only the sizes shown below. Omitted bets may matter, especially with deep stacks. Choose Custom to restore the sizes you entered.'}</p>
+        {street === 'river' && !menuNotice && <p className="text-xs text-muted">{RIVER_MENU_REASON}</p>}
+        {menuNotice && <p role="status" className="text-xs text-muted">{menuNotice}</p>}
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         {(['oop', 'ip'] as const).map(p => <label key={p} className="grid min-w-0 gap-1 text-xs text-muted">{p.toUpperCase()} weighted range<textarea id={`study-${p}Range`} className={`${control} min-h-24 font-mono`} value={draft[`${p}Range`]} aria-invalid={error?.field === `${p}Range` || undefined} aria-describedby={error?.field === `${p}Range` ? 'study-error' : undefined} onChange={e => change(`${p}Range`, e.target.value)} spellCheck={false} /></label>)}
       </div>
@@ -98,24 +165,32 @@ export function RiverWorkspace() {
         <Select label="Solve quality · NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={STUDY_QUALITY_PRESETS} />
         <Select label="Explicit working-memory budget" value={String(state.options.memoryBudgetBytes)} onChange={value => study.edit({}, street, { memoryBudgetBytes: Number(value) })} options={[{ value: '268435456', label: '256 MiB' }, { value: '536870912', label: '512 MiB (default)' }, { value: '1073741824', label: '1 GiB' }, { value: '2147483648', label: '2 GiB · above the 2GB soft goal' }]} />
       </div>
-      <p className="text-xs text-muted">Quick study stops at a looser measured NashConv (2% of the starting pot) to reduce waiting. Standard keeps the original 0.5% target. Both solve the same complete game; lower targets take longer. The attained error is shown with the result, not a claim about full-hand exploitability.</p>
-      <p className="text-xs text-muted">Precision 0.001bb. All legal future cards and configured actions are solved together. Large trees may exceed the budget; nothing is silently pruned. No trained depth, neural model or database is used by this study.</p>
-      <button type="submit" className={`${button} bg-accent text-accent-fg`} disabled={studyBusy(state)}>Solve {street === 'flop' ? 'flop + turn + river' : street === 'turn' ? 'turn + river' : 'river'} game</button>
+      <p className="text-xs text-muted">Quick stops at 2% NashConv and Standard at 0.5%. The selected target applies to the effective game below. All legal future cards are included.</p>
+      {game && <EffectiveMenus game={game} />}
+      <div aria-label="Solve preview" role="status" aria-atomic="true" className="space-y-1 rounded border border-border p-2 text-xs text-muted">
+        {previewPending ? <p>Checking legal starting actions and estimating working memory…</p> : plan && game ? <>
+          <p>Legal starting actions ({game.toAct === 0 ? 'OOP' : 'IP'}) · {plan.rootActions.map(action => actionLabel(action, game.unitsPerBb, game)).join(' · ')}</p>
+          <p>Estimated peak working memory {(plan.estimatedPeakBytes / 1048576).toLocaleString('en-US', { maximumFractionDigits: 1 })} MiB · budget {(options.memoryBudgetBytes / 1048576).toLocaleString('en-US', { maximumFractionDigits: 1 })} MiB · NashConv target {(options.targetPotFraction * 100).toLocaleString('en-US')}% of starting pot.</p>
+          {plan.fits === false && <p className="font-medium text-fg">The configured tree exceeds the selected budget. Choose a smaller betting menu where available, edit the sizes or explicitly raise the budget.</p>}
+        </> : preview && 'error' in preview ? <p>Estimate unavailable. {preview.error} {/^(?:tree-limit|memory-budget):/.test(preview.error) ? 'Choose a smaller betting menu where available, edit the sizes or review the budget.' : 'Review the configuration or try solving to see any input or resource error.'}</p> : <p>Complete the game inputs to preview legal actions and working memory.</p>}
+      </div>
+      <button type="submit" className={`${button} bg-accent text-accent-fg`} disabled={studyBusy(state) || previewPending || plan?.fits === false}>Solve {street === 'flop' ? 'flop + turn + river' : street === 'turn' ? 'turn + river' : 'river'} game</button>
     </form>
     <div className="flex flex-wrap items-center gap-3">
       <p ref={statusRef} tabIndex={-1} role="status" aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 text-sm focus:outline-none">{status}</p>
-      {busy && <button className={button} onClick={() => study.cancel()}>Cancel solve</button>}
+      {busy && <button className={button} onClick={() => { study.cancel(); setConfigOpen(true); }}>Cancel solve</button>}
     </div>
-    {busy && overrun && <p role="status" className="text-sm text-muted">Solver is taking longer than usual. Solving continues at the requested quality; you can cancel at any time.</p>}
+    {busy && overrun && <p role="status" className="text-sm text-muted">Solver is taking longer than usual. {state.phase === 'restoring' ? 'Checking the retained line under the qualified strategy.' : 'Solving continues at the requested quality.'} You can cancel at any time.</p>}
     {error && <div ref={errorRef} tabIndex={-1} role="alert" id="study-error" className="space-y-2 rounded border border-border bg-surface p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><p className="break-words">{error.message}</p><div className="flex flex-wrap gap-2">
       {error.field && <button type="button" className={button} onClick={() => focusField()}>Go to affected field</button>}
       {/^root:/.test(error.message) && <button type="button" className={button} onClick={() => focusField('lastFullRaise')}>Review current betting state</button>}
-      {(error.scope === 'solve' || error.scope === 'line') && <button type="button" className={button} disabled={studyBusy(state)} onClick={() => study.retry()}>{error.scope === 'line' ? 'Retry line' : 'Retry solve'}</button>}
+      {(error.scope === 'solve' || error.scope === 'line') && <button type="button" className={button} disabled={studyBusy(state) || error.scope === 'solve' && (previewPending || plan?.fits === false)} onClick={() => study.retry(plan?.gameKey)}>{error.scope === 'line' ? 'Retry line' : 'Retry solve'}</button>}
       <button type="button" className={button} onClick={() => setConfigOpen(true)}>Review configuration</button>
       </div><p className="text-xs text-muted">Your inputs and retained line are kept. Memory refusals require an explicit budget or tree adjustment; Retry never changes the requested quality or inputs.</p></div>}
     {notice && <p data-study-notice className="text-sm text-muted">{notice}</p>}
     {quality && <div className="space-y-2 rounded-lg border border-border bg-surface p-3 text-xs" data-river-quality>
-      <p className="font-semibold">Qualified for this configured {street === 'river' ? 'river' : `${street}-through-river`} game · NashConv {quality.nashConvBb.toFixed(5)}bb ({(quality.attainedPotFraction * 100).toFixed(3)}% of starting pot), target ≤{quality.requestedTargetBb.toFixed(5)}bb</p>
+      <p className="font-semibold">Qualified for this configured {street === 'river' ? 'river' : `${street}-through-river`} game · {BETTING_MENUS.find(item => item.value === menu)?.label} · NashConv {quality.nashConvBb.toFixed(5)}bb ({(quality.attainedPotFraction * 100).toFixed(3)}% of starting pot), target ≤{quality.requestedTargetBb.toFixed(5)}bb</p>
+      {menu !== 'original' && <p>Gains from using omitted bet sizes remain unmeasured for this study.</p>}
       <details><summary className="min-h-11 cursor-pointer">Quality, runtime and assumptions</summary>
         <p>Response gains OOP / IP: {quality.responseGainBb.map(v => v.toFixed(5)).join(' / ')}bb. Exploitability = NashConv / 2: {quality.exploitabilityBb.toFixed(5)}bb per configured spot, not full-game bb/hand.</p>
         <p>{iterations.toLocaleString()} updates · {runtime?.clientElapsedMs === undefined ? 'Waiting for the first usable result frame' : `${(runtime.clientElapsedMs / 1000).toFixed(2)}s form submission to first usable result frame`}; {((runtime?.elapsedMs ?? 0) / 1000).toFixed(2)}s inside worker including asset initialization, preparation, training, qualification and first view. Projection {(snapshot!.estimatedPeakBytes / 1048576).toFixed(1)} MiB; peak allocator requests {((runtime?.allocatorPeakBytes ?? 0) / 1048576).toFixed(1)} MiB; WASM linear memory {((runtime?.wasmMemoryBytes ?? 0) / 1048576).toFixed(1)} MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.</p>
@@ -140,7 +215,7 @@ export function RiverWorkspace() {
       {view?.terminalValueBb && <p className="text-sm">Terminal expected incremental EV: OOP {view.terminalValueBb[0].toFixed(4)}bb · IP {view.terminalValueBb[1].toFixed(4)}bb. The completed line remains available above.</p>}
       {view?.state.phase === 'decision' && <details className="rounded border border-border p-3"><summary className="min-h-11 cursor-pointer text-sm">Add a modeled size · requires a new solve</summary><form className="space-y-2" onSubmit={e => { e.preventDefault(); if (study.addSize(customSize)) { setCustomSize(''); setConfigOpen(true); } }}>
         <Field id="study-customSize" name={`Add ${view.state.toAct === 0 ? 'OOP' : 'IP'} ${Math.max(...view.state.streetBets) > view.state.streetBets[view.state.toAct!] ? 'raise' : 'bet'} size for this street`} value={customSize} invalid={error?.field === 'customSize'} onChange={setCustomSize} />
-        <button type="submit" className={button} disabled={viewPending}>Add size to revised game</button><p className="text-xs text-muted">One size, e.g. 66% or 8bb. Percent raises use the pot after calling; bb sizes are street-local wager-to targets. This invalidates the old result and requires a fresh solve; an off-tree action has no frequency under the old policy. Effective caps and minimums still apply.</p>
+        <button type="submit" className={button} disabled={viewPending}>{menu === 'original' ? 'Add size to revised game' : 'Switch to Custom and add size'}</button><p className="text-xs text-muted">{menu !== 'original' && 'This edits your Custom sizes and switches away from the smaller menu. '}One size, e.g. 66% or 8bb. Percent raises use the pot after calling; bb sizes are street-local wager-to targets. This invalidates the old result and requires a fresh solve; an off-tree action has no frequency under the old policy. Effective caps and minimums still apply.</p>
       </form></details>}
     </section>}
     {display && view?.state.phase !== 'decision' && <p className="text-xs text-muted">Retained strategy: {display.title}. Combo blockers and values below refer to that decision’s board: {state.display!.state.board.map(cardToStr).join(' ')}.</p>}

@@ -17,11 +17,14 @@ export function decodeSolverPlan(raw: string, lanes: ComputeLanes): SolverPlan {
   if (reply?.ok === false && typeof reply.error?.code === 'string' && typeof reply.error.message === 'string') {
     throw new Error(`${reply.error.code}: ${reply.error.message}`);
   }
-  const plan = reply?.result;
-  if (reply?.ok !== true || plan?.schemaVersion !== 1 || typeof plan.gameKey !== 'string' || !/^[a-f0-9]{64}$/.test(plan.gameKey)
+  return validateSolverPlan(reply?.ok === true ? reply.result : undefined, lanes);
+}
+
+export function validateSolverPlan(plan: SolverPlan | undefined, lanes: ComputeLanes): SolverPlan {
+  if (![0, 4, 8].includes(lanes) || plan?.schemaVersion !== 1 || typeof plan.gameKey !== 'string' || !/^[a-f0-9]{64}$/.test(plan.gameKey)
     || plan.workerThreads !== lanes || typeof plan.fits !== 'boolean'
-    || !['estimatedPeakBytes', 'memoryBudgetBytes', 'comboActionCellsUpperBound', 'publicNodesUpperBound', 'maximumPrivateRows']
-      .every(key => Number.isSafeInteger(plan[key]) && plan[key] >= 0)
+    || ![plan.estimatedPeakBytes, plan.memoryBudgetBytes, plan.comboActionCellsUpperBound, plan.publicNodesUpperBound, plan.maximumPrivateRows]
+      .every(value => Number.isSafeInteger(value) && value >= 0)
     || plan.memoryBudgetBytes < 16_777_216 || plan.memoryBudgetBytes > 4_000_000_000
     || plan.estimatedPeakBytes === 0 || plan.publicNodesUpperBound === 0
     || plan.maximumPrivateRows < 1 || plan.maximumPrivateRows > 1326

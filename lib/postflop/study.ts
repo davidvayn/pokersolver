@@ -1,5 +1,6 @@
 import { cardToStr, comboKey, parseCard, parseRange } from '@/lib/cards';
 import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/strategy';
+import { prepareBettingMenu, type BettingMenu } from './menus';
 import type { CoreAction, CoreSize, CoreState, PostflopGameSpec, RiverView } from './types';
 
 export interface RiverDraft {
@@ -25,6 +26,15 @@ export function streetName(boardLength: number): string { return boardLength ===
 export function flopExample(): RiverDraft {
   return { ...initialRiverDraft, board: initialRiverDraft.board.slice(0,3), pot:'10',oopStack:'10',ipStack:'10',
     flopOopBet:'50%',flopIpBet:'50%',turnOopBet:'50%',turnIpBet:'50%',oopBet:'50%',ipBet:'50%',maxRaises:'1' };
+}
+export function fastFlopExample(): RiverDraft {
+  // A 1.98bb open permits a raise to 11.94bb and a distinct 13bb shove.
+  // Only the explicit example button loads these teaching ranges.
+  return {
+    ...flopExample(), pot: '6', oopStack: '13', ipStack: '13',
+    oopRange: 'AhKh,9s9c:0.5,6s5s:0.2', ipRange: 'AhQh:0.4,KhKd,JsTs:0.75',
+    flopOopBet: '33%,75%,125%', flopIpBet: '33%,75%,125%',
+  };
 }
 export function pathEventLabel(path: string[], index: number, rootCards: number): string {
   const id=path[index];
@@ -72,19 +82,22 @@ export function exactRange(text: string): PostflopGameSpec['ranges'][0] {
 function sizes(text: string): CoreSize[] {
   const tokens = text.trim() ? text.split(',').map(s => s.trim()) : [];
   if (tokens.length > 3) throw new Error('The editor supports up to three regular sizes per grid, plus all-in');
-  return tokens.map(token => {
+  const parsed = tokens.map(token => {
     if (/^\d+(?:\.\d{1,2})?%$/.test(token)) {
       const basisPoints = Math.round(Number(token.slice(0, -1)) * 100);
-      if (!Number.isSafeInteger(basisPoints) || basisPoints <= 0) throw new Error('Pot sizes must be positive and within safe precision');
-      return { kind: 'pot', basisPoints };
+      if (!Number.isSafeInteger(basisPoints) || basisPoints <= 0 || basisPoints > 1_000_000) throw new Error('Use a positive pot size up to 10,000%');
+      return { kind: 'pot', basisPoints } as const;
     }
     if (/^\d+(?:\.\d{1,3})?bb$/.test(token)) {
       const amount = chips(token.slice(0, -2), 'Fixed raise-to');
       if (amount === 0) throw new Error('Fixed sizes must be positive');
-      return { kind: 'to', chips: amount };
+      return { kind: 'to', chips: amount } as const;
     }
     throw new Error(`Invalid size ${token}: use 75% or a street-local target such as 8bb`);
   });
+  const unique = new Set(parsed.map(size => size.kind === 'pot' ? `pot:${size.basisPoints}` : `to:${size.chips}`));
+  if (unique.size !== parsed.length) throw new Error('Each regular size must be configured once');
+  return parsed;
 }
 export function riverGame(draft: RiverDraft): PostflopGameSpec {
   if (![3, 4, 5].includes(draft.board.length) || new Set(draft.board).size !== draft.board.length || draft.board.some(c => !Number.isInteger(c) || c < 0 || c > 51)) throw new StudyInputError('board', 'Select three unique flop cards, four turn cards or five river cards');
@@ -111,6 +124,13 @@ export function riverGame(draft: RiverDraft): PostflopGameSpec {
     betting: { minBet, maxRaises: draft.maxRaises.trim() === '' ? null : Number(draft.maxRaises), includeAllIn: draft.allIn,
       streets: [draft.board.length === 3 ? grid(['flopOopBet','flopIpBet','flopOopRaise','flopIpRaise']) : river(), draft.board.length <= 4 ? grid(['turnOopBet','turnIpBet','turnOopRaise','turnIpRaise']) : river(), river()] }, payoff: { kind: 'rake-free' } };
 }
+export function configuredStudyGame(draft: RiverDraft, street: StudyStreet, menu: BettingMenu) {
+  if (draft.board.length !== streetCards[street]) {
+    throw new StudyInputError('board', `Select ${streetCards[street]} ${street} board cards`);
+  }
+  const custom = riverGame(draft);
+  return { custom, ...prepareBettingMenu(custom, menu) };
+}
 /** Adds configuration, not an action to the old policy. A new solve is required. */
 export function addStudySize(draft: RiverDraft, view: RiverView, text: string): Partial<RiverDraft> {
   if (view.state.phase !== 'decision' || view.state.toAct === null) throw new Error('Choose a decision before adding a size');
@@ -125,7 +145,7 @@ export function addStudySize(draft: RiverDraft, view: RiverView, text: string): 
   if (current.length >= 3) throw new Error('This grid already has three regular sizes. Edit or replace one in Configure game');
   return { [key]: [String(draft[key]).trim(), text.trim()].filter(Boolean).join(',') };
 }
-export function actionLabel(action: CoreAction, units = 1000, state?: CoreState): string {
+export function actionLabel(action: CoreAction, units = 1000, state?: Pick<CoreState, 'streetBets' | 'stacks' | 'toAct'>): string {
   const amount = (value: number) => (value / units).toLocaleString('en-US', { maximumFractionDigits: 3 });
   if (action.target !== null) return `${action.allIn ? 'All-in' : action.kind === 'raise' ? 'Raise to' : 'Bet to'} ${amount(action.target)}bb`;
   if (action.kind === 'call' && state?.toAct !== null && state?.toAct !== undefined) return `Call ${amount(Math.min(Math.max(...state.streetBets) - state.streetBets[state.toAct], state.stacks[state.toAct]))}bb`;
