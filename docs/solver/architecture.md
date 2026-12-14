@@ -1,6 +1,6 @@
 # Current architecture and runtime
 
-Last reconciled with the checked-in code: 2026-12-12. This describes what exists;
+Last reconciled with the checked-in code: 2026-12-13. This describes what exists;
 the [general postflop plan](general-postflop-implementation-plan.md) describes
 future work. The complete-postflop solver and study workflow are browser-local;
 M6 reuses traversal/qualification work and exact frozen views. Its
@@ -23,6 +23,13 @@ from this setting.
 The [2026-12-08 timing receipt](../../data/postflop/interactive-speed-2026-12-08.json)
 records the measured trade-off and retains all 24 input cases, including refusals
 and the remaining slow monotone turn.
+
+The [betting menu study](fast-postflop-2026-12-13.md) adds three opt-in
+action trees independent of quality. Custom remains the default. A disposable
+worker previews the legal opening actions and planned working memory. Editing
+the tree invalidates the strategy. Qualification also retains up to 512 KiB
+of immediate decision action values for the frozen policy. Chance arrivals
+and deeper uncached decisions still use the full view evaluator.
 
 The [exact execution follow-up](../../data/postflop/exact-speed-reconstruction-2026-12-08.json)
 adds structural-zero blocker proofs and reuse of root action EVs from the same
