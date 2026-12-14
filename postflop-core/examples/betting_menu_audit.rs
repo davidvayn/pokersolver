@@ -41,6 +41,8 @@ struct Case {
     diagnostics: Vec<Diagnostic>,
     #[serde(default = "default_updates")]
     max_updates: u32,
+    #[serde(default)]
+    fixed_updates: bool,
 }
 
 #[derive(Deserialize)]
@@ -93,7 +95,13 @@ impl From<postflop_core::CoreError> for Unmeasured {
 
 type Outcome = Result<Solved, Unmeasured>;
 
-fn solve(game: GameSpec, validated: &ValidatedGame, target: f64, max_updates: u32) -> Outcome {
+fn solve(
+    game: GameSpec,
+    validated: &ValidatedGame,
+    target: f64,
+    max_updates: u32,
+    fixed_updates: bool,
+) -> Outcome {
     let options = SolveOptions {
         target_pot_fraction: target,
         memory_budget_bytes: AUDIT_MEMORY_BYTES,
@@ -124,7 +132,11 @@ fn solve(game: GameSpec, validated: &ValidatedGame, target: f64, max_updates: u3
     allocation::reset_peak();
     let time = Instant::now();
     let mut solver = RiverSolve::new(game, options)?;
-    let mut next_check = 16.min(max_updates);
+    let mut next_check = if fixed_updates {
+        max_updates
+    } else {
+        16.min(max_updates)
+    };
     let snapshot = loop {
         while solver.iterations() < next_check {
             solver.step((next_check - solver.iterations()).min(64))?;
@@ -346,9 +358,15 @@ fn run_case(case: Case, target: f64) -> Result<Value, String> {
     for menu in MENUS {
         let spec = &case.games[menu];
         let checked = validate_game(&base, spec)?;
-        let result = cache
-            .entry(checked.key.clone())
-            .or_insert_with(|| solve(spec.clone(), &checked, target, case.max_updates));
+        let result = cache.entry(checked.key.clone()).or_insert_with(|| {
+            solve(
+                spec.clone(),
+                &checked,
+                target,
+                case.max_updates,
+                case.fixed_updates,
+            )
+        });
         within.insert(menu, solve_report(result));
         keys.insert(menu, checked.key);
     }
@@ -356,9 +374,15 @@ fn run_case(case: Case, target: f64) -> Result<Value, String> {
     let expanded = common_game(&case.games);
     let expanded_validation = validate_game(&base, &expanded);
     if let Ok(checked) = &expanded_validation {
-        cache
-            .entry(checked.key.clone())
-            .or_insert_with(|| solve(expanded, checked, target, case.max_updates));
+        cache.entry(checked.key.clone()).or_insert_with(|| {
+            solve(
+                expanded,
+                checked,
+                target,
+                case.max_updates,
+                case.fixed_updates,
+            )
+        });
     }
     let common_report = match &expanded_validation {
         Ok(game) => solve_report(&cache[&game.key]),
@@ -399,9 +423,15 @@ fn run_case(case: Case, target: f64) -> Result<Value, String> {
                 continue;
             }
         };
-        cache
-            .entry(checked.key.clone())
-            .or_insert_with(|| solve(diag.game, &checked, target, case.max_updates));
+        cache.entry(checked.key.clone()).or_insert_with(|| {
+            solve(
+                diag.game,
+                &checked,
+                target,
+                case.max_updates,
+                case.fixed_updates,
+            )
+        });
         let control = &cache[&checked.key];
         let candidate = &cache[candidate_key];
         let attacked = compare(&checked, control, candidate);
@@ -446,7 +476,7 @@ fn run_case(case: Case, target: f64) -> Result<Value, String> {
     }
     ranking.sort_by(|a, b| b.0.total_cmp(&a.0));
     Ok(json!({
-        "id":case.id, "family":case.family, "split":case.split, "maxUpdates":case.max_updates,
+        "id":case.id, "family":case.family, "split":case.split, "maxUpdates":case.max_updates,"fixedUpdates":case.fixed_updates,
         "board":base.spec.board, "startingStacksBb":base.spec.stacks.map(|s| s as f64 / f64::from(base.spec.units_per_bb)),
         "rangeRows":base.spec.ranges.each_ref().map(Vec::len),
         "withinMenus":within,
@@ -492,7 +522,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "checkCall":"At histories absent from the candidate, both seats check if legal and call otherwise. Original rows remain fixed. This legal sensitivity policy is a diagnostic, not an estimate of human response.",
             "restrictedResponse":"With the same fixed extended policy pair, restrict each deviator to candidate actions at shared histories, then allow the full declared larger menu. Paired output reports the increase per seat.",
             "singleSizeDiagnostics":"The stated restored size is the only proposed addition per diagnostic tree. These restricted attacks do not bound full-game gains. Common-tree ranking uses the predeclared larger-control extension, and reports time and bytes separately.",
-            "timeAndMemory":"Native serial construction, training and qualification through first checked 16-doubling checkpoint or case cap. Excludes planning preflight, dump, independent evaluation, startup and I/O. Native allocator-requested peak is incremental over live bytes before construction and excludes later audit work. No browser timing or RSS.",
+            "timeAndMemory":"Native serial construction, training and qualification through first qualifying 16-doubling checkpoint or case cap. With fixedUpdates, check only at the cap. Excludes planning preflight, dump, independent evaluation, startup and I/O. Native allocator-requested peak is incremental over live bytes before construction and excludes later audit work. No browser timing or RSS.",
             "limits":{"publicNodesUpper":MAX_PUBLIC_NODES, "privatePairNodesUpper":MAX_PAIR_NODE_BOUND, "solverBytes":AUDIT_MEMORY_BYTES},
             "cases":cases,
         }))?

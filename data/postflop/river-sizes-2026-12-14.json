@@ -1,0 +1,2856 @@
+{
+  "schema": "deep-turn-river-restorations-v1",
+  "date": "2026-12-14",
+  "nativeSha256": "83f00a1fb06af166744caa48bc8995426a65b68705ff9894f8c6b6bc6132abd3",
+  "design": "Exact 3x3 weighted deals. Compare 33% bet, 125% bet, and pot raise separately on the river for both players. Identical common control per board and stopping schedule. Additional NashConv screens use larger-control rows. Fixed uses 512 updates. Fixed-2048 is a follow-up after a missed control, both use Standard limits and preserve misses.",
+  "groups": [
+    {
+      "name": "quick",
+      "target": 0.02,
+      "id": "monotone-reference",
+      "split": "reference",
+      "board": [
+        22,
+        38,
+        50,
+        1
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "653c860b2ac755c25b44f0e98401762c369a8d51f3f5e2ca659da1b5bcc0933d",
+          "ownNashConvPct": 1.2188192895721217,
+          "expandedNashConvPct": 6.081715872462312,
+          "expandedGainsBb": [
+            0.4901880226333013,
+            0.11798356461292991
+          ],
+          "addedNashConvPct": 4.8628965828901904,
+          "passiveAddedPct": 440.40098223220247,
+          "solveMs": 29.280208,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "193d98b94090233bcd16f650100a63bfe4207a54801f84f60dc41d1f24cb8248",
+          "ownNashConvPct": 1.3344109186088815,
+          "expandedNashConvPct": 2.8581938767602066,
+          "expandedGainsBb": [
+            0.2384941962814997,
+            0.04732519139452096
+          ],
+          "addedNashConvPct": 1.5237829581513251,
+          "passiveAddedPct": 622.8695681985422,
+          "isolatedAttackAddedPct": 4.517507404575438,
+          "reductionOnCommonTreeBb": 0.32235219957021055,
+          "solveMs": 90.392334,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "d022a4efc9047fc6f6b8b6a2e6f30d896c5b248019e0c90da5cb16dc4b3760ba",
+          "ownNashConvPct": 1.6320489448257505,
+          "expandedNashConvPct": 6.7281286307457036,
+          "expandedGainsBb": [
+            0.5415834443856617,
+            0.1312294186889087
+          ],
+          "addedNashConvPct": 5.096079685919954,
+          "passiveAddedPct": 401.70135434639604,
+          "isolatedAttackAddedPct": 0.05086062725113916,
+          "reductionOnCommonTreeBb": -0.06464127582833923,
+          "solveMs": 44.877417,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "70a90016f9f6437ee1b4e2a706e2a5642dbe1ca3b21cc79a62eb61d6ceb81de2",
+          "ownNashConvPct": 1.3588013050161507,
+          "expandedNashConvPct": 6.172421950753271,
+          "expandedGainsBb": [
+            0.4992049185472984,
+            0.11803727652802865
+          ],
+          "addedNashConvPct": 4.81362064573712,
+          "passiveAddedPct": 494.03014235011005,
+          "isolatedAttackAddedPct": 0.0008963575909781696,
+          "reductionOnCommonTreeBb": -0.009070607829095856,
+          "solveMs": 39.683542,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "ce229329cf3e69468800460b3174638b443e0570ffcf6378b9f7b1d352cb8dc1",
+          "ownNashConvPct": 1.5966869978463194,
+          "expandedNashConvPct": 7.267029982447847,
+          "expandedGainsBb": [
+            0.6322998921292715,
+            0.09440310611551306
+          ],
+          "addedNashConvPct": 5.670342984601526,
+          "passiveAddedPct": 138.13896484263825,
+          "solveMs": 47.500708,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "52a497d2272281cb687749f3c5805d279a3d2c9cafa10af171d2a85437f01228",
+          "ownNashConvPct": 0.8427624715446269,
+          "expandedNashConvPct": 8.770748084608266,
+          "expandedGainsBb": [
+            0.8311352324248782,
+            0.04593957603594845
+          ],
+          "addedNashConvPct": 7.927985613063639,
+          "passiveAddedPct": 246.4305685511647,
+          "isolatedAttackAddedPct": 5.361905744826014,
+          "reductionOnCommonTreeBb": -0.15037181021604207,
+          "solveMs": 137.088875,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "595b1a6c76d2c697f5a82aeaec339829b089a7785ffba47611969bec12a25755",
+          "ownNashConvPct": 1.794852387617878,
+          "expandedNashConvPct": 7.041529855395008,
+          "expandedGainsBb": [
+            0.6108283694412293,
+            0.09332461609827147
+          ],
+          "addedNashConvPct": 5.24667746777713,
+          "passiveAddedPct": 77.59682497924734,
+          "isolatedAttackAddedPct": 0.13245350479142104,
+          "reductionOnCommonTreeBb": 0.022550012705283784,
+          "solveMs": 75.808166,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "8debda87b4c214ad66194e060d1e88aa5f8acfa324f7839e0a7ea47e1ec44c16",
+          "ownNashConvPct": 1.569690620764983,
+          "expandedNashConvPct": 6.074223083133128,
+          "expandedGainsBb": [
+            0.5061978680365042,
+            0.10122444027680855
+          ],
+          "addedNashConvPct": 4.504532462368145,
+          "passiveAddedPct": 125.68318710842627,
+          "isolatedAttackAddedPct": 0.0028896433598912807,
+          "reductionOnCommonTreeBb": 0.11928068993147178,
+          "solveMs": 61.561291999999995,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "quick",
+      "target": 0.02,
+      "id": "spades",
+      "split": "held-out",
+      "board": [
+        19,
+        39,
+        51,
+        0
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "1ce9b7ef867d0c57bea366b1f83653c45d30019fa1bf7d0857aee879d59bd8c1",
+          "ownNashConvPct": 0.4036274373830048,
+          "expandedNashConvPct": 5.27483910214998,
+          "expandedGainsBb": [
+            0.02190044898775164,
+            0.5055834612272463
+          ],
+          "addedNashConvPct": 4.8712116647669745,
+          "passiveAddedPct": 1606.0655969405625,
+          "solveMs": 12.628,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "6728c4126471b8fac5676fc2987637b70f67d076e5702796bfbbe6de32beaf6e",
+          "ownNashConvPct": 1.1869744436908267,
+          "expandedNashConvPct": 2.226634082516232,
+          "expandedGainsBb": [
+            0.09606032996318678,
+            0.12660307828843642
+          ],
+          "addedNashConvPct": 1.0396596388254054,
+          "passiveAddedPct": 1605.8274193731154,
+          "isolatedAttackAddedPct": 0.0018797091796685095,
+          "reductionOnCommonTreeBb": 0.30482050196337473,
+          "solveMs": 18.907125,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "51e74188974ae111ef9cff006d2a4b2b720d9120a4a3c21d0fc5bcaf5fce3438",
+          "ownNashConvPct": 0.8518621452393319,
+          "expandedNashConvPct": 2.7657901510400307,
+          "expandedGainsBb": [
+            0.06754672211272685,
+            0.20903229299127624
+          ],
+          "addedNashConvPct": 1.9139280058006993,
+          "passiveAddedPct": 1605.7418195149294,
+          "isolatedAttackAddedPct": 0.007188411792249383,
+          "reductionOnCommonTreeBb": 0.2509048951109949,
+          "solveMs": 19.831708,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "29e908cc7ca809e8ebd073c5b585d55eb06d83d1b7a8714cbf6a9455740abb89",
+          "ownNashConvPct": 0.4433783968847056,
+          "expandedNashConvPct": 0.9201991448060474,
+          "expandedGainsBb": [
+            0.02673700973878387,
+            0.06528290474182086
+          ],
+          "addedNashConvPct": 0.4768207479213416,
+          "passiveAddedPct": 1606.1440017081702,
+          "isolatedAttackAddedPct": 0.0020424440459976267,
+          "reductionOnCommonTreeBb": 0.4354639957343932,
+          "solveMs": 15.359207999999999,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "6275cb25ff43df51ab5f770cde99e80f78ccb8ac6aed23449615ae9c65aba3b0",
+          "ownNashConvPct": 0.4926123903054225,
+          "expandedNashConvPct": 6.936885208782432,
+          "expandedGainsBb": [
+            0.028311104625677208,
+            0.6653774162525661
+          ],
+          "addedNashConvPct": 6.44427281847701,
+          "passiveAddedPct": 1605.4924238709248,
+          "solveMs": 20.036958000000002,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "6eee422743dfec3ca3c10df1f982bc010ab255713020675ea23602e97753f685",
+          "ownNashConvPct": 1.043100704366651,
+          "expandedNashConvPct": 9.492791171387463,
+          "expandedGainsBb": [
+            0.07373587179174626,
+            0.875543245347
+          ],
+          "addedNashConvPct": 8.449690467020812,
+          "passiveAddedPct": 1604.773149472647,
+          "isolatedAttackAddedPct": 0.3079939163634471,
+          "reductionOnCommonTreeBb": -0.25559059626050296,
+          "solveMs": 32.365041,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "36510651b30eaf481852a9cfb7f9d793042e5c2bc63a86579f6f5477c13f327a",
+          "ownNashConvPct": 0.7500982853203059,
+          "expandedNashConvPct": 2.3340582607239115,
+          "expandedGainsBb": [
+            0.0968746598473559,
+            0.13653116622503525
+          ],
+          "addedNashConvPct": 1.5839599754036056,
+          "passiveAddedPct": 1604.8564592784428,
+          "isolatedAttackAddedPct": 0.2799121904416779,
+          "reductionOnCommonTreeBb": 0.46028269480585216,
+          "solveMs": 32.246167,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "fa6175731adc05e07f4b2e98487181e4cf1d37c187245898d5e0b7f1820730ba",
+          "ownNashConvPct": 0.43566306343899813,
+          "expandedNashConvPct": 8.66722695048006,
+          "expandedGainsBb": [
+            0.023002892091719594,
+            0.8437198029562865
+          ],
+          "addedNashConvPct": 8.231563887041062,
+          "passiveAddedPct": 1605.4178018834712,
+          "isolatedAttackAddedPct": 0.003051908420488303,
+          "reductionOnCommonTreeBb": -0.17303417416976274,
+          "solveMs": 24.650917,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "quick",
+      "target": 0.02,
+      "id": "clubs",
+      "split": "held-out",
+      "board": [
+        30,
+        36,
+        40,
+        4
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "8f2d42fc961aae79aefe76bf39d1a819b8247678a3db957cd8bb61f3b2cc20c6",
+          "ownNashConvPct": 1.3387286043569222,
+          "expandedNashConvPct": 1.7917894444517155,
+          "expandedGainsBb": [
+            0.07998618663906765,
+            0.06335696891706959
+          ],
+          "addedNashConvPct": 0.45306084009479314,
+          "passiveAddedPct": 118.89007507334264,
+          "solveMs": 13.1575,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "b7e9e350a175c78803a220a06e7bd0f6ab97863ec8e42c975b57a1b2484b5581",
+          "ownNashConvPct": 1.3071466721421046,
+          "expandedNashConvPct": 3.3563549101075165,
+          "expandedGainsBb": [
+            0.15766989299998002,
+            0.1108384998086213
+          ],
+          "addedNashConvPct": 2.049208237965412,
+          "passiveAddedPct": 116.2100742663447,
+          "isolatedAttackAddedPct": 0.15180330208157486,
+          "reductionOnCommonTreeBb": -0.1251652372524641,
+          "solveMs": 39.556167,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "69e5148d6e255863bbf0316925f91a086d95d0c3c11dfc276d29352012e83eb2",
+          "ownNashConvPct": 1.3365311941509193,
+          "expandedNashConvPct": 1.4927395999871254,
+          "expandedGainsBb": [
+            0.07491922389486749,
+            0.04449994410410253
+          ],
+          "addedNashConvPct": 0.156208405836206,
+          "passiveAddedPct": 59.471911890054564,
+          "isolatedAttackAddedPct": 0.2476516196078613,
+          "reductionOnCommonTreeBb": 0.023923987557167223,
+          "solveMs": 19.2945,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "9c949dc6ed9612853848483b13fd62b987467f80e8dfe221b024bb2fcbbb1aff",
+          "ownNashConvPct": 1.4916011120570778,
+          "expandedNashConvPct": 1.8749174311330856,
+          "expandedGainsBb": [
+            0.09346575114712774,
+            0.056527643343519104
+          ],
+          "addedNashConvPct": 0.38331631907600766,
+          "passiveAddedPct": 115.13585723855503,
+          "isolatedAttackAddedPct": 0.0713793202090314,
+          "reductionOnCommonTreeBb": -0.006650238934509611,
+          "solveMs": 17.459459,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "92863599baa8aa7e00a1b12751088f1dd228f4e37106217b10aad0c494164558",
+          "ownNashConvPct": 0.4885951824086494,
+          "expandedNashConvPct": 1.2999392300633283,
+          "expandedGainsBb": [
+            0.09413726765741082,
+            0.00985787074765545
+          ],
+          "addedNashConvPct": 0.8113440476546789,
+          "passiveAddedPct": 79.19472036506647,
+          "solveMs": 42.093292,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "52fb8e7dc57c9ef0338b406a7acb14b14b48268879620bccf0284fa7b9924b10",
+          "ownNashConvPct": 0.5662380735480903,
+          "expandedNashConvPct": 0.8849289912208042,
+          "expandedGainsBb": [
+            0.03915919763274367,
+            0.031635121664920655
+          ],
+          "addedNashConvPct": 0.3186909176727138,
+          "passiveAddedPct": 79.06161257467707,
+          "isolatedAttackAddedPct": 0.03955249471788115,
+          "reductionOnCommonTreeBb": 0.03320081910740194,
+          "solveMs": 56.956875,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "b87ca21716786132ff4e54f93311c5c4ce28813ab31f75ebbd720fa7c42aeac9",
+          "ownNashConvPct": 0.5042219918571064,
+          "expandedNashConvPct": 1.1038097018414685,
+          "expandedGainsBb": [
+            0.06831648336809604,
+            0.019988292779221442
+          ],
+          "addedNashConvPct": 0.5995877099843622,
+          "passiveAddedPct": 14.844874585867943,
+          "isolatedAttackAddedPct": 0.5223571542611936,
+          "reductionOnCommonTreeBb": 0.015690362257748794,
+          "solveMs": 69.56,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "59ef188f90388f20fa5b268e4b3436a8377556c03b4aacd484a1184992756098",
+          "ownNashConvPct": 0.5132917753066972,
+          "expandedNashConvPct": 1.385025246444792,
+          "expandedGainsBb": [
+            0.10232421302201189,
+            0.008477806693571482
+          ],
+          "addedNashConvPct": 0.871733471138095,
+          "passiveAddedPct": 78.89025138339744,
+          "isolatedAttackAddedPct": 0.0010041858699723002,
+          "reductionOnCommonTreeBb": -0.006806881310517099,
+          "solveMs": 47.937332999999995,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "quick",
+      "target": 0.02,
+      "id": "diamonds",
+      "split": "held-out",
+      "board": [
+        18,
+        33,
+        37,
+        13
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "06614e8f010797cc22ee6f17510f471f24dd64f3e145482317d0ebdd0aac4e0d",
+          "ownNashConvPct": 1.808047295503514,
+          "expandedNashConvPct": 15.142068891119115,
+          "expandedGainsBb": [
+            0.1536689823585231,
+            1.3605379067533883
+          ],
+          "addedNashConvPct": 13.3340215956156,
+          "passiveAddedPct": 282.5274021042466,
+          "solveMs": 29.484292,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "11dd2bbba626bac95da7e94276c20c2d7bf1d35ef7419a0b66aa7294512e9a15",
+          "ownNashConvPct": 1.7489578041390996,
+          "expandedNashConvPct": 17.00910663956147,
+          "expandedGainsBb": [
+            0.5036903271265398,
+            1.197220336829607
+          ],
+          "addedNashConvPct": 15.26014883542237,
+          "passiveAddedPct": 309.25079395208763,
+          "isolatedAttackAddedPct": 1.330952728779451,
+          "reductionOnCommonTreeBb": -0.1867037748442355,
+          "solveMs": 45.63079200000001,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "ca11102ef166cc48d6a6543d3b8a3415e5177661f8464aa96e4dd7a59fea35d6",
+          "ownNashConvPct": 0.7642926723616372,
+          "expandedNashConvPct": 17.062589674629635,
+          "expandedGainsBb": [
+            0.16906030458966192,
+            1.5371986628733014
+          ],
+          "addedNashConvPct": 16.298297002267994,
+          "passiveAddedPct": 245.90155121294492,
+          "isolatedAttackAddedPct": 0.4082806578417353,
+          "reductionOnCommonTreeBb": -0.19205207835105198,
+          "solveMs": 83.503208,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "799bee56246ad10c8fc07dd3feeed21cae71d05698348f8770d14d77cd5aeae5",
+          "ownNashConvPct": 1.9900483698012514,
+          "expandedNashConvPct": 14.802756909839744,
+          "expandedGainsBb": [
+            0.1627558370727904,
+            1.3175198539111839
+          ],
+          "addedNashConvPct": 12.812708540038491,
+          "passiveAddedPct": 287.50887012520747,
+          "isolatedAttackAddedPct": 0.000672442324354261,
+          "reductionOnCommonTreeBb": 0.0339311981279371,
+          "solveMs": 36.590458,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "60a2bbaf5b54c1b23371ce6b650b9c1d687387ca098309a2c8f59e6d48bba521",
+          "ownNashConvPct": 0.6670330968904814,
+          "expandedNashConvPct": 3.8939584431140473,
+          "expandedGainsBb": [
+            0.25947231185609887,
+            0.12992353245530586
+          ],
+          "addedNashConvPct": 3.226925346223566,
+          "passiveAddedPct": 111.46552136322039,
+          "solveMs": 97.3155,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "d6fbbd9aaa9e3c50f99e010f02ff1001cc18da1ceb2af667f82f076566d38a6e",
+          "ownNashConvPct": 0.8661113323699542,
+          "expandedNashConvPct": 2.623850598252042,
+          "expandedGainsBb": [
+            0.20725171127100772,
+            0.05513334855419649
+          ],
+          "addedNashConvPct": 1.7577392658820876,
+          "passiveAddedPct": 112.62201647239274,
+          "isolatedAttackAddedPct": 1.9166059698174265,
+          "reductionOnCommonTreeBb": 0.1270107844862005,
+          "solveMs": 145.971208,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "11344ceff7f17896f446ab6ff51fc888b050e9c95514e85284b8b1d1fd910535",
+          "ownNashConvPct": 0.6784844289461289,
+          "expandedNashConvPct": 3.601956229388597,
+          "expandedGainsBb": [
+            0.21456450838359942,
+            0.14563111455526023
+          ],
+          "addedNashConvPct": 2.9234718004424676,
+          "passiveAddedPct": 40.88526533922471,
+          "isolatedAttackAddedPct": 0.2732004831034107,
+          "reductionOnCommonTreeBb": 0.029200221372545077,
+          "solveMs": 142.78095800000003,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "0ade86c9cd0a17788814f57bce1ce96ddf467a5ac3242902247f78eb969cab43",
+          "ownNashConvPct": 0.6433097391351805,
+          "expandedNashConvPct": 3.101615108161133,
+          "expandedGainsBb": [
+            0.1868567325165813,
+            0.12330477829953201
+          ],
+          "addedNashConvPct": 2.4583053690259526,
+          "passiveAddedPct": 106.02948791487492,
+          "isolatedAttackAddedPct": 0.3387863562146065,
+          "reductionOnCommonTreeBb": 0.07923433349529141,
+          "solveMs": 107.53729200000001,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "standard",
+      "target": 0.005,
+      "id": "diamonds",
+      "split": "held-out",
+      "board": [
+        18,
+        33,
+        37,
+        13
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "06614e8f010797cc22ee6f17510f471f24dd64f3e145482317d0ebdd0aac4e0d",
+          "ownNashConvPct": 0.15001960264586556,
+          "expandedNashConvPct": 20.9906330500503,
+          "expandedGainsBb": [
+            0.613449292964729,
+            1.4856140120403007
+          ],
+          "addedNashConvPct": 20.840613447404433,
+          "passiveAddedPct": 296.09093760209413,
+          "solveMs": 105.178,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "11dd2bbba626bac95da7e94276c20c2d7bf1d35ef7419a0b66aa7294512e9a15",
+          "ownNashConvPct": 0.1513237031118697,
+          "expandedNashConvPct": 17.305598927651523,
+          "expandedGainsBb": [
+            0.33695449853694015,
+            1.3936053942282123
+          ],
+          "addedNashConvPct": 17.154275224539653,
+          "passiveAddedPct": 308.02498844614473,
+          "isolatedAttackAddedPct": 2.445134342126505,
+          "reductionOnCommonTreeBb": 0.36850341223987737,
+          "solveMs": 162.690458,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "ca11102ef166cc48d6a6543d3b8a3415e5177661f8464aa96e4dd7a59fea35d6",
+          "ownNashConvPct": 0.21228768873496007,
+          "expandedNashConvPct": 20.523145785889245,
+          "expandedGainsBb": [
+            0.5864964342286676,
+            1.465818144360257
+          ],
+          "addedNashConvPct": 20.310858097154288,
+          "passiveAddedPct": 245.76907353879352,
+          "isolatedAttackAddedPct": 0.9562816014503127,
+          "reductionOnCommonTreeBb": 0.0467487264161055,
+          "solveMs": 160.886542,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "799bee56246ad10c8fc07dd3feeed21cae71d05698348f8770d14d77cd5aeae5",
+          "ownNashConvPct": 0.10460172998582262,
+          "expandedNashConvPct": 16.72705949972281,
+          "expandedGainsBb": [
+            0.10490440518406352,
+            1.5678015447882174
+          ],
+          "addedNashConvPct": 16.62245776973699,
+          "passiveAddedPct": 288.1598236456807,
+          "isolatedAttackAddedPct": 2.2466304016664718,
+          "reductionOnCommonTreeBb": 0.42635735503274885,
+          "solveMs": 129.806917,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "60a2bbaf5b54c1b23371ce6b650b9c1d687387ca098309a2c8f59e6d48bba521",
+          "ownNashConvPct": 0.2054522228239386,
+          "expandedNashConvPct": 2.4498745701152647,
+          "expandedGainsBb": [
+            0.11871996178065203,
+            0.12626749523087444
+          ],
+          "addedNashConvPct": 2.244422347291326,
+          "passiveAddedPct": 109.14916192210694,
+          "solveMs": 176.834042,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "d6fbbd9aaa9e3c50f99e010f02ff1001cc18da1ceb2af667f82f076566d38a6e",
+          "ownNashConvPct": 0.2579280606198142,
+          "expandedNashConvPct": 0.6419738878291437,
+          "expandedGainsBb": [
+            0.04384104854813131,
+            0.020356340234783055
+          ],
+          "addedNashConvPct": 0.38404582720932945,
+          "passiveAddedPct": 108.4164732220681,
+          "isolatedAttackAddedPct": 1.989201412546333,
+          "reductionOnCommonTreeBb": 0.1807900682286121,
+          "solveMs": 280.831875,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "11344ceff7f17896f446ab6ff51fc888b050e9c95514e85284b8b1d1fd910535",
+          "ownNashConvPct": 0.1535757248985825,
+          "expandedNashConvPct": 2.9311301421516456,
+          "expandedGainsBb": [
+            0.17575587147892513,
+            0.11735714273623943
+          ],
+          "addedNashConvPct": 2.777554417253063,
+          "passiveAddedPct": 39.829998039381756,
+          "isolatedAttackAddedPct": 0.40409420196479084,
+          "reductionOnCommonTreeBb": -0.04812555720363809,
+          "solveMs": 273.01195900000005,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "0ade86c9cd0a17788814f57bce1ce96ddf467a5ac3242902247f78eb969cab43",
+          "ownNashConvPct": 0.16096604834885175,
+          "expandedNashConvPct": 2.483670342184394,
+          "expandedGainsBb": [
+            0.11498024525288209,
+            0.13338678896555733
+          ],
+          "addedNashConvPct": 2.3227042938355424,
+          "passiveAddedPct": 103.87799280519785,
+          "isolatedAttackAddedPct": 0.011411393284848081,
+          "reductionOnCommonTreeBb": -0.0033795772069129537,
+          "solveMs": 214.708,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "standard",
+      "target": 0.005,
+      "id": "clubs",
+      "split": "held-out",
+      "board": [
+        30,
+        36,
+        40,
+        4
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "8f2d42fc961aae79aefe76bf39d1a819b8247678a3db957cd8bb61f3b2cc20c6",
+          "ownNashConvPct": 0.38233958290288506,
+          "expandedNashConvPct": 0.7346194171919878,
+          "expandedGainsBb": [
+            0.02666682820422661,
+            0.03210272517113241
+          ],
+          "addedNashConvPct": 0.35227983428910276,
+          "passiveAddedPct": 115.48912589978262,
+          "solveMs": 20.823874999999997,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "b7e9e350a175c78803a220a06e7bd0f6ab97863ec8e42c975b57a1b2484b5581",
+          "ownNashConvPct": 0.3110248998673715,
+          "expandedNashConvPct": 2.0332826097757035,
+          "expandedGainsBb": [
+            0.06521013200024939,
+            0.09745247678180688
+          ],
+          "addedNashConvPct": 1.722257709908332,
+          "passiveAddedPct": 112.47887006983204,
+          "isolatedAttackAddedPct": 0.08842121737626576,
+          "reductionOnCommonTreeBb": -0.10389305540669724,
+          "solveMs": 72.062208,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "69e5148d6e255863bbf0316925f91a086d95d0c3c11dfc276d29352012e83eb2",
+          "ownNashConvPct": 0.42851544729364516,
+          "expandedNashConvPct": 0.5529115069865307,
+          "expandedGainsBb": [
+            0.020655948470627905,
+            0.02357697208829455
+          ],
+          "addedNashConvPct": 0.12439605969288559,
+          "passiveAddedPct": 55.969214640916576,
+          "isolatedAttackAddedPct": 0.137475561869645,
+          "reductionOnCommonTreeBb": 0.014536632816436565,
+          "solveMs": 31.074832999999998,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "9c949dc6ed9612853848483b13fd62b987467f80e8dfe221b024bb2fcbbb1aff",
+          "ownNashConvPct": 0.39423652407886667,
+          "expandedNashConvPct": 0.40663529788699804,
+          "expandedGainsBb": [
+            0.02787017872966846,
+            0.004660645101291383
+          ],
+          "addedNashConvPct": 0.012398773808131383,
+          "passiveAddedPct": 111.4809001390241,
+          "isolatedAttackAddedPct": 0.08566245242289973,
+          "reductionOnCommonTreeBb": 0.02623872954439918,
+          "solveMs": 29.483458,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "92863599baa8aa7e00a1b12751088f1dd228f4e37106217b10aad0c494164558",
+          "ownNashConvPct": 0.4885951824086494,
+          "expandedNashConvPct": 0.6235986479232453,
+          "expandedGainsBb": [
+            0.0358624378249619,
+            0.014025454008897723
+          ],
+          "addedNashConvPct": 0.1350034655145959,
+          "passiveAddedPct": 79.19472036506647,
+          "solveMs": 41.536333,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "52fb8e7dc57c9ef0338b406a7acb14b14b48268879620bccf0284fa7b9924b10",
+          "ownNashConvPct": 0.11567226714353429,
+          "expandedNashConvPct": 0.21659985099459889,
+          "expandedGainsBb": [
+            0.008231539861311532,
+            0.009096448218256378
+          ],
+          "addedNashConvPct": 0.1009275838510646,
+          "passiveAddedPct": 77.59379911767044,
+          "isolatedAttackAddedPct": 0.04577173216378404,
+          "reductionOnCommonTreeBb": 0.032559903754291714,
+          "solveMs": 93.870042,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "b87ca21716786132ff4e54f93311c5c4ce28813ab31f75ebbd720fa7c42aeac9",
+          "ownNashConvPct": 0.11777951750439015,
+          "expandedNashConvPct": 0.20662724062487475,
+          "expandedGainsBb": [
+            0.006922537047968191,
+            0.00960764220202179
+          ],
+          "addedNashConvPct": 0.0888477231204846,
+          "passiveAddedPct": 14.655009088178453,
+          "isolatedAttackAddedPct": 0.5420322306004256,
+          "reductionOnCommonTreeBb": 0.033357712583869645,
+          "solveMs": 95.158,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "59ef188f90388f20fa5b268e4b3436a8377556c03b4aacd484a1184992756098",
+          "ownNashConvPct": 0.12017117118629198,
+          "expandedNashConvPct": 0.13613809446381145,
+          "expandedGainsBb": [
+            0.00848569353521178,
+            0.002405354021893135
+          ],
+          "addedNashConvPct": 0.01596692327751946,
+          "passiveAddedPct": 78.9037802672292,
+          "isolatedAttackAddedPct": 0.0010041411489010096,
+          "reductionOnCommonTreeBb": 0.038996844276754705,
+          "solveMs": 83.039958,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "standard",
+      "target": 0.005,
+      "id": "spades",
+      "split": "held-out",
+      "board": [
+        19,
+        39,
+        51,
+        0
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "1ce9b7ef867d0c57bea366b1f83653c45d30019fa1bf7d0857aee879d59bd8c1",
+          "ownNashConvPct": 0.4036274373830048,
+          "expandedNashConvPct": 2.114903155284413,
+          "expandedGainsBb": [
+            0.02190044898775164,
+            0.18958986654068966
+          ],
+          "addedNashConvPct": 1.7112757179014082,
+          "passiveAddedPct": 1606.0655969405625,
+          "solveMs": 13.089916,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "6728c4126471b8fac5676fc2987637b70f67d076e5702796bfbbe6de32beaf6e",
+          "ownNashConvPct": 0.25471270862900786,
+          "expandedNashConvPct": 0.2590471253565173,
+          "expandedGainsBb": [
+            0.010282624637775621,
+            0.015622087897876114
+          ],
+          "addedNashConvPct": 0.004334416727509449,
+          "passiveAddedPct": 1605.7443990272081,
+          "isolatedAttackAddedPct": 0.0018797091796685095,
+          "reductionOnCommonTreeBb": 0.18558560299278956,
+          "solveMs": 36.152499999999996,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "51e74188974ae111ef9cff006d2a4b2b720d9120a4a3c21d0fc5bcaf5fce3438",
+          "ownNashConvPct": 0.16301549949560692,
+          "expandedNashConvPct": 0.3790471556301582,
+          "expandedGainsBb": [
+            0.027327049770295698,
+            0.010577665792720126
+          ],
+          "addedNashConvPct": 0.2160316561345513,
+          "passiveAddedPct": 1605.5984639589838,
+          "isolatedAttackAddedPct": 0.007068739890225828,
+          "reductionOnCommonTreeBb": 0.1735855999654255,
+          "solveMs": 37.146417,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "29e908cc7ca809e8ebd073c5b585d55eb06d83d1b7a8714cbf6a9455740abb89",
+          "ownNashConvPct": 0.4433783968847056,
+          "expandedNashConvPct": 0.5598996507854406,
+          "expandedGainsBb": [
+            0.026558848355750207,
+            0.02943111672279386
+          ],
+          "addedNashConvPct": 0.116521253900735,
+          "passiveAddedPct": 1606.1440017081702,
+          "isolatedAttackAddedPct": 0.0020424440459976267,
+          "reductionOnCommonTreeBb": 0.15550035044989724,
+          "solveMs": 15.188,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "6275cb25ff43df51ab5f770cde99e80f78ccb8ac6aed23449615ae9c65aba3b0",
+          "ownNashConvPct": 0.4926123903054225,
+          "expandedNashConvPct": 3.164085893401809,
+          "expandedGainsBb": [
+            0.028311104625677208,
+            0.2880974847145037
+          ],
+          "addedNashConvPct": 2.6714735030963865,
+          "passiveAddedPct": 1605.4924238709248,
+          "solveMs": 20.431917000000002,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "6eee422743dfec3ca3c10df1f982bc010ab255713020675ea23602e97753f685",
+          "ownNashConvPct": 0.17360384387722153,
+          "expandedNashConvPct": 3.355485896282251,
+          "expandedGainsBb": [
+            0.006942572311029694,
+            0.3286060173171954
+          ],
+          "addedNashConvPct": 3.1818820524050295,
+          "passiveAddedPct": 1605.5479560859849,
+          "isolatedAttackAddedPct": 0.10569115441136034,
+          "reductionOnCommonTreeBb": -0.01914000028804419,
+          "solveMs": 60.727042000000004,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 128,
+          "gameKey": "36510651b30eaf481852a9cfb7f9d793042e5c2bc63a86579f6f5477c13f327a",
+          "ownNashConvPct": 0.12262292972064359,
+          "expandedNashConvPct": 0.2945117321482417,
+          "expandedGainsBb": [
+            0.021447472704381205,
+            0.008003700510442968
+          ],
+          "addedNashConvPct": 0.17188880242759816,
+          "passiveAddedPct": 1605.4395710518463,
+          "isolatedAttackAddedPct": 0.20113252228789236,
+          "reductionOnCommonTreeBb": 0.28695741612535675,
+          "solveMs": 60.02175,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 64,
+          "gameKey": "fa6175731adc05e07f4b2e98487181e4cf1d37c187245898d5e0b7f1820730ba",
+          "ownNashConvPct": 0.43566306343899813,
+          "expandedNashConvPct": 3.856067893027859,
+          "expandedGainsBb": [
+            0.023002892091719594,
+            0.36260389721106634
+          ],
+          "addedNashConvPct": 3.420404829588861,
+          "passiveAddedPct": 1605.4178018834712,
+          "isolatedAttackAddedPct": 0.003051908420488303,
+          "reductionOnCommonTreeBb": -0.06919819996260501,
+          "solveMs": 24.771125,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "standard",
+      "target": 0.005,
+      "id": "monotone-reference",
+      "split": "reference",
+      "board": [
+        22,
+        38,
+        50,
+        1
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "653c860b2ac755c25b44f0e98401762c369a8d51f3f5e2ca659da1b5bcc0933d",
+          "ownNashConvPct": 0.258253395964565,
+          "expandedNashConvPct": 7.42845857136313,
+          "expandedGainsBb": [
+            0.6888841625935935,
+            0.053961694542719485
+          ],
+          "addedNashConvPct": 7.170205175398566,
+          "passiveAddedPct": 429.1099899695767,
+          "solveMs": 50.279875000000004,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 1024,
+          "gameKey": "193d98b94090233bcd16f650100a63bfe4207a54801f84f60dc41d1f24cb8248",
+          "ownNashConvPct": 0.12507906087120269,
+          "expandedNashConvPct": 4.043746069685317,
+          "expandedGainsBb": [
+            0.3625376788426182,
+            0.04183692812591344
+          ],
+          "addedNashConvPct": 3.918667008814114,
+          "passiveAddedPct": 670.580527540383,
+          "isolatedAttackAddedPct": 7.024892377671681,
+          "reductionOnCommonTreeBb": 0.33847125016778135,
+          "solveMs": 343.02133299999997,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "d022a4efc9047fc6f6b8b6a2e6f30d896c5b248019e0c90da5cb16dc4b3760ba",
+          "ownNashConvPct": 0.28202653523933474,
+          "expandedNashConvPct": 7.389816489914125,
+          "expandedGainsBb": [
+            0.680607772381947,
+            0.05837387660946547
+          ],
+          "addedNashConvPct": 7.10778995467479,
+          "passiveAddedPct": 400.54128147960034,
+          "isolatedAttackAddedPct": 0.10008539869339028,
+          "reductionOnCommonTreeBb": 0.003864208144900516,
+          "solveMs": 82.70841700000001,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "70a90016f9f6437ee1b4e2a706e2a5642dbe1ca3b21cc79a62eb61d6ceb81de2",
+          "ownNashConvPct": 0.20537466455874398,
+          "expandedNashConvPct": 7.378872855806486,
+          "expandedGainsBb": [
+            0.6844187191567155,
+            0.05346856642393316
+          ],
+          "addedNashConvPct": 7.1734981912477425,
+          "passiveAddedPct": 437.1882154403638,
+          "isolatedAttackAddedPct": 0.00007576431308109477,
+          "reductionOnCommonTreeBb": 0.004958571555664371,
+          "solveMs": 74.233417,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "ce229329cf3e69468800460b3174638b443e0570ffcf6378b9f7b1d352cb8dc1",
+          "ownNashConvPct": 0.33782081963185995,
+          "expandedNashConvPct": 7.19023722189335,
+          "expandedGainsBb": [
+            0.6645896113748844,
+            0.0544341108144506
+          ],
+          "addedNashConvPct": 6.85241640226149,
+          "passiveAddedPct": 130.17001784021784,
+          "solveMs": 91.853833,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "52a497d2272281cb687749f3c5805d279a3d2c9cafa10af171d2a85437f01228",
+          "ownNashConvPct": 0.2504436298687551,
+          "expandedNashConvPct": 8.626620377797485,
+          "expandedGainsBb": [
+            0.8150569946075681,
+            0.047605043172180395
+          ],
+          "addedNashConvPct": 8.37617674792873,
+          "passiveAddedPct": 289.74628350177056,
+          "isolatedAttackAddedPct": 6.170570102438262,
+          "reductionOnCommonTreeBb": -0.1436383155904135,
+          "solveMs": 266.764875,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "595b1a6c76d2c697f5a82aeaec339829b089a7785ffba47611969bec12a25755",
+          "ownNashConvPct": 0.3358917917092974,
+          "expandedNashConvPct": 7.262196352729143,
+          "expandedGainsBb": [
+            0.6790117199715269,
+            0.04720791530138735
+          ],
+          "addedNashConvPct": 6.926304561019845,
+          "passiveAddedPct": 73.47164298781115,
+          "isolatedAttackAddedPct": 0.027002360159009697,
+          "reductionOnCommonTreeBb": -0.007195913083579253,
+          "solveMs": 143.773583,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 256,
+          "gameKey": "8debda87b4c214ad66194e060d1e88aa5f8acfa324f7839e0a7ea47e1ec44c16",
+          "ownNashConvPct": 0.38865706565096136,
+          "expandedNashConvPct": 7.316017824327079,
+          "expandedGainsBb": [
+            0.6799712115913987,
+            0.051630570841309176
+          ],
+          "addedNashConvPct": 6.927360758676118,
+          "passiveAddedPct": 96.54129577283423,
+          "isolatedAttackAddedPct": 0.0007458953141759039,
+          "reductionOnCommonTreeBb": -0.012578060243372935,
+          "solveMs": 111.211708,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "target": 0.005,
+      "id": "monotone-reference",
+      "split": "reference",
+      "board": [
+        22,
+        38,
+        50,
+        1
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "653c860b2ac755c25b44f0e98401762c369a8d51f3f5e2ca659da1b5bcc0933d",
+          "ownNashConvPct": 0.04048048706594365,
+          "expandedNashConvPct": 6.941887103946817,
+          "expandedGainsBb": [
+            0.65315796718044,
+            0.04103074321424183
+          ],
+          "addedNashConvPct": 6.901406616880874,
+          "passiveAddedPct": 427.6551564046,
+          "solveMs": 85.821209,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "unverified",
+          "qualified": false,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "193d98b94090233bcd16f650100a63bfe4207a54801f84f60dc41d1f24cb8248",
+          "ownNashConvPct": 0.664259676025285,
+          "expandedNashConvPct": 4.639065996072955,
+          "expandedGainsBb": [
+            0.431244812791145,
+            0.032661786816150506
+          ],
+          "addedNashConvPct": 3.97480632004767,
+          "passiveAddedPct": 661.5936992361203,
+          "isolatedAttackAddedPct": 6.731273643248228,
+          "reductionOnCommonTreeBb": 0.23028211078738625,
+          "solveMs": 181.57237500000002,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "d022a4efc9047fc6f6b8b6a2e6f30d896c5b248019e0c90da5cb16dc4b3760ba",
+          "ownNashConvPct": 0.03648456821350621,
+          "expandedNashConvPct": 7.016015677305991,
+          "expandedGainsBb": [
+            0.6518930652918575,
+            0.049708502438741586
+          ],
+          "addedNashConvPct": 6.979531109092486,
+          "passiveAddedPct": 397.17773079112385,
+          "isolatedAttackAddedPct": 0.012114091586163944,
+          "reductionOnCommonTreeBb": -0.007412857335917344,
+          "solveMs": 138.498959,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "70a90016f9f6437ee1b4e2a706e2a5642dbe1ca3b21cc79a62eb61d6ceb81de2",
+          "ownNashConvPct": 0.03004681881487059,
+          "expandedNashConvPct": 6.920807404452249,
+          "expandedGainsBb": [
+            0.6524449804507064,
+            0.039635759994518516
+          ],
+          "addedNashConvPct": 6.890760585637379,
+          "passiveAddedPct": 429.85201728596377,
+          "isolatedAttackAddedPct": 0.000012672281801684449,
+          "reductionOnCommonTreeBb": 0.002107969949456834,
+          "solveMs": 135.680625,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "ce229329cf3e69468800460b3174638b443e0570ffcf6378b9f7b1d352cb8dc1",
+          "ownNashConvPct": 0.31076002107714107,
+          "expandedNashConvPct": 6.914607527324392,
+          "expandedGainsBb": [
+            0.6496287886009124,
+            0.04183196413152679
+          ],
+          "addedNashConvPct": 6.603847506247251,
+          "passiveAddedPct": 130.99847472955395,
+          "solveMs": 168.410333,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "52a497d2272281cb687749f3c5805d279a3d2c9cafa10af171d2a85437f01228",
+          "ownNashConvPct": 0.2504436298687551,
+          "expandedNashConvPct": 8.600236851663245,
+          "expandedGainsBb": [
+            0.8229885384713054,
+            0.03703514669501917
+          ],
+          "addedNashConvPct": 8.34979322179449,
+          "passiveAddedPct": 289.74628350177056,
+          "isolatedAttackAddedPct": 6.519510313508983,
+          "reductionOnCommonTreeBb": -0.16856293243388532,
+          "solveMs": 260.50275,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "595b1a6c76d2c697f5a82aeaec339829b089a7785ffba47611969bec12a25755",
+          "ownNashConvPct": 0.16013133881478403,
+          "expandedNashConvPct": 6.868012332502983,
+          "expandedGainsBb": [
+            0.6514802562360096,
+            0.0353209770142886
+          ],
+          "addedNashConvPct": 6.707880993688198,
+          "passiveAddedPct": 71.19747590664682,
+          "isolatedAttackAddedPct": 0.0012036146329119646,
+          "reductionOnCommonTreeBb": 0.00465951948214105,
+          "solveMs": 262.921625,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "unverified",
+          "qualified": true,
+          "controlQualified": false,
+          "iterations": 512,
+          "gameKey": "8debda87b4c214ad66194e060d1e88aa5f8acfa324f7839e0a7ea47e1ec44c16",
+          "ownNashConvPct": 0.02880205671680791,
+          "expandedNashConvPct": 6.881696138251057,
+          "expandedGainsBb": [
+            0.6517706411345863,
+            0.03639897269051939
+          ],
+          "addedNashConvPct": 6.852894081534248,
+          "passiveAddedPct": 94.34657327793919,
+          "isolatedAttackAddedPct": 0.00009351637090038167,
+          "reductionOnCommonTreeBb": 0.0032911389073335684,
+          "solveMs": 189.490125,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "target": 0.005,
+      "id": "spades",
+      "split": "held-out",
+      "board": [
+        19,
+        39,
+        51,
+        0
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "1ce9b7ef867d0c57bea366b1f83653c45d30019fa1bf7d0857aee879d59bd8c1",
+          "ownNashConvPct": 0.0011740721316661202,
+          "expandedNashConvPct": 0.014734864336788972,
+          "expandedGainsBb": [
+            0.000028862650045038924,
+            0.0014446237836338582
+          ],
+          "addedNashConvPct": 0.013560792205122851,
+          "passiveAddedPct": 1605.5028991104257,
+          "solveMs": 78.045375,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "6728c4126471b8fac5676fc2987637b70f67d076e5702796bfbbe6de32beaf6e",
+          "ownNashConvPct": 0.004015020157657848,
+          "expandedNashConvPct": 0.019147070291668046,
+          "expandedGainsBb": [
+            0.00014263836434642385,
+            0.001772068664820381
+          ],
+          "addedNashConvPct": 0.0151320501340102,
+          "passiveAddedPct": 1605.5049847466546,
+          "isolatedAttackAddedPct": 0.00000374681725645587,
+          "reductionOnCommonTreeBb": -0.00044122059548790745,
+          "solveMs": 118.557917,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "51e74188974ae111ef9cff006d2a4b2b720d9120a4a3c21d0fc5bcaf5fce3438",
+          "ownNashConvPct": 0.00256951117518418,
+          "expandedNashConvPct": 0.005974753289806367,
+          "expandedGainsBb": [
+            0.0004139570300428241,
+            0.00018351829893781257
+          ],
+          "addedNashConvPct": 0.003405242114622187,
+          "passiveAddedPct": 1605.502684635156,
+          "isolatedAttackAddedPct": 0.0000017225308823753949,
+          "reductionOnCommonTreeBb": 0.0008760111046982606,
+          "solveMs": 124.034875,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "29e908cc7ca809e8ebd073c5b585d55eb06d83d1b7a8714cbf6a9455740abb89",
+          "ownNashConvPct": 0.0013729603273470825,
+          "expandedNashConvPct": 0.002000055150571902,
+          "expandedGainsBb": [
+            0.00008301564629578222,
+            0.00011698986876140793
+          ],
+          "addedNashConvPct": 0.0006270948232248191,
+          "passiveAddedPct": 1605.503791167837,
+          "isolatedAttackAddedPct": 0.0000040711960558326155,
+          "reductionOnCommonTreeBb": 0.0012734809186217071,
+          "solveMs": 91.40279199999999,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "6275cb25ff43df51ab5f770cde99e80f78ccb8ac6aed23449615ae9c65aba3b0",
+          "ownNashConvPct": 0.0023174057525978337,
+          "expandedNashConvPct": 0.029372004935096695,
+          "expandedGainsBb": [
+            0.000030421291081458225,
+            0.0029067792024282113
+          ],
+          "addedNashConvPct": 0.027054599182498862,
+          "passiveAddedPct": 1605.5018217751256,
+          "solveMs": 135.931125,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "6eee422743dfec3ca3c10df1f982bc010ab255713020675ea23602e97753f685",
+          "ownNashConvPct": 0.0027364086131449134,
+          "expandedNashConvPct": 0.002813630564858027,
+          "expandedGainsBb": [
+            0.00006968895250942459,
+            0.0002116741039763781
+          ],
+          "addedNashConvPct": 0.00007722195171311341,
+          "passiveAddedPct": 1605.501888511202,
+          "isolatedAttackAddedPct": 0.16460702766579516,
+          "reductionOnCommonTreeBb": 0.0026558374370238666,
+          "solveMs": 208.41479199999998,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "36510651b30eaf481852a9cfb7f9d793042e5c2bc63a86579f6f5477c13f327a",
+          "ownNashConvPct": 0.0019328314484758126,
+          "expandedNashConvPct": 0.072539045344345,
+          "expandedGainsBb": [
+            0.0003306655858895365,
+            0.006923238948544963
+          ],
+          "addedNashConvPct": 0.07060621389586917,
+          "passiveAddedPct": 1605.5001801042893,
+          "isolatedAttackAddedPct": 0.14760246791301057,
+          "reductionOnCommonTreeBb": -0.0043167040409248306,
+          "solveMs": 210.700792,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "fa6175731adc05e07f4b2e98487181e4cf1d37c187245898d5e0b7f1820730ba",
+          "ownNashConvPct": 0.00643270185180852,
+          "expandedNashConvPct": 0.3270366649402924,
+          "expandedGainsBb": [
+            0.000028635626939673786,
+            0.03267503086708956
+          ],
+          "addedNashConvPct": 0.3206039630884838,
+          "passiveAddedPct": 1605.4964998179184,
+          "isolatedAttackAddedPct": 0.0006829450552103822,
+          "reductionOnCommonTreeBb": -0.029766466000519565,
+          "solveMs": 167.49375,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "target": 0.005,
+      "id": "clubs",
+      "split": "held-out",
+      "board": [
+        30,
+        36,
+        40,
+        4
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "8f2d42fc961aae79aefe76bf39d1a819b8247678a3db957cd8bb61f3b2cc20c6",
+          "ownNashConvPct": 0.025026703711268368,
+          "expandedNashConvPct": 0.10200249051901729,
+          "expandedGainsBb": [
+            0.002442990575850068,
+            0.005717208665671315
+          ],
+          "addedNashConvPct": 0.07697578680774891,
+          "passiveAddedPct": 108.46671691033562,
+          "solveMs": 57.326916999999995,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "b7e9e350a175c78803a220a06e7bd0f6ab97863ec8e42c975b57a1b2484b5581",
+          "ownNashConvPct": 0.03972007465208852,
+          "expandedNashConvPct": 1.6730166830597026,
+          "expandedGainsBb": [
+            0.042468143244756895,
+            0.09137319140001933
+          ],
+          "addedNashConvPct": 1.6332966084076144,
+          "passiveAddedPct": 110.46785839687342,
+          "isolatedAttackAddedPct": 0.006279733949240187,
+          "reductionOnCommonTreeBb": -0.12568113540325482,
+          "solveMs": 127.25383400000001,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "69e5148d6e255863bbf0316925f91a086d95d0c3c11dfc276d29352012e83eb2",
+          "ownNashConvPct": 0.02074802905054704,
+          "expandedNashConvPct": 0.08450189882614387,
+          "expandedGainsBb": [
+            0.0006228037829227873,
+            0.006137348123168722
+          ],
+          "addedNashConvPct": 0.06375386977559683,
+          "passiveAddedPct": 51.12281590140134,
+          "isolatedAttackAddedPct": 0.007902218527447328,
+          "reductionOnCommonTreeBb": 0.0014000473354298737,
+          "solveMs": 89.340667,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "9c949dc6ed9612853848483b13fd62b987467f80e8dfe221b024bb2fcbbb1aff",
+          "ownNashConvPct": 0.013758694920462607,
+          "expandedNashConvPct": 0.25798927575953506,
+          "expandedGainsBb": [
+            0.001030636178100508,
+            0.019608505882662296
+          ],
+          "addedNashConvPct": 0.24423058083907243,
+          "passiveAddedPct": 106.19389338696416,
+          "isolatedAttackAddedPct": 0.07177403501342397,
+          "reductionOnCommonTreeBb": -0.012478942819241421,
+          "solveMs": 89.553709,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "92863599baa8aa7e00a1b12751088f1dd228f4e37106217b10aad0c494164558",
+          "ownNashConvPct": 0.015514607945878592,
+          "expandedNashConvPct": 0.016609180647670477,
+          "expandedGainsBb": [
+            0.0011443478558206266,
+            0.0001843865959930116
+          ],
+          "addedNashConvPct": 0.0010945727017918846,
+          "passiveAddedPct": 77.99893825396069,
+          "solveMs": 126.49083399999999,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "52fb8e7dc57c9ef0338b406a7acb14b14b48268879620bccf0284fa7b9924b10",
+          "ownNashConvPct": 0.014501352515073711,
+          "expandedNashConvPct": 0.13670225215778206,
+          "expandedGainsBb": [
+            0.0010378078814916591,
+            0.009898372291130907
+          ],
+          "addedNashConvPct": 0.12220089964270836,
+          "passiveAddedPct": 77.26993241682159,
+          "isolatedAttackAddedPct": 0.0014765421816812598,
+          "reductionOnCommonTreeBb": -0.009607445720808927,
+          "solveMs": 143.22175000000001,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "b87ca21716786132ff4e54f93311c5c4ce28813ab31f75ebbd720fa7c42aeac9",
+          "ownNashConvPct": 0.023070210386407157,
+          "expandedNashConvPct": 0.27361552352163077,
+          "expandedGainsBb": [
+            0.000857613822986103,
+            0.021031628058744357
+          ],
+          "addedNashConvPct": 0.2505453131352236,
+          "passiveAddedPct": 14.745970688979895,
+          "isolatedAttackAddedPct": 0.2940773972183667,
+          "reductionOnCommonTreeBb": -0.020560507429916823,
+          "solveMs": 158.65558299999998,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "59ef188f90388f20fa5b268e4b3436a8377556c03b4aacd484a1184992756098",
+          "ownNashConvPct": 0.01506553148394326,
+          "expandedNashConvPct": 0.4528710427705702,
+          "expandedGainsBb": [
+            0.0010531692056492403,
+            0.03517651421599638
+          ],
+          "addedNashConvPct": 0.437805511286627,
+          "passiveAddedPct": 79.41185284996651,
+          "isolatedAttackAddedPct": 0.00001582763738858478,
+          "reductionOnCommonTreeBb": -0.03490094896983198,
+          "solveMs": 138.382583,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "fixed",
+      "target": 0.005,
+      "id": "diamonds",
+      "split": "held-out",
+      "board": [
+        18,
+        33,
+        37,
+        13
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "06614e8f010797cc22ee6f17510f471f24dd64f3e145482317d0ebdd0aac4e0d",
+          "ownNashConvPct": 0.15001960264586556,
+          "expandedNashConvPct": 20.9906330500503,
+          "expandedGainsBb": [
+            0.613449292964729,
+            1.4856140120403007
+          ],
+          "addedNashConvPct": 20.840613447404433,
+          "passiveAddedPct": 296.09093760209413,
+          "solveMs": 101.893875,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "11dd2bbba626bac95da7e94276c20c2d7bf1d35ef7419a0b66aa7294512e9a15",
+          "ownNashConvPct": 0.1513237031118697,
+          "expandedNashConvPct": 17.305598927651523,
+          "expandedGainsBb": [
+            0.33695449853694015,
+            1.3936053942282123
+          ],
+          "addedNashConvPct": 17.154275224539653,
+          "passiveAddedPct": 308.02498844614473,
+          "isolatedAttackAddedPct": 2.445134342126505,
+          "reductionOnCommonTreeBb": 0.36850341223987737,
+          "solveMs": 155.546291,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "ca11102ef166cc48d6a6543d3b8a3415e5177661f8464aa96e4dd7a59fea35d6",
+          "ownNashConvPct": 0.21228768873496007,
+          "expandedNashConvPct": 20.523145785889245,
+          "expandedGainsBb": [
+            0.5864964342286676,
+            1.465818144360257
+          ],
+          "addedNashConvPct": 20.310858097154288,
+          "passiveAddedPct": 245.76907353879352,
+          "isolatedAttackAddedPct": 0.9562816014503127,
+          "reductionOnCommonTreeBb": 0.0467487264161055,
+          "solveMs": 156.841084,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "799bee56246ad10c8fc07dd3feeed21cae71d05698348f8770d14d77cd5aeae5",
+          "ownNashConvPct": 0.10460172998582262,
+          "expandedNashConvPct": 16.72705949972281,
+          "expandedGainsBb": [
+            0.10490440518406352,
+            1.5678015447882174
+          ],
+          "addedNashConvPct": 16.62245776973699,
+          "passiveAddedPct": 288.1598236456807,
+          "isolatedAttackAddedPct": 2.2466304016664718,
+          "reductionOnCommonTreeBb": 0.42635735503274885,
+          "solveMs": 137.129417,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "60a2bbaf5b54c1b23371ce6b650b9c1d687387ca098309a2c8f59e6d48bba521",
+          "ownNashConvPct": 0.2054522228239386,
+          "expandedNashConvPct": 2.4498745701152647,
+          "expandedGainsBb": [
+            0.11871996178065203,
+            0.12626749523087444
+          ],
+          "addedNashConvPct": 2.244422347291326,
+          "passiveAddedPct": 109.14916192210694,
+          "solveMs": 172.43574999999998,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "d6fbbd9aaa9e3c50f99e010f02ff1001cc18da1ceb2af667f82f076566d38a6e",
+          "ownNashConvPct": 0.2579280606198142,
+          "expandedNashConvPct": 0.6419738878291437,
+          "expandedGainsBb": [
+            0.04384104854813131,
+            0.020356340234783055
+          ],
+          "addedNashConvPct": 0.38404582720932945,
+          "passiveAddedPct": 108.4164732220681,
+          "isolatedAttackAddedPct": 1.989201412546333,
+          "reductionOnCommonTreeBb": 0.1807900682286121,
+          "solveMs": 269.160083,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "11344ceff7f17896f446ab6ff51fc888b050e9c95514e85284b8b1d1fd910535",
+          "ownNashConvPct": 0.1535757248985825,
+          "expandedNashConvPct": 2.9311301421516456,
+          "expandedGainsBb": [
+            0.17575587147892513,
+            0.11735714273623943
+          ],
+          "addedNashConvPct": 2.777554417253063,
+          "passiveAddedPct": 39.829998039381756,
+          "isolatedAttackAddedPct": 0.40409420196479084,
+          "reductionOnCommonTreeBb": -0.04812555720363809,
+          "solveMs": 264.20824999999996,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 512,
+          "gameKey": "0ade86c9cd0a17788814f57bce1ce96ddf467a5ac3242902247f78eb969cab43",
+          "ownNashConvPct": 0.16096604834885175,
+          "expandedNashConvPct": 2.483670342184394,
+          "expandedGainsBb": [
+            0.11498024525288209,
+            0.13338678896555733
+          ],
+          "addedNashConvPct": 2.3227042938355424,
+          "passiveAddedPct": 103.87799280519785,
+          "isolatedAttackAddedPct": 0.011411393284848081,
+          "reductionOnCommonTreeBb": -0.0033795772069129537,
+          "solveMs": 198.81733300000002,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "fixed-2048",
+      "target": 0.005,
+      "id": "diamonds",
+      "split": "held-out",
+      "board": [
+        18,
+        33,
+        37,
+        13
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "06614e8f010797cc22ee6f17510f471f24dd64f3e145482317d0ebdd0aac4e0d",
+          "ownNashConvPct": 0.011394541424158966,
+          "expandedNashConvPct": 22.816971867156152,
+          "expandedGainsBb": [
+            0.7416501890512457,
+            1.5400469976643696
+          ],
+          "addedNashConvPct": 22.805577325731996,
+          "passiveAddedPct": 298.00828744653234,
+          "solveMs": 393.071958,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "11dd2bbba626bac95da7e94276c20c2d7bf1d35ef7419a0b66aa7294512e9a15",
+          "ownNashConvPct": 0.013405019986658662,
+          "expandedNashConvPct": 17.02362746625453,
+          "expandedGainsBb": [
+            0.32667378273604086,
+            1.3756889638894123
+          ],
+          "addedNashConvPct": 17.01022244626787,
+          "passiveAddedPct": 307.9512794471066,
+          "isolatedAttackAddedPct": 2.462067663492966,
+          "reductionOnCommonTreeBb": 0.5793344400901621,
+          "solveMs": 600.8116249999999,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "ca11102ef166cc48d6a6543d3b8a3415e5177661f8464aa96e4dd7a59fea35d6",
+          "ownNashConvPct": 0.008912614703748822,
+          "expandedNashConvPct": 22.767262881422702,
+          "expandedGainsBb": [
+            0.7407472287994441,
+            1.5359790593428264
+          ],
+          "addedNashConvPct": 22.758350266718956,
+          "passiveAddedPct": 245.31691123919444,
+          "isolatedAttackAddedPct": 0.528652921193804,
+          "reductionOnCommonTreeBb": 0.004970898573344762,
+          "solveMs": 597.4003329999999,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "799bee56246ad10c8fc07dd3feeed21cae71d05698348f8770d14d77cd5aeae5",
+          "ownNashConvPct": 0.011526642860695269,
+          "expandedNashConvPct": 16.53065823441411,
+          "expandedGainsBb": [
+            0.10278071004562328,
+            1.5502851133957876
+          ],
+          "addedNashConvPct": 16.51913159155341,
+          "passiveAddedPct": 289.5858251249059,
+          "isolatedAttackAddedPct": 2.441548651649448,
+          "reductionOnCommonTreeBb": 0.6286313632742044,
+          "solveMs": 485.102042,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "60a2bbaf5b54c1b23371ce6b650b9c1d687387ca098309a2c8f59e6d48bba521",
+          "ownNashConvPct": 0.032439495533662654,
+          "expandedNashConvPct": 2.373126737464253,
+          "expandedGainsBb": [
+            0.11551985657854935,
+            0.12179281716787593
+          ],
+          "addedNashConvPct": 2.34068724193059,
+          "passiveAddedPct": 108.90597673401093,
+          "solveMs": 676.7457919999999,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "d6fbbd9aaa9e3c50f99e010f02ff1001cc18da1ceb2af667f82f076566d38a6e",
+          "ownNashConvPct": 0.025373014837861696,
+          "expandedNashConvPct": 0.8194187404361685,
+          "expandedGainsBb": [
+            0.05460368884841138,
+            0.027338185195205478
+          ],
+          "addedNashConvPct": 0.7940457255983069,
+          "passiveAddedPct": 107.66722598822108,
+          "isolatedAttackAddedPct": 2.4772998890555864,
+          "reductionOnCommonTreeBb": 0.15537079970280843,
+          "solveMs": 1028.0541249999999,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "11344ceff7f17896f446ab6ff51fc888b050e9c95514e85284b8b1d1fd910535",
+          "ownNashConvPct": 0.02391374041389671,
+          "expandedNashConvPct": 2.7009827909883133,
+          "expandedGainsBb": [
+            0.15739873718863073,
+            0.1126995419102006
+          ],
+          "addedNashConvPct": 2.6770690505744166,
+          "passiveAddedPct": 39.61497001751646,
+          "isolatedAttackAddedPct": 0.4615361355296588,
+          "reductionOnCommonTreeBb": -0.032785605352406044,
+          "solveMs": 1052.660875,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "0ade86c9cd0a17788814f57bce1ce96ddf467a5ac3242902247f78eb969cab43",
+          "ownNashConvPct": 0.027030591656835856,
+          "expandedNashConvPct": 2.33704193816916,
+          "expandedGainsBb": [
+            0.11297718833488091,
+            0.12072700548203508
+          ],
+          "addedNashConvPct": 2.310011346512324,
+          "passiveAddedPct": 103.59175396895444,
+          "isolatedAttackAddedPct": 0.004034056009620812,
+          "reductionOnCommonTreeBb": 0.0036084799295093006,
+          "solveMs": 767.643625,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "fixed-2048",
+      "target": 0.005,
+      "id": "clubs",
+      "split": "held-out",
+      "board": [
+        30,
+        36,
+        40,
+        4
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "8f2d42fc961aae79aefe76bf39d1a819b8247678a3db957cd8bb61f3b2cc20c6",
+          "ownNashConvPct": 0.00039190153893299567,
+          "expandedNashConvPct": 0.10360412992858135,
+          "expandedGainsBb": [
+            0.000037778343447314455,
+            0.008250552050839194
+          ],
+          "addedNashConvPct": 0.10321222838964834,
+          "passiveAddedPct": 108.03176315730225,
+          "solveMs": 201.411167,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "b7e9e350a175c78803a220a06e7bd0f6ab97863ec8e42c975b57a1b2484b5581",
+          "ownNashConvPct": 0.002472638006492821,
+          "expandedNashConvPct": 1.6473561944784962,
+          "expandedGainsBb": [
+            0.03957678868719405,
+            0.09221170687108565
+          ],
+          "addedNashConvPct": 1.6448835564720037,
+          "passiveAddedPct": 110.18972595811671,
+          "isolatedAttackAddedPct": 0.00009827954881902884,
+          "reductionOnCommonTreeBb": -0.1235001651639932,
+          "solveMs": 477.629333,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "69e5148d6e255863bbf0316925f91a086d95d0c3c11dfc276d29352012e83eb2",
+          "ownNashConvPct": 0.0004402853570311065,
+          "expandedNashConvPct": 0.061642584247441574,
+          "expandedGainsBb": [
+            0.000010088004748887158,
+            0.004921318735046439
+          ],
+          "addedNashConvPct": 0.06120229889041047,
+          "passiveAddedPct": 50.9621509859995,
+          "isolatedAttackAddedPct": 0.00011579757242947499,
+          "reductionOnCommonTreeBb": 0.003356923654491182,
+          "solveMs": 336.376667,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "9c949dc6ed9612853848483b13fd62b987467f80e8dfe221b024bb2fcbbb1aff",
+          "ownNashConvPct": 0.00021545201383010425,
+          "expandedNashConvPct": 0.2842750868705531,
+          "expandedGainsBb": [
+            0.000016251760150964856,
+            0.022725755189493282
+          ],
+          "addedNashConvPct": 0.284059634856723,
+          "passiveAddedPct": 105.92422942044584,
+          "isolatedAttackAddedPct": 0.10313423199033313,
+          "reductionOnCommonTreeBb": -0.01445367655535774,
+          "solveMs": 347.89475,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "92863599baa8aa7e00a1b12751088f1dd228f4e37106217b10aad0c494164558",
+          "ownNashConvPct": 0.00024294844422847458,
+          "expandedNashConvPct": 0.00026026918415888366,
+          "expandedGainsBb": [
+            0.000017924931250412612,
+            0.0000028966034822980803
+          ],
+          "addedNashConvPct": 0.00001732073993040909,
+          "passiveAddedPct": 77.95674891892197,
+          "solveMs": 470.311417,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "52fb8e7dc57c9ef0338b406a7acb14b14b48268879620bccf0284fa7b9924b10",
+          "ownNashConvPct": 0.0002270815379200494,
+          "expandedNashConvPct": 0.12479796289877587,
+          "expandedGainsBb": [
+            0.00001630101060356992,
+            0.0099675360212985
+          ],
+          "addedNashConvPct": 0.12457088136085583,
+          "passiveAddedPct": 77.2242999932387,
+          "isolatedAttackAddedPct": 0.000023121668744080197,
+          "reductionOnCommonTreeBb": -0.00996301549716936,
+          "solveMs": 550.141667,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "b87ca21716786132ff4e54f93311c5c4ce28813ab31f75ebbd720fa7c42aeac9",
+          "ownNashConvPct": 0.0008910315744426412,
+          "expandedNashConvPct": 0.32135961583377953,
+          "expandedGainsBb": [
+            0.000013409010369613839,
+            0.025695360256332747
+          ],
+          "addedNashConvPct": 0.3204685842593369,
+          "passiveAddedPct": 14.776920424972051,
+          "isolatedAttackAddedPct": 0.3073151407417122,
+          "reductionOnCommonTreeBb": -0.02568794773196965,
+          "solveMs": 569.2458750000001,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "59ef188f90388f20fa5b268e4b3436a8377556c03b4aacd484a1184992756098",
+          "ownNashConvPct": 0.00023591620541811044,
+          "expandedNashConvPct": 0.5122589255161022,
+          "expandedGainsBb": [
+            0.000016470763243958686,
+            0.04096424327804422
+          ],
+          "addedNashConvPct": 0.5120230093106841,
+          "passiveAddedPct": 79.48385932766713,
+          "isolatedAttackAddedPct": 2.4785027572679146e-7,
+          "reductionOnCommonTreeBb": -0.04095989250655546,
+          "solveMs": 507.26812499999994,
+          "peakBytes": 1263422
+        }
+      ]
+    },
+    {
+      "name": "fixed-2048",
+      "target": 0.005,
+      "id": "spades",
+      "split": "held-out",
+      "board": [
+        19,
+        39,
+        51,
+        0
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "1ce9b7ef867d0c57bea366b1f83653c45d30019fa1bf7d0857aee879d59bd8c1",
+          "ownNashConvPct": 0.00001838518892643792,
+          "expandedNashConvPct": 0.014252870486881227,
+          "expandedGainsBb": [
+            4.4846186316154217e-7,
+            0.0014248385868249613
+          ],
+          "addedNashConvPct": 0.014234485297954791,
+          "passiveAddedPct": 1605.5011781261783,
+          "solveMs": 304.637333,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "6728c4126471b8fac5676fc2987637b70f67d076e5702796bfbbe6de32beaf6e",
+          "ownNashConvPct": 0.00006287254593766415,
+          "expandedNashConvPct": 0.016427183031945503,
+          "expandedGainsBb": [
+            0.0000022288777147649578,
+            0.0016404894254797853
+          ],
+          "addedNashConvPct": 0.016364310486007838,
+          "passiveAddedPct": 1605.5012107858552,
+          "isolatedAttackAddedPct": 5.867264007974882e-8,
+          "reductionOnCommonTreeBb": -0.00021743125450642735,
+          "solveMs": 448.699084,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "51e74188974ae111ef9cff006d2a4b2b720d9120a4a3c21d0fc5bcaf5fce3438",
+          "ownNashConvPct": 0.000040236836443984895,
+          "expandedNashConvPct": 0.00009356066369067865,
+          "expandedGainsBb": [
+            0.0000064781473566339145,
+            0.0000028779190124339493
+          ],
+          "addedNashConvPct": 0.00005332382724669374,
+          "passiveAddedPct": 1605.5011747676401,
+          "isolatedAttackAddedPct": 0.0004983447735718016,
+          "reductionOnCommonTreeBb": 0.001415930982319055,
+          "solveMs": 476.570333,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "29e908cc7ca809e8ebd073c5b585d55eb06d83d1b7a8714cbf6a9455740abb89",
+          "ownNashConvPct": 0.000021499645794263414,
+          "expandedNashConvPct": 0.000031319533445238783,
+          "expandedGainsBb": [
+            0.0000012979486399754582,
+            0.0000018340047045484198
+          ],
+          "addedNashConvPct": 0.000009819887650975366,
+          "passiveAddedPct": 1605.5011920952043,
+          "isolatedAttackAddedPct": 6.375220351628741e-8,
+          "reductionOnCommonTreeBb": 0.001422155095343599,
+          "solveMs": 381.97591600000004,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "6275cb25ff43df51ab5f770cde99e80f78ccb8ac6aed23449615ae9c65aba3b0",
+          "ownNashConvPct": 0.0001028845251207743,
+          "expandedNashConvPct": 0.02644666504459628,
+          "expandedGainsBb": [
+            4.779287338354454e-7,
+            0.002644188575725792
+          ],
+          "addedNashConvPct": 0.0263437805194755,
+          "passiveAddedPct": 1605.5010946622178,
+          "solveMs": 525.3375,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "6eee422743dfec3ca3c10df1f982bc010ab255713020675ea23602e97753f685",
+          "ownNashConvPct": 0.00004285033937020805,
+          "expandedNashConvPct": 0.00004405958316863595,
+          "expandedGainsBb": [
+            0.000001081472066130479,
+            0.0000033244862507331163
+          ],
+          "addedNashConvPct": 0.0000012092437984279059,
+          "passiveAddedPct": 1605.5011623008672,
+          "isolatedAttackAddedPct": 0.16490865429208412,
+          "reductionOnCommonTreeBb": 0.002640260546142764,
+          "solveMs": 832.192708,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "36510651b30eaf481852a9cfb7f9d793042e5c2bc63a86579f6f5477c13f327a",
+          "ownNashConvPct": 0.000030266855298387004,
+          "expandedNashConvPct": 0.06906755782473027,
+          "expandedGainsBb": [
+            0.000005176175093111967,
+            0.006901579607379915
+          ],
+          "addedNashConvPct": 0.06903729096943188,
+          "passiveAddedPct": 1605.5011355483507,
+          "isolatedAttackAddedPct": 0.14722297750326518,
+          "reductionOnCommonTreeBb": -0.004262089278013399,
+          "solveMs": 876.7434579999999,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "within-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "fa6175731adc05e07f4b2e98487181e4cf1d37c187245898d5e0b7f1820730ba",
+          "ownNashConvPct": 0.00028349060787899634,
+          "expandedNashConvPct": 0.22777623829895938,
+          "expandedGainsBb": [
+            4.487238191438132e-7,
+            0.022777175106076797
+          ],
+          "addedNashConvPct": 0.2274927476910804,
+          "passiveAddedPct": 1605.500895166923,
+          "isolatedAttackAddedPct": 0.0006040762947101541,
+          "reductionOnCommonTreeBb": -0.020132957325436313,
+          "solveMs": 719.312625,
+          "peakBytes": 1305252
+        }
+      ]
+    },
+    {
+      "name": "fixed-2048",
+      "target": 0.005,
+      "id": "monotone-reference",
+      "split": "reference",
+      "board": [
+        22,
+        38,
+        50,
+        1
+      ],
+      "rows": [
+        {
+          "menu": "root",
+          "id": "root",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "653c860b2ac755c25b44f0e98401762c369a8d51f3f5e2ca659da1b5bcc0933d",
+          "ownNashConvPct": 0.0021687167866968338,
+          "expandedNashConvPct": 7.591926109021697,
+          "expandedGainsBb": [
+            0.7150692185754748,
+            0.04412339232669504
+          ],
+          "addedNashConvPct": 7.589757392235002,
+          "passiveAddedPct": 427.47868776060295,
+          "solveMs": 314.60141699999997,
+          "peakBytes": 651772
+        },
+        {
+          "menu": "root",
+          "id": "root-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "193d98b94090233bcd16f650100a63bfe4207a54801f84f60dc41d1f24cb8248",
+          "ownNashConvPct": 0.02354572560848478,
+          "expandedNashConvPct": 2.859695473313315,
+          "expandedGainsBb": [
+            0.24325034681524027,
+            0.04271920051609124
+          ],
+          "addedNashConvPct": 2.8361497477048303,
+          "passiveAddedPct": 673.0680465808907,
+          "isolatedAttackAddedPct": 7.498818287998409,
+          "reductionOnCommonTreeBb": 0.4732230635708383,
+          "solveMs": 667.798542,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "d022a4efc9047fc6f6b8b6a2e6f30d896c5b248019e0c90da5cb16dc4b3760ba",
+          "ownNashConvPct": 0.0018631705605631765,
+          "expandedNashConvPct": 7.677750408402718,
+          "expandedGainsBb": [
+            0.7150999797320017,
+            0.05267506110827025
+          ],
+          "addedNashConvPct": 7.675887237842156,
+          "passiveAddedPct": 396.72353503305885,
+          "isolatedAttackAddedPct": 0.000018324026402893878,
+          "reductionOnCommonTreeBb": -0.008582429938102099,
+          "solveMs": 486.785417,
+          "peakBytes": 986556
+        },
+        {
+          "menu": "root",
+          "id": "root-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "70a90016f9f6437ee1b4e2a706e2a5642dbe1ca3b21cc79a62eb61d6ceb81de2",
+          "ownNashConvPct": 0.0013740505960635474,
+          "expandedNashConvPct": 7.541865602618509,
+          "expandedGainsBb": [
+            0.7150986755929924,
+            0.039087884668858486
+          ],
+          "addedNashConvPct": 7.540491552022447,
+          "passiveAddedPct": 428.82166738742234,
+          "isolatedAttackAddedPct": 1.385360759442733e-7,
+          "reductionOnCommonTreeBb": 0.005006050640318893,
+          "solveMs": 542.596625,
+          "peakBytes": 819236
+        },
+        {
+          "menu": "raise",
+          "id": "raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "ce229329cf3e69468800460b3174638b443e0570ffcf6378b9f7b1d352cb8dc1",
+          "ownNashConvPct": 0.0009355359818163933,
+          "expandedNashConvPct": 7.598617453723859,
+          "expandedGainsBb": [
+            0.7150705518883349,
+            0.04479119348405103
+          ],
+          "addedNashConvPct": 7.597681917742042,
+          "passiveAddedPct": 131.5345615428012,
+          "solveMs": 648.530042,
+          "peakBytes": 1095958
+        },
+        {
+          "menu": "raise",
+          "id": "raise-small",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "52a497d2272281cb687749f3c5805d279a3d2c9cafa10af171d2a85437f01228",
+          "ownNashConvPct": 0.017933430211396484,
+          "expandedNashConvPct": 7.946540002476539,
+          "expandedGainsBb": [
+            0.7514806135026513,
+            0.043173386745002595
+          ],
+          "addedNashConvPct": 7.928606572265141,
+          "passiveAddedPct": 301.4193467515472,
+          "isolatedAttackAddedPct": 7.644661287382926,
+          "reductionOnCommonTreeBb": -0.034792254875267936,
+          "solveMs": 1052.569375,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-overbet",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "595b1a6c76d2c697f5a82aeaec339829b089a7785ffba47611969bec12a25755",
+          "ownNashConvPct": 0.0008956358917044938,
+          "expandedNashConvPct": 7.5249326143143405,
+          "expandedGainsBb": [
+            0.7150990287218404,
+            0.037394232709593744
+          ],
+          "addedNashConvPct": 7.524036978422638,
+          "passiveAddedPct": 69.44527563412203,
+          "isolatedAttackAddedPct": 0.02803500667595049,
+          "reductionOnCommonTreeBb": 0.007368483940951798,
+          "solveMs": 896.814083,
+          "peakBytes": 1681770
+        },
+        {
+          "menu": "raise",
+          "id": "raise-pot-raise",
+          "verdict": "over-limit",
+          "qualified": true,
+          "controlQualified": true,
+          "iterations": 2048,
+          "gameKey": "8debda87b4c214ad66194e060d1e88aa5f8acfa324f7839e0a7ea47e1ec44c16",
+          "ownNashConvPct": 0.001876207527056195,
+          "expandedNashConvPct": 7.531816940913556,
+          "expandedGainsBb": [
+            0.7151187862418631,
+            0.03806290784949251
+          ],
+          "addedNashConvPct": 7.529940733386499,
+          "passiveAddedPct": 93.96498284477812,
+          "isolatedAttackAddedPct": 7.13984014133473e-7,
+          "reductionOnCommonTreeBb": 0.00668005128103033,
+          "solveMs": 649.8788330000001,
+          "peakBytes": 1305252
+        }
+      ]
+    }
+  ]
+}
