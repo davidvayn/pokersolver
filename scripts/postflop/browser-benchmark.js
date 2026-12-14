@@ -1,12 +1,12 @@
 /* Execute through browser-harness Runtime.evaluate in an isolated headless tab.
  * This measures the real app worker transport, NOT form parsing/React rendering.
  * Companion UI checks must measure the app's form-to-usable-frame timer. */
-globalThis.postflopBrowserBenchmark = async function ({workerUrl, fixtures, options, repeats = 1, limitMs = 60000, ids}) {
+globalThis.postflopBrowserBenchmark = async function ({workerUrl, fixtures, options, repeats = 1, limitMs = 60000, ids, navigation = false}) {
   if(globalThis.postflopBenchmarkReport && !globalThis.postflopBenchmarkReport.complete) throw new Error('A serial benchmark is already running');
   const report = globalThis.postflopBenchmarkReport = {
     schema:'postflop-m6-browser-worker-v1', measurement:'fresh-worker-through-result-delivery; excludes form/React frame',
     userAgent:navigator.userAgent, hardwareConcurrency:navigator.hardwareConcurrency,
-    crossOriginIsolated, options, repeats, limitMs, results:[], pending:null, complete:false,
+    crossOriginIsolated, options, repeats, limitMs, navigation, results:[], pending:null, complete:false,
   };
   for (const fixture of fixtures.filter(f => !ids || ids.includes(f.id))) {
     for(let trial=0;trial<repeats;trial++) {
@@ -19,7 +19,7 @@ globalThis.postflopBrowserBenchmark = async function ({workerUrl, fixtures, opti
         const visibility=()=>{if(page.visibilityState!=='visible')foregroundThroughout=false;};
         page?.addEventListener('visibilitychange',visibility);
         const done=detail=>{if(settled)return;settled=true;clearTimeout(timer);page?.removeEventListener('visibilitychange',visibility);worker.terminate();resolve({id:fixture.id,frozen:fixture.frozen,trial,elapsedMs:performance.now()-start,foregroundThroughout,...detail});};
-        const timer=setTimeout(()=>done({status:'measurement-limit',last}),limitMs);
+        let timer=setTimeout(()=>done({status:'measurement-limit',last}),limitMs);
         worker.onerror=e=>done({status:'worker-error',message:e.message,last});
         worker.onmessage=({data:m})=>{
           if(m.kind==='progress') {last={iterations:m.iterations,checkedAt:m.snapshot?.iterations??last?.checkedAt,quality:m.snapshot?.quality??last?.quality,runtime:m.runtime};return;}
@@ -27,7 +27,30 @@ globalThis.postflopBrowserBenchmark = async function ({workerUrl, fixtures, opti
           if(m.kind==='complete') {
             const s=m.snapshot;
             if(!s.quality.qualified || s.quality.requestedPotFraction!==options.targetPotFraction || s.quality.nashConvBb>s.quality.requestedTargetBb || m.view.strategyKey!==s.strategyKey || m.view.gameKey!==s.gameKey || s.estimatedPeakBytes>options.memoryBudgetBytes) {done({status:'invalid-result'});return;}
-            done({status:'qualified',snapshot:s,runtime:m.runtime});
+            if(fixture.gameKey && fixture.gameKey!==s.gameKey) {done({status:'wrong-game'});return;}
+            const solved={status:'qualified',snapshot:s,runtime:m.runtime,elapsedMs:performance.now()-start};
+            if(!navigation || !m.view.actions.some(a=>a.id==='check')) {done(solved);return;}
+            // Stop the solve clock at usable delivery. Measure first and
+            // repeat reads independently, without extending the solve limit.
+            clearTimeout(timer);
+            const navMs=[];
+            let mark;
+            const read=()=>{
+              mark=performance.now();
+              worker.postMessage({schemaVersion:1,kind:'view',jobId:1,requestId:navMs.length+1,strategyKey:s.strategyKey,path:['check']});
+            };
+            timer=setTimeout(()=>done({...solved,status:'navigation-timeout',navMs}),5000);
+            worker.onmessage=({data:r})=>{
+              const duration=performance.now()-mark;
+              if(r.kind!=='view'||r.jobId!==1||r.requestId!==navMs.length+1||r.view?.gameKey!==s.gameKey||
+                r.view.strategyKey!==s.strategyKey||r.view.path.length!==1||r.view.path[0]!=='check') {
+                done({...solved,status:'invalid-navigation'});return;
+              }
+              navMs.push(duration);
+              if(navMs.length===1)read();
+              else done({...solved,navMs});
+            };
+            read();
           }
         };
         worker.postMessage({schemaVersion:1,kind:'start',jobId:1,game:fixture.game,options});

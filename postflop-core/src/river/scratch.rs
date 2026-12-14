@@ -16,9 +16,27 @@ pub(super) struct EvalFrame {
     pub child: Vec<f64>,
     pub response: Vec<f64>,
     pub masses: Vec<f64>,
-    // Opt-in only for the root actor during qualification. These are exact
-    // profile child values, not best responses or a cache of all descendants.
-    pub root_action_values: Option<Vec<Vec<f64>>>,
+    // Enabled by the coordinator only at selected decision nodes. Other
+    // frames, including the parallel chance workers, have no capture buffers.
+    pub action_values: Vec<ProfileActionValues>,
+}
+
+pub(super) struct ProfileActionValues {
+    pub node_id: usize,
+    pub values: Vec<Vec<f64>>,
+}
+impl ProfileActionValues {
+    pub fn new(node_id: usize, actions: usize, rows: usize) -> Self {
+        Self {
+            node_id,
+            values: (0..actions).map(|_| vec![0.0; rows]).collect(),
+        }
+    }
+
+    pub fn bytes(actions: usize, rows: usize) -> usize {
+        std::mem::size_of::<Self>()
+            + actions * (std::mem::size_of::<Vec<f64>>() + rows * std::mem::size_of::<f64>())
+    }
 }
 pub(super) fn evaluation(training: &[Frame], parallel: bool) -> Vec<EvalFrame> {
     training
@@ -43,7 +61,7 @@ pub(super) fn evaluation(training: &[Frame], parallel: bool) -> Vec<EvalFrame> {
                 }
             ],
             masses: vec![0.0; frame.masses.len()],
-            root_action_values: None,
+            action_values: Vec::new(),
         })
         .collect()
 }
