@@ -7,8 +7,9 @@ the original gates using less memory than dense DCFR. Dense is still much
 faster and remains the choice for games that fit.
 
 The [child reuse follow-up](#reusing-identical-river-solves) reduced the
-high-card run to 7.29s. The original measurements below describe the solver
-before that optimization.
+high-card run to 7.29s. The [phase-I basis follow-up](#reusing-the-phase-i-basis)
+reached 5.71s while preserving the frozen strategy. The original measurements
+below describe the solver before those optimizations.
 
 ## Reproduce the diagnosis
 
@@ -208,23 +209,109 @@ and DCFR fallback results are excluded. `lpSuccesses` includes accepted hits,
 `childHits` counts reuse, and `lpPivots` counts work actually performed by
 successful LPs. This optimization applies only to native training.
 
+## Reusing the phase-I basis
+
+The [three-way study](../../data/postflop/recovery-basis-reuse-2026-12-14.json)
+compares the original binary from `a9d0624de`, the updated pivot loop with a
+cold start, and the same loop with basis reuse enabled. The native
+`cfrd_recovery train` command now uses the last variant by default. Pass
+`--no-basis-reuse` for a cold start. All three variants retain the exact
+child-result cache. The earlier study commands select cold starts to keep
+their pivot accounting comparable.
+
+The original loop indexed the pivot and target rows through the same matrix.
+The new loop borrows them as disjoint slices, allowing the compiler to
+process adjacent cells efficiently while preserving arithmetic order.
+
+Reusing the previous **final** basis was unsafe as a default. In a pilot
+the weighted turn went from 0.008419 to 0.011537 BB of NashConv, above
+the 0.010 BB limit. Matching terminal payoffs and nonzero reach masks still
+changed the frozen strategies on all three pilot cases. An optimal LP
+can admit several policies with different counterfactual values.
+
+The retained **phase-I** basis instead stops before the first entering
+column that can contain a terminal payoff. The fixed flow rows determine
+every earlier pivot. The variable rows have zero RHS, zero coefficients in
+the leading columns and no artificial variables. They cannot win the ratio
+test or change the objective during that prefix. The solver verifies those
+conditions on each solve, restores the prefix and fills the variable rows
+from the current LP. It keeps the same deterministic pivot rule and counts
+the prefix against the original 10,000 pivot cap.
+
+Every answer must still pass primal, dual, flow, game-value and per-hand
+counterfactual checks. A rejected attempt restarts cold before the existing
+DCFR fallback. Templates and scratch count toward the 2 MiB retained cache.
+`basisSavedPivots` counts skipped pivots in accepted solves. Add it to
+`lpPivots` to recover the cold count for successful LPs. `basisBuildPivots`
+records one-time setup separately. Timing includes retries and setup in
+the total process duration.
+
+### Results
+
+Each row used three fresh processes on an Apple M5 running macOS 26.5.1,
+compiled with Rust 1.97.1 in release mode. Order rotated by case. The table
+shows seconds. Total includes startup, training, recipe writing and recovery.
+LP time covers training simplex calls. Separate audit replays are excluded.
+One observation per variant and case makes small timing differences noisy.
+
+| Case | Updates | Total original | Total cold | Total reuse | LP original | LP cold | LP reuse | NashConv (BB) | All checks |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| flop-fresh-high | 512 | 7.196 | 6.225 | 5.708 | 2.217 | 1.267 | 0.959 | 0.008685 | Pass |
+| flop-paired | 512 | 11.908 | 9.219 | 8.506 | 5.260 | 2.894 | 2.183 | 0.007147 | Pass |
+| flop-fresh-connected | 512 | 5.040 | 4.540 | 4.468 | 0.885 | 0.585 | 0.423 | 0.000458 | Pass |
+| flop-fresh-monotone | 512 | 16.943 | 13.764 | 14.754 | 7.045 | 3.779 | 3.459 | 0.007012 | Pass |
+| flop-unseen | 512 | 14.866 | 10.833 | 10.509 | 6.352 | 3.326 | 2.641 | 0.006380 | Pass |
+| turn-weighted | 512 | 1.270 | 0.681 | 0.606 | 0.988 | 0.421 | 0.359 | 0.008419 | Pass |
+| turn-raise | 512 | 2.071 | 0.857 | 0.660 | 1.631 | 0.538 | 0.386 | 0.015678 | Fail |
+| turn-raise | 1024 | 4.502 | 1.532 | 1.527 | 3.711 | 0.994 | 0.942 | 0.009092 | Pass |
+| turn-raise | 2048 | 6.518 | 2.325 | 2.883 | 5.541 | 1.618 | 1.935 | 0.004021 | Pass |
+
+All 27 runs reproduced the pinned recipe bytes, complete policy fingerprint,
+profile values, both best responses, independent audit, child fallback counts
+and verdicts. The 512-update raised turn still misses the 0.010 BB NashConv
+gate. It qualifies at the next tested budget of 1,024.
+
+Across the nine cases the original, cold and warm totals were 70.32, 49.98
+and 49.62 seconds. Training simplex calls accounted for 33.63, 15.42 and
+13.29 seconds respectively. The pivot loop accounts for most of the initial
+gain. The additional 13.8% reduction in simplex time with basis reuse produced
+only a 0.7% reduction in aggregate elapsed time in this first comparison.
+The monotone flop and 2,048-update turn took longer with reuse in this run.
+
+The warm solver accepted 3,803,716 attempts and restarted 31,752 cold
+(0.83%). There were 7,767,077 skipped pivots on successful paths and 44
+setup pivots. Failed attempts contribute time but do not count as saved
+pivots. Maximum retained bytes rose from 602,143 cold to 666,671 warm.
+Maximum measured RSS was 7.05 MB original, 7.18 MB cold and 6.77 MB warm.
+Allocator peak rose from 2.34 MB cold to 2.40 MB warm.
+
+### Reproduce the comparison
+
+Build an unmodified reference from the previous release, then the current
+candidate in the repository root. The source hashes and binary digests
+are in the study. The runner uses macOS `time -l` and rejects any policy or
+audit mismatch. All processes run serially.
+
+```sh
+D=$(mktemp -d)
+git archive a9d0624dee675b53abf23a8cd8cff564cfb4d56d postflop-core data/postflop/reference-v1.json | tar -x -C "$D"
+cargo build --release --locked --manifest-path "$D/postflop-core/Cargo.toml" --features allocation-tracking --example cfrd_recovery
+cargo build --release --locked --manifest-path postflop-core/Cargo.toml --features allocation-tracking --example cfrd_recovery
+node scripts/postflop/recovery-study.mjs "$D/basis.json" --basis "$D/postflop-core/target/release/examples/cfrd_recovery"
+POSTFLOP_RECOVERY_REPLAY=1 node --test scripts/postflop/*.test.mjs
+```
+
 ## Scaling decision
 
-**Keep this native and defer oversized games.** On these small flops the
-memory saving is real. Two of five decomposed flops finished in ten seconds
-with reuse. On the small turns dense DCFR also used less memory. The 512-update
-setting failed one quality gate. Testing two or three holdings per seat
-does not establish viability for arbitrary ranges, deep stacks or recursive
-cuts. No browser, public solver, saved strategy or Practice behavior changed.
+**Keep this native and defer oversized games.** Three of five small native
+flops finished within ten seconds in the three-way study. Two or three
+holdings per seat do not establish viability for arbitrary ranges, deep
+stacks or recursive cuts. No browser, public solver, saved policy or
+Practice behavior changed.
 
-The next bounded experiment should reduce simplex work. Try reusing a checked
-basis on consecutive solves of the same river geometry. Rebuild coefficients
-at current reaches, reject any failed primal, dual or counterfactual check,
-and measure the cold restart rate, full process latency and peak memory.
-Repeat the seven cases including the 512-update miss. Measure the first
-qualifying budget separately. Before attempting an oversized game, verify
-nested cuts on a small game against an independent complete-policy traversal,
-including zero-reach histories, and account for simultaneous parent and child
-scratch. Browser execution and full-hand exploitability remain unmeasured.
+Before attempting an oversized game, verify nested cuts on a small game
+against an independent complete-policy traversal, including zero-reach
+histories. Account for simultaneous parent and child scratch. Browser
+execution and full-hand exploitability remain unmeasured.
 The [omitted river-size study](river-sizes-2026-12-14.md) separately covers
 betting abstraction risk on deeper stacks.

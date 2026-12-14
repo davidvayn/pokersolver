@@ -120,10 +120,13 @@ fn solve_checked(
     let training_seconds = train_start.elapsed().as_secs_f64();
     let checking_start = Instant::now();
     let frozen = game.freeze()?;
-    let maximum_probability_sum_error = game.check_probabilities(&frozen)?;
-    let (profile_value_bb, best_response_value_bb) = check::verify(&game, &frozen, &guard)?;
     let action_values = values::collect(&game, &frozen, &guard)?;
-    let ev_check = check::verify_values(&game, &frozen, &action_values, &guard)?;
+    let check::FrozenCheck {
+        probability_error: maximum_probability_sum_error,
+        profile: profile_value_bb,
+        best: best_response_value_bb,
+        values: ev_check,
+    } = check::verify_frozen(&game, &frozen, &action_values, &guard)?;
     let vector = [
         game.profile_value(&frozen, 0, &guard)?,
         game.profile_value(&frozen, 1, &guard)?,

@@ -183,13 +183,12 @@ fn encode(
 }
 
 fn verification(
-    input: &SpotInput,
+    footprint: &SpotFootprint,
     profile: [f64; 2],
     best: [f64; 2],
     ev: f64,
     prob: f64,
 ) -> Result<Verification, String> {
-    let footprint = audit(input)?;
     let gain = [best[0] - profile[0], best[1] - profile[1]];
     let total = gain.iter().sum::<f64>();
     if profile.iter().chain(&best).any(|v| !v.is_finite())
@@ -224,7 +223,7 @@ pub fn export(input: SpotInput, limits: PilotLimits, directory: &Path) -> Result
     }
     let (report, game, frozen, values) = solve_checked(input.clone(), limits)?;
     let checked = verification(
-        &input,
+        &audit(&input)?,
         report.profile_value_bb,
         report.best_response_value_bb,
         report.maximum_action_ev_error_bb,
@@ -337,7 +336,7 @@ pub fn verify(path: &Path) -> Result<Manifest, String> {
         visits: Cell::new(0),
     };
     let config = config_for_audit(&manifest.input, true)?;
-    let game = Game::new(&config, &guard)?;
+    let game = Game::for_verification(&config, &guard)?;
     if game.nodes.len() != manifest.tree_nodes
         || game.root != manifest.root
         || game.decisions() != manifest.decision_nodes
@@ -349,13 +348,13 @@ pub fn verify(path: &Path) -> Result<Manifest, String> {
     let mut frozen = game
         .nodes
         .iter()
-        .map(|n| vec![0.0; n.sums.len()])
+        .map(|n| vec![0.0; game.cells(n)])
         .collect::<Vec<_>>();
     let mut values = game
         .nodes
         .iter()
         .map(|n| values::NodeValues {
-            cells: vec![0.0; n.sums.len()],
+            cells: vec![0.0; game.cells(n)],
             available: match &n.kind {
                 Kind::Decision { actor, .. } => {
                     vec![false; game.boards[n.board].legal[*actor].len()]
@@ -427,10 +426,15 @@ pub fn verify(path: &Path) -> Result<Manifest, String> {
             return Err("trailing binary shard bytes".into());
         }
     }
-    let prob = game.check_probabilities(&frozen)?;
-    let (profile, best) = check::verify(&game, &frozen, &guard)?;
-    let ev = check::verify_values(&game, &frozen, &values, &guard)?;
-    let actual = verification(&manifest.input, profile, best, ev.maximum_error, prob)?;
+    drop(prefixes);
+    let checked = check::verify_frozen(&game, &frozen, &values, &guard)?;
+    let actual = verification(
+        &footprint,
+        checked.profile,
+        checked.best,
+        checked.values.maximum_error,
+        checked.probability_error,
+    )?;
     if serde_json::to_value(&actual).map_err(|e| e.to_string())?
         != serde_json::to_value(&manifest.verification).map_err(|e| e.to_string())?
     {
@@ -496,6 +500,23 @@ mod tests {
             &directory
         )
         .is_err());
+        // The last record is the root. Its last action EV is available in
+        // this fixture. Update both file hashes so the numerical check runs.
+        assert_eq!(manifest.root + 1, manifest.tree_nodes);
+        let mut altered = manifest.clone();
+        let last = altered.shards.last_mut().unwrap();
+        let mut bytes = fs::read(directory.join(format!("{}.bin", last.sha256))).unwrap();
+        let offset = bytes.len() - 4;
+        bytes[offset..].copy_from_slice(&1000.0f32.to_le_bytes());
+        last.sha256 = digest(&bytes);
+        write_new(&directory.join(format!("{}.bin", last.sha256)), &bytes).unwrap();
+        let bytes = serde_json::to_vec(&altered).unwrap();
+        let path = directory.join(format!("{}.json", digest(&bytes)));
+        write_new(&path, &bytes).unwrap();
+        assert!(verify(&path)
+            .unwrap_err()
+            .contains("stored action-EV error"));
+
         let shard = directory.join(format!("{}.bin", manifest.shards[0].sha256));
         let mut bytes = fs::read(&shard).unwrap();
         bytes[0] ^= 1;

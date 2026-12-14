@@ -1,7 +1,7 @@
 //! River-only training workspace. Public chance and the trunk keep separate
 //! ordered nodes. Reuse checked values only for bit-identical child inputs.
 use super::super::{Context, Options, Reaches, Tree, Values};
-use super::{solve_compiled, Form, Workspace};
+use super::{small_lp::Basis, solve_compiled, Form, Workspace};
 use postflop_core::rules::{Phase, State};
 use std::{mem::size_of, time::Instant};
 
@@ -55,6 +55,7 @@ struct Compiled {
     tree: Tree,
     form: Form,
     workspace: Workspace,
+    basis: Option<Box<Basis>>,
     checked: Box<[CheckedChild]>,
     next: usize,
 }
@@ -85,8 +86,18 @@ impl Compiled {
                         }
                     }
                 }
-                let solved = solve_compiled(tree, ctx, reach, &self.form, &mut self.workspace)?;
-                solved_pivots = Some(solved.1);
+                let skipped = ctx.sequence_stats.basis_saved_pivots;
+                let solved = solve_compiled(
+                    tree,
+                    ctx,
+                    reach,
+                    &self.form,
+                    &mut self.workspace,
+                    self.basis.as_deref_mut().map(|basis| (basis, options)),
+                )?;
+                // A later exact child hit also avoids the invariant prefix.
+                solved_pivots =
+                    Some(solved.1 + (ctx.sequence_stats.basis_saved_pivots - skipped) as usize);
                 Ok(solved)
             });
         let fallback = self.tree.updates != 0;
@@ -139,6 +150,7 @@ impl Compiled {
             bytes += vec_bytes(&sequences[0]) + vec_bytes(&sequences[1]);
         }
         let lp = &self.workspace;
+
         bytes += std::mem::size_of_val(self.checked.as_ref());
         bytes += self
             .checked
@@ -165,18 +177,20 @@ struct Payoffs {
 
 pub struct TrainingCache {
     reuse_children: bool,
+    reuse_basis: bool,
     geometries: Vec<Compiled>,
     payoffs: Box<[Option<Payoffs>]>,
     bytes: usize,
 }
 impl TrainingCache {
-    pub fn new(reuse_children: bool) -> Self {
+    pub fn new(reuse_children: bool, reuse_basis: bool) -> Self {
         let geometries = Vec::with_capacity(MAX_GEOMETRIES);
         let payoffs: Box<[Option<Payoffs>]> =
             std::iter::repeat_with(|| None).take(PAYOFF_SLOTS).collect();
         let bytes = vec_bytes(&geometries) + std::mem::size_of_val(payoffs.as_ref());
         Self {
             reuse_children,
+            reuse_basis,
             geometries,
             payoffs,
             bytes,
@@ -232,10 +246,34 @@ impl TrainingCache {
                     tree,
                     form,
                     workspace,
+                    basis: None,
                     checked,
                     next: 0,
                 };
-                let bytes = entry.heap_bytes();
+                let mut bytes = entry.heap_bytes();
+                let available = CACHE_BUDGET_BYTES - self.bytes;
+                if self.reuse_basis && bytes < available {
+                    let w = &entry.workspace;
+                    // Before any private action sequence appears in a terminal,
+                    // its payoff column is zero for every board and reach.
+                    let leading = entry
+                        .form
+                        .terminals
+                        .iter()
+                        .flat_map(|(seq, _)| seq[0].iter().copied())
+                        .min()
+                        .unwrap_or(0);
+                    if let Some(basis) =
+                        Basis::new(&w.a, &w.b, &w.c, w.dual_start, leading, available - bytes)
+                    {
+                        ctx.sequence_stats.basis_build_pivots += basis.pivots() as u64;
+                        let extra = size_of::<Basis>() + basis.heap_bytes();
+                        if extra <= available - bytes {
+                            bytes += extra;
+                            entry.basis = Some(Box::new(basis));
+                        }
+                    }
+                }
                 let nanos = assemble.elapsed().as_nanos();
                 ctx.sequence_stats.assembly_ns += nanos;
                 ctx.child_solve_ns += nanos;
@@ -434,9 +472,11 @@ mod tests {
             trunk_updates: 3,
             ..Options::default()
         };
-        let train = |use_cache| {
+        let train = |use_cache, reuse_basis| {
             let mut ctx = Context::new(spec.clone());
-            if use_cache {
+            if reuse_basis {
+                ctx.enable_basis_cache(true);
+            } else if use_cache {
                 ctx.enable_sequence_cache(true);
             }
             let root = ctx.game.root();
@@ -447,9 +487,57 @@ mod tests {
             assert_eq!(ctx.sequence_stats.child_hits > 0, use_cache);
             (
                 serde_json::to_vec(&recipe).unwrap(),
-                ctx.lp_pivots + ctx.sequence_stats.saved_pivots,
+                ctx.lp_pivots
+                    + ctx.sequence_stats.saved_pivots
+                    + ctx.sequence_stats.basis_saved_pivots,
             )
         };
-        assert_eq!(train(false), train(true));
+        let control = train(false, false);
+        assert_eq!(control, train(true, false));
+        assert_eq!(control, train(true, true));
+    }
+
+    #[test]
+    fn checked_basis_restarts_cold_before_falling_back() {
+        let mut ctx = Context::new(specification("turn-dry"));
+        ctx.enable_basis_cache(false);
+        let rules = &ctx.game.spec.betting;
+        let state = ctx
+            .game
+            .root()
+            .play("check", rules)
+            .unwrap()
+            .play("check", rules)
+            .unwrap()
+            .deal(28, rules)
+            .unwrap();
+        let reach = ctx.reach();
+        let mut options = Options {
+            child_solver: ChildSolver::SequenceForm,
+            child_max_updates: 1,
+            ..Options::default()
+        };
+        let initial = training_child(&mut ctx, state.clone(), &reach, &options);
+        assert_eq!(initial.2, 0);
+        assert_eq!(ctx.sequence_stats.basis_attempts, 1);
+        let pivots = ctx.lp_pivots;
+
+        let warm = training_child(&mut ctx, state.clone(), &reach, &options);
+        assert_eq!(warm.2, 0);
+        assert_eq!(ctx.sequence_stats.basis_hits, 2);
+        assert_eq!(ctx.lp_pivots, 2 * pivots);
+        assert!(ctx.sequence_stats.basis_saved_pivots > 0);
+
+        // Force the child quality gate to reject even an optimal LP.
+        options.child_error_bb = -1.0;
+        let fallback = training_child(&mut ctx, state, &reach, &options);
+        assert_eq!(fallback.2, 1);
+        assert_eq!(ctx.sequence_stats.basis_attempts, 3);
+        assert_eq!(ctx.sequence_stats.basis_hits, 2);
+        assert_eq!(ctx.sequence_stats.basis_restarts, 1);
+        assert_eq!(ctx.lp_fallbacks, 1);
+        let cache = ctx.sequence_training.as_ref().unwrap();
+        assert!(cache.geometries[0].basis.is_some());
+        assert!(cache.bytes <= CACHE_BUDGET_BYTES);
     }
 }

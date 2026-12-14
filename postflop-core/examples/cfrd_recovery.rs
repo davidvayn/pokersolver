@@ -169,7 +169,10 @@ fn main() {
             ctx.cut_before_river = options.cut_before_river;
             let reuse = !args.iter().any(|s| s == "--uncached");
             let reuse_children = reuse && !args.iter().any(|s| s == "--no-child-reuse");
-            if reuse {
+            let reuse_basis = reuse && !args.iter().any(|s| s == "--no-basis-reuse");
+            if reuse_basis {
+                ctx.enable_basis_cache(reuse_children);
+            } else if reuse {
                 ctx.enable_sequence_cache(reuse_children);
             }
             let state = ctx.game.root();
@@ -186,6 +189,9 @@ fn main() {
                 "worstChildErrorBb":ctx.worst_child_error_bb,"lpSuccesses":ctx.lp_successes,
                 "lpFallbacks":ctx.lp_fallbacks,"lpPivots":ctx.lp_pivots,
                 "reuseChildren":reuse_children,"childHits":s.child_hits,"savedPivots":s.saved_pivots,
+                "reuseBasis":reuse_basis,"basisAttempts":s.basis_attempts,"basisHits":s.basis_hits,
+                "basisRestarts":s.basis_restarts,
+                "basisSavedPivots":s.basis_saved_pivots,"basisBuildPivots":s.basis_build_pivots,
                 "buildMs":ctx.child_build_ns as f64/1e6,"childSolveMs":ctx.child_solve_ns as f64/1e6,
                 "assemblyMs":s.assembly_ns as f64/1e6,"simplexMs":s.simplex_ns as f64/1e6,
                 "extractionMs":s.extraction_ns as f64/1e6,
@@ -197,7 +203,7 @@ fn main() {
         }
         "replay" => fs::read(&args[3]).unwrap(),
         _ => panic!(
-            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse]"
+            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse] [--no-basis-reuse]"
         ),
     };
     let recipe: Recipe = serde_json::from_slice(&encoded).unwrap();

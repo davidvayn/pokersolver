@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, statSync, writeFileSync, renameSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
@@ -19,8 +19,11 @@ const sources = [
   'scripts/postflop/recovery-study.mjs','postflop-core/Cargo.lock','data/postflop/reference-v1.json',
 ];
 function measure(...args) {
+  return measureBinary(binary, ...args);
+}
+function measureBinary(executable, ...args) {
   const start = performance.now();
-  const proc = spawnSync('/usr/bin/time',['-l',binary,...args],{encoding:'utf8',timeout:900_000,maxBuffer:8*1024*1024});
+  const proc = spawnSync('/usr/bin/time',['-l',executable,...args],{encoding:'utf8',timeout:900_000,maxBuffer:8*1024*1024});
   const processMs = performance.now() - start;
   const processPeakRssBytes = Number(proc.stderr?.match(/(\d+)\s+maximum resident set size/)?.[1]);
   assert.equal(proc.status,0, String(proc.error ?? proc.stderr));
@@ -69,12 +72,73 @@ export function compare(spot, dense, train, checked, legacy, updates = 512) {
   return {spot, sequenceVerdict, legacyVerdict, dense, train, checked, legacy};
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+// Rotate the order to spread startup and thermal effects across variants.
+// Compare each result to the original independent audit before reporting speed.
+function basisStudy(output, report, original) {
+  const reference = 'data/postflop/recovery-child-reuse-2026-12-14.json';
+  report.schema = 'native-cfrd-basis-reuse-v1';
+  report.sources[reference] = sha(reference);
+  report.originalBinarySha256 = sha(original);
+  report.cpu = cpus()[0].model;
+  report.methodology = 'Serial fresh processes with exact child reuse. Original release, updated cold solver and updated solver with phase-I basis reuse. Each train process includes recovery. Audit replay is separate. RSS is macOS time -l in bytes.';
+  const dir = mkdtempSync(join(tmpdir(), 'basis-study-'));
+  try {
+    const order = ['original', 'cold', 'warm'];
+    for (const control of JSON.parse(readFileSync(reference)).runs) {
+      const {spot, frozenSha256} = control;
+      const updates = control.train.options.trunkUpdates;
+      const extra = updates === 512 ? [] : ['--raise-updates=' + updates];
+      const row = {spot, updates, order:[...order], frozenSha256};
+      for (const variant of order) {
+        const path = join(dir, variant + '.json');
+        const exe = variant === 'original' ? original : binary;
+        const flags = variant === 'cold' ? ['--no-basis-reuse'] : [];
+        const train = measureBinary(exe, 'train', spot, 'sequence', path, ...extra, ...flags);
+        assert.equal(sha(path), frozenSha256);
+        const checked = measureBinary(exe, 'replay', spot, 'sequence', path, '--audit', ...extra);
+        assert.equal(train.gameKey, control.train.gameKey);
+        assert.deepEqual(train.options, control.train.options);
+        assert.deepEqual(train.quality, checked.quality);
+        assert.deepEqual(checked.audit, control.checked.audit);
+        assert.deepEqual(checked.quality, control.checked.quality);
+        const verdict = assess(train, checked, updates);
+        assert.deepEqual(verdict, control.sequenceVerdict);
+        const t = train.training;
+        assert(t.reuse && t.reuseChildren && t.peakRetainedBytes <= 2 * 1024 * 1024);
+        if (variant !== 'original') {
+          assert.equal(t.reuseBasis, variant === 'warm');
+          assert.equal(t.basisAttempts, t.basisHits + t.basisRestarts);
+          assert.equal(t.basisHits > 0, t.reuseBasis);
+        }
+        for (const key of ['lpSuccesses','lpFallbacks','childSolves','childHits','childLimitHits','worstChildErrorBb','savedPivots']) {
+          assert.equal(t[key], control.train.training[key]);
+        }
+        assert.equal(t.lpPivots + (t.basisSavedPivots ?? 0), control.train.training.lpPivots);
+        row[variant] = {
+          processMs:train.processMs, processPeakRssBytes:train.processPeakRssBytes,
+          controlledPeakBytes:train.controlledPeakBytes, training:t, verdict,
+          nashConvBb:checked.quality.nashConvBb, strategy:checked.audit.completeStrategyFingerprint,
+        };
+        console.error(spot, updates, variant, train.processMs.toFixed(0), t.simplexMs.toFixed(0),
+          t.basisHits ?? 0, t.basisRestarts ?? 0, verdict.combinedPass);
+      }
+      order.push(order.shift());
+      report.runs.push(row);
+      writeFileSync(output+'.part',JSON.stringify(report,null,2)+'\n');
+      renameSync(output+'.part',output);
+    }
+  } finally {
+    rmSync(dir, {recursive:true, force:true});
+  }
+}
+
+function main() {
   assert.equal(process.platform,'darwin','uses macOS time -l resident set size in bytes');
   const [output, ...spots] = process.argv.slice(2);
   const followup = spots.length === 1 && spots[0] === '--followup';
   const reuse = spots.length === 1 && spots[0] === '--child-reuse';
-  assert(output && (reuse || followup || spots.every(s => cases.includes(s))),'recovery-study.mjs OUTPUT.json [--child-reuse | --followup | spot ...]');
+  const basis = spots.length === 2 && spots[0] === '--basis';
+  assert(output && (basis || reuse || followup || spots.every(s => cases.includes(s))),'recovery-study.mjs OUTPUT.json [--basis ORIGINAL_BINARY | --child-reuse | --followup | spot ...]');
   for (const src of sources.filter(p => p.endsWith('.rs'))) {
     assert(statSync(binary).mtimeMs >= statSync(src).mtimeMs,'rebuild before measuring '+src);
   }
@@ -85,6 +149,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     methodology:'Serial fresh native processes on macOS. Dense checks every 16 updates. Train includes all declared trunk updates and recovery, excluding recipe file write from solveMs. Replays restore a frozen recipe without training. Process time includes I/O and startup. Allocator requests are separate from peak process RSS.',
     runs:[],
   };
+  if (basis) return basisStudy(output, report, spots[1]);
   const dir=mkdtempSync(join(tmpdir(),'cfrd-study-'));
   const plan = (spots.length && !reuse ? spots : cases).map(spot => [spot,512]);
   if (reuse) {
@@ -119,13 +184,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   for (const [spot,updates] of plan) {
     const extra = updates === 512 ? [] : ['--raise-updates='+updates];
     const path=join(dir,spot+'.json');
-    const train=measure('train',spot,'sequence',path,...extra);
+    const train=measure('train',spot,'sequence',path,...extra,'--no-basis-reuse');
     const checked=measure('replay',spot,'sequence',path,'--audit',...extra);
     const row = reuse
       ? {spot, train, checked, sequenceVerdict:assess(train,checked,updates)}
       : compare(spot,measure('dense',spot),train,checked,measure('replay',spot,'dcfr',path,'--audit',...extra),updates);
     if (spot === 'flop-fresh-high') {
-      const uncached=measure('train',spot,'sequence',path+'.uncached',reuse ? '--no-child-reuse' : '--uncached');
+      const uncached=measure('train',spot,'sequence',path+'.uncached','--no-basis-reuse',reuse ? '--no-child-reuse' : '--uncached');
       assert.equal(uncached.recipeKey,train.recipeKey);
       assert.deepEqual(uncached.quality,train.quality);
       assert(readFileSync(path).equals(readFileSync(path+'.uncached')));
@@ -139,3 +204,5 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     console.error(spot,train.recipeKey,train.quality?.nashConvBb,row.sequenceVerdict.combinedPass,train.failure??checked.auditError??'');
   }
 }
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) main();
