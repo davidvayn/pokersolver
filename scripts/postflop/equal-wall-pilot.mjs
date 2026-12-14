@@ -12,7 +12,7 @@ assert(budgets.every(n=>Number.isSafeInteger(n)&&n>0&&n<=300000));
 assert(Number.isSafeInteger(reserve)&&reserve>=0&&budgets.every(n=>reserve<=n));
 assert(Number.isSafeInteger(repeats)&&repeats>0&&repeats<=4);
 const binary='postflop-core/target/release/examples/cfrd_trunk';
-const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','postflop-core/examples/support/sequence.rs','postflop-core/examples/support/small_lp.rs','postflop-core/examples/support/wall_budget.rs','scripts/postflop/equal-wall-pilot.mjs'];
+const sources=['postflop-core/examples/cfrd_trunk.rs','postflop-core/examples/support/cfrd.rs','postflop-core/examples/support/sequence.rs','postflop-core/examples/support/sequence_training.rs','postflop-core/examples/support/recovery.rs','postflop-core/examples/support/small_lp.rs','postflop-core/examples/support/wall_budget.rs','scripts/postflop/equal-wall-pilot.mjs'];
 for(const p of sources.filter(p=>p.endsWith('.rs')))assert(statSync(binary).mtimeMs>=statSync(p).mtimeMs,'rebuild the native example before measuring');
 const report={schema:'equal-wall-cfrd-pilot-v1',recordedAt:'2026-12-11',baselineCommit:execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),
   provenance:Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(readFileSync(p)).digest('hex')])),

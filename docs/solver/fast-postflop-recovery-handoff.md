@@ -1,5 +1,9 @@
 # Native CFR-D recovery handoff
 
+**December 14 update** — The [completed investigation](cfrd-recovery-2026-12-14.md)
+includes the frozen failure fixture, replacement recovery, independent checks
+and the decision on scaling. The steps below preserve the original experiment.
+
 Keep dense DCFR for games that fit. This milestone investigates bounded-memory recovery in the native CFR-D example. Keep the public solver, Practice, saved studies, and browser artifacts outside the experiment. The [December 12 receipt](../../data/postflop/sequence-flop-validation-2026-12-12.json) is the baseline.
 
 ## Reproduce the high-card failure

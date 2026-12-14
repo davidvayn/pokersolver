@@ -14,14 +14,20 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::time::Instant;
+#[path = "recovery.rs"]
+mod recovery;
 #[path = "sequence.rs"]
 mod sequence;
+pub use recovery::{RecoveryFailure, RecoveryLpStats, RecoveryMethod};
 
 pub type Vectors = [Vec<f64>; 2];
 // The explicit pilot already refuses >8 holdings/seat; use stack scratch for
 // those rows, not thousands of heap allocations per disposable solve. Stored
 // summaries and policy rows still contain only the actual exact support.
-type Reaches = [[f64; 8]; 2];
+pub type Reaches = [[f64; 8]; 2];
+pub type CutAudit<'a> = dyn FnMut(&[String], &Reaches, &Vectors, &Tree, &Values) + 'a;
+pub type GadgetAudit<'a> =
+    dyn FnMut(&[String], usize, &Reaches, &[f64], &[f64], &Tree, &Values) + 'a;
 fn zeros(n: [usize; 2]) -> Vectors {
     n.map(|n| vec![0.0; n])
 }
@@ -188,6 +194,13 @@ pub struct Context {
     pub lp_successes: u64,
     pub lp_fallbacks: u64,
     pub lp_pivots: u64,
+    pub recovery_method: RecoveryMethod,
+    pub recovery_lp: RecoveryLpStats,
+    pub recovery_build_ns: u128,
+    pub recovery_solve_ns: u128,
+    pub recovery_verify_ns: u128,
+    sequence_training: Option<sequence::TrainingCache>,
+    pub sequence_stats: sequence::SequenceStats,
 }
 impl Context {
     pub fn new(spec: GameSpec) -> Self {
@@ -227,7 +240,17 @@ impl Context {
             lp_successes: 0,
             lp_fallbacks: 0,
             lp_pivots: 0,
+            recovery_method: RecoveryMethod::default(),
+            recovery_lp: RecoveryLpStats::default(),
+            recovery_build_ns: 0,
+            recovery_solve_ns: 0,
+            recovery_verify_ns: 0,
+            sequence_training: None,
+            sequence_stats: sequence::SequenceStats::default(),
         }
+    }
+    pub fn enable_sequence_cache(&mut self) {
+        self.sequence_training = Some(sequence::TrainingCache::default());
     }
     pub fn reach(&self) -> Reaches {
         ones(self.n)
@@ -440,6 +463,15 @@ impl Tree {
     pub fn cuts(&self) -> usize {
         self.nodes.iter().filter(|n| n.cut.is_some()).count()
     }
+    pub fn audit_node(&self, id: usize) -> (&State, &[String], &[usize], Option<Vec<f64>>) {
+        let node = &self.nodes[id];
+        (
+            &node.state,
+            &node.path,
+            &node.children,
+            node.bank.as_ref().map(|b| b.policy(true)),
+        )
+    }
     pub fn train(&mut self, ctx: &mut Context, options: &Options, steps: u32) {
         assert_eq!(self.game_key, ctx.game.key);
         assert!(
@@ -497,13 +529,21 @@ impl Tree {
                 };
                 let mut v = Values::zero(ctx.n);
                 for state in roots {
-                    let start = Instant::now();
-                    let mut sub = Tree::build(ctx, state, false);
-                    ctx.child_build_ns += start.elapsed().as_nanos();
-                    ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(sub.nodes());
-                    let start = Instant::now();
-                    let (value, error, updates) = sub.solve_child(ctx, &reach, options);
-                    ctx.child_solve_ns += start.elapsed().as_nanos();
+                    let (value, error, updates) = if options.child_solver
+                        == ChildSolver::SequenceForm
+                        && ctx.sequence_training.is_some()
+                    {
+                        sequence::training_child(ctx, state, &reach, options)
+                    } else {
+                        let start = Instant::now();
+                        let mut sub = Tree::build(ctx, state, false);
+                        ctx.child_build_ns += start.elapsed().as_nanos();
+                        ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(sub.nodes());
+                        let start = Instant::now();
+                        let result = sub.solve_child(ctx, &reach, options);
+                        ctx.child_solve_ns += start.elapsed().as_nanos();
+                        result
+                    };
                     ctx.child_solves += 1;
                     ctx.child_updates += updates as u64;
                     ctx.worst_child_error_bb = ctx.worst_child_error_bb.max(error);
@@ -592,7 +632,7 @@ impl Tree {
         take: Option<(usize, &[f64])>,
         max: u32,
         error: f64,
-    ) -> (Values, f64, u32) {
+    ) -> (Values, f64, u32, Option<Bank>) {
         let mut take_bank = take.map(|(p, _)| Bank::new(ctx.n[p], 2));
         let mut result = Values::zero(ctx.n);
         let mut residual = f64::INFINITY;
@@ -604,11 +644,11 @@ impl Tree {
                 result = self.gadget(ctx, reach, take, &mut take_bank, false, None);
                 residual = self.child_error(ctx, &result);
                 if residual <= error {
-                    return (result, residual, t);
+                    return (result, residual, t, take_bank);
                 }
             }
         }
-        (result, residual, max)
+        (result, residual, max, take_bank)
     }
     fn child_error(&self, ctx: &Context, result: &Values) -> f64 {
         let masses = ctx.masses(&self.nodes[0].state.board, &ctx.reach());
@@ -629,13 +669,26 @@ impl Tree {
         reach: &Reaches,
         options: &Options,
     ) -> (Values, f64, u32) {
+        self.solve_child_with(ctx, reach, options, sequence::solve)
+    }
+    fn solve_child_with(
+        &mut self,
+        ctx: &mut Context,
+        reach: &Reaches,
+        options: &Options,
+        solve: impl FnOnce(
+            &mut Tree,
+            &mut Context,
+            &Reaches,
+        ) -> Result<(Values, usize), sequence::Failure>,
+    ) -> (Values, f64, u32) {
         assert_eq!(
             self.updates, 0,
             "child solves start without retained training state"
         );
         if options.child_solver == ChildSolver::SequenceForm {
             ctx.lp_attempts += 1;
-            if let Ok((value, pivots)) = sequence::solve(self, ctx, reach) {
+            if let Ok((value, pivots)) = solve(self, ctx, reach) {
                 let error = self.child_error(ctx, &value);
                 if value
                     .profile
@@ -658,13 +711,14 @@ impl Tree {
                 }
             }
         }
-        self.optimize(
+        let (value, error, updates, _) = self.optimize(
             ctx,
             reach,
             None,
             options.child_max_updates,
             options.child_error_bb,
-        )
+        );
+        (value, error, updates)
     }
     fn gadget(
         &mut self,
@@ -734,6 +788,39 @@ impl Tree {
         v
     }
     pub fn evaluate(&mut self, ctx: &mut Context, options: &Options) -> Values {
+        self.try_evaluate(ctx, options).expect("checked recovery")
+    }
+    pub fn try_evaluate(
+        &mut self,
+        ctx: &mut Context,
+        options: &Options,
+    ) -> Result<Values, RecoveryFailure> {
+        self.evaluate_inner(ctx, options, &mut None, &mut None)
+    }
+    pub fn try_evaluate_with_audit(
+        &mut self,
+        ctx: &mut Context,
+        options: &Options,
+        observer: &mut CutAudit<'_>,
+    ) -> Result<Values, RecoveryFailure> {
+        self.evaluate_inner(ctx, options, &mut Some(observer), &mut None)
+    }
+    pub fn try_evaluate_with_audits(
+        &mut self,
+        ctx: &mut Context,
+        options: &Options,
+        cut: &mut CutAudit<'_>,
+        gadget: &mut GadgetAudit<'_>,
+    ) -> Result<Values, RecoveryFailure> {
+        self.evaluate_inner(ctx, options, &mut Some(cut), &mut Some(gadget))
+    }
+    fn evaluate_inner(
+        &mut self,
+        ctx: &mut Context,
+        options: &Options,
+        cut_audit: &mut Option<&mut CutAudit<'_>>,
+        gadget_audit: &mut Option<&mut GadgetAudit<'_>>,
+    ) -> Result<Values, RecoveryFailure> {
         assert_eq!(self.game_key, ctx.game.key);
         if let Some(pinned) = &self.pinned {
             assert_eq!(
@@ -741,7 +828,7 @@ impl Tree {
                 "recovery settings are part of the frozen identity"
             );
         }
-        self.eval_at(ctx, 0, ctx.reach(), options)
+        self.eval_at(ctx, 0, ctx.reach(), options, cut_audit, gadget_audit)
     }
     fn eval_at(
         &mut self,
@@ -749,35 +836,75 @@ impl Tree {
         id: usize,
         reach: Reaches,
         options: &Options,
-    ) -> Values {
+        cut_audit: &mut Option<&mut CutAudit<'_>>,
+        gadget_audit: &mut Option<&mut GadgetAudit<'_>>,
+    ) -> Result<Values, RecoveryFailure> {
         if let Some(summary) = &self.nodes[id].cut {
             let summary = summary.clone();
             let state = self.nodes[id].state.clone();
+            let start = Instant::now();
+            if ctx.recovery_method == RecoveryMethod::SequenceForm {
+                recovery::preflight(&state, ctx)
+                    .map_err(|failure| failure.at(&self.nodes[id].path, 0))?;
+            }
             let mut combined = Tree::build(ctx, state.clone(), false);
+            ctx.recovery_build_ns += start.elapsed().as_nanos();
             for reconstruct in 0..2 {
                 let protected = 1 - reconstruct;
                 let mut r = ctx.reach();
                 r[reconstruct] = reach[reconstruct].clone();
+                let start = Instant::now();
                 let mut child = Tree::build(ctx, state.clone(), false);
-                let (_, error, updates) = child.optimize(
-                    ctx,
-                    &r,
-                    Some((protected, &summary[protected])),
-                    options.recovery_max_updates,
-                    options.recovery_error_bb,
-                );
+                ctx.recovery_build_ns += start.elapsed().as_nanos();
                 ctx.recovery_solves += 1;
+                let start = Instant::now();
+                let (gadget, error, updates, take) = match ctx.recovery_method {
+                    RecoveryMethod::Dcfr => child.optimize(
+                        ctx,
+                        &r,
+                        Some((protected, &summary[protected])),
+                        options.recovery_max_updates,
+                        options.recovery_error_bb,
+                    ),
+                    RecoveryMethod::SequenceForm => {
+                        let (v, error, take) = recovery::solve(
+                            &mut child,
+                            ctx,
+                            &r,
+                            protected,
+                            &summary[protected],
+                            options.recovery_error_bb,
+                        )
+                        .map_err(|failure| failure.at(&self.nodes[id].path, reconstruct))?;
+                        (v, error, 0, Some(take))
+                    }
+                };
+                ctx.recovery_solve_ns += start.elapsed().as_nanos();
                 ctx.recovery_updates += updates as u64;
                 ctx.worst_recovery_gadget_error_bb = ctx.worst_recovery_gadget_error_bb.max(error);
                 if error > options.recovery_error_bb {
                     ctx.recovery_gadget_limit_hits += 1;
                 }
+                if let Some(observer) = gadget_audit.as_deref_mut() {
+                    let take_follow = take.as_ref().unwrap().policy(true);
+                    observer(
+                        &self.nodes[id].path,
+                        protected,
+                        &r,
+                        &summary[protected],
+                        &take_follow,
+                        &child,
+                        &gadget,
+                    );
+                }
+                drop(take);
                 for (dst, src) in combined.nodes.iter_mut().zip(&child.nodes) {
                     if src.state.to_act == Some(reconstruct as u8) {
                         dst.bank.as_mut().unwrap().frozen = src.bank.as_ref().unwrap().policy(true);
                     }
                 }
             }
+            let start = Instant::now();
             let v = combined.walk(
                 ctx,
                 0,
@@ -801,12 +928,21 @@ impl Tree {
                 ctx.worst_recovery_excess_bb = ctx.worst_recovery_excess_bb.max(excess);
                 if excess > options.recovery_error_bb {
                     ctx.recovery_limit_hits += 1;
+                    if ctx.recovery_method == RecoveryMethod::SequenceForm {
+                        return Err(
+                            RecoveryFailure::unchecked(excess).at(&self.nodes[id].path, 1 - p)
+                        );
+                    }
                 }
             }
-            return v;
+            ctx.recovery_verify_ns += start.elapsed().as_nanos();
+            if let Some(observer) = cut_audit.as_deref_mut() {
+                observer(&self.nodes[id].path, &reach, &summary, &combined, &v);
+            }
+            return Ok(v);
         }
         if !self.nodes[id].leaf.is_empty() {
-            return leaf_values(ctx, &self.nodes[id].leaf, &reach);
+            return Ok(leaf_values(ctx, &self.nodes[id].leaf, &reach));
         }
         let actor = self.nodes[id].state.to_act.map(|p| p as usize);
         let pi = self.nodes[id].bank.as_ref().map(|b| b.policy(true));
@@ -823,10 +959,10 @@ impl Tree {
                     r[p][h] *= pi.as_ref().unwrap()[h * a + action];
                 }
             }
-            let v = self.eval_at(ctx, child, r, options);
+            let v = self.eval_at(ctx, child, r, options, cut_audit, gadget_audit)?;
             merge(ctx, &mut out, &v, actor, pi.as_deref(), a, action);
         }
-        out
+        Ok(out)
     }
     pub fn freeze(&self, spec: GameSpec, options: Options) -> Recipe {
         assert!(self.updates > 0);
@@ -895,10 +1031,10 @@ fn merge(
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Record {
-    id: usize,
-    path: Vec<String>,
-    policy: Option<Vec<f64>>,
-    cfv: Option<Vectors>,
+    pub(crate) id: usize,
+    pub(crate) path: Vec<String>,
+    pub(crate) policy: Option<Vec<f64>>,
+    pub(crate) cfv: Option<Vectors>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -1163,7 +1299,7 @@ impl Tree {
         let mut t = Self::build(ctx, state, false);
         let mut reach = ctx.reach();
         reach[0][0] = 0.0;
-        let (v, error, _) = t.optimize(ctx, &reach, None, 2048, 0.002);
+        let (v, error, _, _) = t.optimize(ctx, &reach, None, 2048, 0.002);
         (v, error)
     }
 }

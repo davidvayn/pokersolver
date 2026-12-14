@@ -2,9 +2,26 @@
 //! no hidden-hand best responses, posterior renormalization or action pruning.
 #[path = "small_lp.rs"]
 mod small_lp;
+#[path = "sequence_training.rs"]
+mod training;
 use super::{leaf_values, merge, Context, Options, Reaches, Tree, Values};
 use postflop_core::rules::Phase;
 pub use small_lp::Failure;
+use std::time::Instant;
+pub use training::{training_child, TrainingCache};
+
+#[derive(Default)]
+pub struct SequenceStats {
+    pub assembly_ns: u128,
+    pub simplex_ns: u128,
+    pub extraction_ns: u128,
+    pub geometry_hits: u64,
+    pub geometry_misses: u64,
+    pub payoff_hits: u64,
+    pub payoff_misses: u64,
+    pub retained_bytes: usize,
+    pub peak_retained_bytes: usize,
+}
 
 struct Flow {
     count: usize,
@@ -102,69 +119,134 @@ pub fn solve(
     ctx: &mut Context,
     reach: &Reaches,
 ) -> Result<(Values, usize), Failure> {
-    let f = Form::build(tree, ctx)?;
-    let [nx, ny] = f.flows.each_ref().map(|f| f.count);
-    let k = f.flows[1].rows.len();
-    let mut payoff = vec![vec![0.0; ny]; nx];
-    for (seq, id) in &f.terminals {
-        for i in 0..ctx.n[0] {
-            for j in 0..ctx.n[1] {
-                payoff[seq[0][i]][seq[1][j]] +=
-                    tree.nodes[*id].leaf[i * ctx.n[1] + j] * reach[0][i] * reach[1][j];
+    let mark = Instant::now();
+    let form = Form::build(tree, ctx);
+    let workspace = form.map(|form| {
+        let workspace = Workspace::new(&form);
+        (form, workspace)
+    });
+    ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
+    let (form, mut workspace) = workspace?;
+    solve_compiled(tree, ctx, reach, &form, &mut workspace)
+}
+
+struct Workspace {
+    a: Vec<Vec<f64>>,
+    b: Vec<f64>,
+    c: Vec<f64>,
+    payoff: Vec<Vec<f64>>,
+    dual_start: usize,
+}
+impl Workspace {
+    fn new(form: &Form) -> Self {
+        let [nx, ny] = form.flows.each_ref().map(|flow| flow.count);
+        let k = form.flows[1].rows.len();
+        let dual_start = 2 * form.flows[0].rows.len();
+        let mut a = vec![vec![0.0; nx + 2 * k]; dual_start + ny];
+        let mut b = vec![0.0; a.len()];
+        for (i, (row, rhs)) in form.flows[0]
+            .rows
+            .iter()
+            .zip(&form.flows[0].rhs)
+            .enumerate()
+        {
+            for (side, sign) in [1.0, -1.0].into_iter().enumerate() {
+                for (j, v) in row {
+                    a[2 * i + side][*j] = sign * v;
+                }
+                b[2 * i + side] = sign * rhs;
             }
         }
-    }
-    // One common scale, never per-hand rescaling or a reach threshold.
-    let scale = payoff
-        .iter()
-        .flatten()
-        .map(|x| x.abs())
-        .fold(0.0, f64::max)
-        .max(f64::MIN_POSITIVE);
-    let mut a = vec![];
-    let mut b = vec![];
-    for (row, rhs) in f.flows[0].rows.iter().zip(&f.flows[0].rhs) {
-        for sign in [1.0, -1.0] {
-            let mut r = vec![0.0; nx + 2 * k];
-            for (j, v) in row {
-                r[*j] = sign * v;
-            }
-            a.push(r);
-            b.push(sign * rhs);
-        }
-    }
-    let dual_start = a.len();
-    // Max f.v: E x=e, F^T v <= A^T x. v is free, represented v+ - v-.
-    // Dual prices of the latter inequalities are the opponent's plan y.
-    for j in 0..ny {
-        let mut row = vec![0.0; nx + 2 * k];
-        for i in 0..nx {
-            row[i] = -payoff[i][j] / scale;
-        }
-        for (h, flow) in f.flows[1].rows.iter().enumerate() {
+        // Max f.v: E x=e, F^T v <= A^T x. v is free, represented v+ - v-.
+        // Dual prices of the latter inequalities are the opponent's plan y.
+        for (h, flow) in form.flows[1].rows.iter().enumerate() {
             for (seq, v) in flow {
-                if *seq == j {
-                    row[nx + h] = *v;
-                    row[nx + k + h] = -*v;
+                a[dual_start + *seq][nx + h] = *v;
+                a[dual_start + *seq][nx + k + h] = -*v;
+            }
+        }
+        let mut c = vec![0.0; nx + 2 * k];
+        for h in 0..k {
+            c[nx + h] = form.flows[1].rhs[h];
+            c[nx + k + h] = -form.flows[1].rhs[h];
+        }
+        Self {
+            a,
+            b,
+            c,
+            payoff: vec![vec![0.0; ny]; nx],
+            dual_start,
+        }
+    }
+
+    fn fill_payoff(&mut self, tree: &Tree, form: &Form, n: [usize; 2], reach: &Reaches) -> f64 {
+        for row in &mut self.payoff {
+            row.fill(0.0);
+        }
+        for (seq, id) in &form.terminals {
+            for i in 0..n[0] {
+                for j in 0..n[1] {
+                    self.payoff[seq[0][i]][seq[1][j]] +=
+                        tree.nodes[*id].leaf[i * n[1] + j] * reach[0][i] * reach[1][j];
                 }
             }
         }
-        a.push(row);
-        b.push(0.0);
+        // Use the same common scale and arithmetic order for every solve.
+        let scale = self
+            .payoff
+            .iter()
+            .flatten()
+            .map(|x| x.abs())
+            .fold(0.0, f64::max)
+            .max(f64::MIN_POSITIVE);
+        for (j, row) in self.a[self.dual_start..].iter_mut().enumerate() {
+            for (i, payoff) in self.payoff.iter().enumerate() {
+                row[i] = -payoff[j] / scale;
+            }
+        }
+        scale
     }
-    let mut c = vec![0.0; nx + 2 * k];
-    for h in 0..k {
-        c[nx + h] = f.flows[1].rhs[h];
-        c[nx + k + h] = -f.flows[1].rhs[h];
-    }
-    let s = small_lp::solve(&a, &b, &c)?;
-    let plans = [s.primal[..nx].to_vec(), s.dual[dual_start..].to_vec()];
+}
+
+fn solve_compiled(
+    tree: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+    f: &Form,
+    workspace: &mut Workspace,
+) -> Result<(Values, usize), Failure> {
+    let mark = Instant::now();
+    let scale = workspace.fill_payoff(tree, f, ctx.n, reach);
+    ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
+    let mark = Instant::now();
+    let solved = small_lp::solve(&workspace.a, &workspace.b, &workspace.c);
+    ctx.sequence_stats.simplex_ns += mark.elapsed().as_nanos();
+    let mark = Instant::now();
+    let result = extract(tree, ctx, reach, f, workspace, scale, solved?);
+    ctx.sequence_stats.extraction_ns += mark.elapsed().as_nanos();
+    result
+}
+
+fn extract(
+    tree: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+    f: &Form,
+    workspace: &Workspace,
+    scale: f64,
+    s: small_lp::Solution,
+) -> Result<(Values, usize), Failure> {
+    let [nx, ny] = f.flows.each_ref().map(|flow| flow.count);
+    let plans = [
+        s.primal[..nx].to_vec(),
+        s.dual[workspace.dual_start..].to_vec(),
+    ];
     if !f.flow_ok(0, &plans[0]) || !f.flow_ok(1, &plans[1]) {
         return Err(Failure::Numerical);
     }
     let game_value: f64 = (0..nx)
         .flat_map(|i| (0..ny).map(move |j| (i, j)))
-        .map(|(i, j)| plans[0][i] * payoff[i][j] * plans[1][j] / scale)
+        .map(|(i, j)| plans[0][i] * workspace.payoff[i][j] * plans[1][j] / scale)
         .sum();
     if (game_value - s.value).abs() > 1e-8 * (1.0 + s.value.abs()) {
         return Err(Failure::Numerical);

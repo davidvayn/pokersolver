@@ -447,3 +447,12 @@ Tests pin board-only changes and cross-check complete-game pairwise response
 values against the existing core on each fresh board. This is limited conditional
 native evidence, not broad-range or full-hand GTO, recursive memory certification,
 browser serving qualification or permission to activate a new public backend.
+
+### Checked pre-river recovery
+
+The native `cfrd_recovery` example compares two separately versioned recovery
+methods against one frozen trunk. The [December 14 study](../docs/solver/cfrd-recovery-2026-12-14.md)
+includes a compressed high-card recipe and commands for a short audit replay
+or a full matched run. The replacement removes all four gadget misses and 58
+per-hand misses on that fixture. The original `cfrd_trunk` example retains its
+DCFR recovery default. Both examples stay outside the portable solver.
