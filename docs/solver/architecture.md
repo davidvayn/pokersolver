@@ -103,6 +103,10 @@ traversal verifies both seats, all 245 cuts and the resulting 0.008685bb
 NashConv. Bounded reuse of river geometry and payoffs cuts the complete
 high-card process from 93.39s to 58.25s. Dense DCFR takes 0.62s on the
 same game and remains the solver for games that fit.
+The [native child reuse follow-up](cfrd-recovery-2026-12-14.md#reusing-identical-river-solves)
+reuses checked results only on exact reach and payoff matches. It reproduced
+all nine frozen strategies and reduced the high-card process to 7.29s.
+Three of five small flops still took over ten seconds.
 
 ## Distinct strategy paths
 

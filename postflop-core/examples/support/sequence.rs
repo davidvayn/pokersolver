@@ -19,6 +19,8 @@ pub struct SequenceStats {
     pub geometry_misses: u64,
     pub payoff_hits: u64,
     pub payoff_misses: u64,
+    pub child_hits: u64,
+    pub saved_pivots: u64,
     pub retained_bytes: usize,
     pub peak_retained_bytes: usize,
 }

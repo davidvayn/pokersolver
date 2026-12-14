@@ -6,6 +6,10 @@ same trunk, counterfactual values (CFVs) and reaches. The replacement passes
 the original gates using less memory than dense DCFR. Dense is still much
 faster and remains the choice for games that fit.
 
+The [child reuse follow-up](#reusing-identical-river-solves) reduced the
+high-card run to 7.29s. The original measurements below describe the solver
+before that optimization.
+
 ## Reproduce the diagnosis
 
 The [diagnostic evidence](../../data/postflop/recovery-diagnostics-2026-12-14.json)
@@ -35,6 +39,7 @@ The test suite compares committed evidence with the December 12 results.
 ```sh
 node scripts/postflop/recovery-study.mjs "$D/results.json"
 node scripts/postflop/recovery-study.mjs "$D/followup.json" --followup
+node scripts/postflop/recovery-study.mjs "$D/reuse.json" --child-reuse
 POSTFLOP_RECOVERY_REPLAY=1 node --test scripts/postflop/*.test.mjs
 cargo test --release --locked --manifest-path postflop-core/Cargo.toml --features allocation-tracking --all-targets
 cargo test --release --locked --manifest-path postflop-core/Cargo.toml --features allocation-tracking,parallel --all-targets
@@ -165,11 +170,49 @@ For example, the monotone flop used 21,988 fallbacks. All training errors
 remained within 0.002bb. The raising example demonstrates that a safe
 continuation alone does not establish low whole-game response gains.
 
+## Reusing identical river solves
+
+The [final measurements](../../data/postflop/recovery-child-reuse-2026-12-14.json)
+cover the same seven games and both raised-turn follow-ups. Each result below
+is one full native process with a fresh cache. Separate independent replays
+checked the strategies. All nine runs reproduced the frozen recipe hashes,
+complete strategy fingerprints, profile and response values, safety checks
+and qualification decisions exactly. There were zero recovery misses. The
+raised turn still misses the NashConv target at 512 updates.
+
+| Case | Updates | Children reused | Process time | Combined |
+| --- | ---: | ---: | ---: | --- |
+| Ac Jd 7h | 512 | 92.7% | 7.29s | Pass |
+| Tc Td 5h | 512 | 83.9% | 12.27s | Pass |
+| 6c 7d 8h | 512 | 96.0% | 4.99s | Pass |
+| 2h 6h Th | 512 | 82.9% | 16.92s | Pass |
+| 3c 5s Td | 512 | 83.5% | 12.50s | Pass |
+| Weighted turn | 512 | 72.9% | 0.84s | Pass |
+| Weighted turn with raise | 512 | 72.7% | 1.26s | Fail |
+| Same with raise | 1,024 | 72.7% | 2.62s | Pass |
+| Same with raise | 2,048 | 72.8% | 4.77s | Pass |
+
+On Ac Jd 7h, disabling only result reuse with `--no-child-reuse` took 65.45s
+in the same build. Simplex time fell from 47.65s to 2.23s. Peak RSS moved
+from 6.39 to 6.78 MB. Of 6,021,120 child visits, 5,578,792 used an accepted
+result. The remaining solves used 7,610,426 pivots. The test adds the
+109,430,736 avoided pivots back and checks the original count.
+
+The cache stores at most eight checked results per betting geometry, capped
+at 64 KiB per geometry within the existing 2 MiB training cache. It compares
+the exact bits of both reach vectors and every weighted terminal value before
+reuse. Comparing the joint LP alone would lose distinctions for hands with
+zero reach. Every public arrival is still accumulated in order. The current
+compatible mass and child error gate are checked even on a hit. Failed LPs
+and DCFR fallback results are excluded. `lpSuccesses` includes accepted hits,
+`childHits` counts reuse, and `lpPivots` counts work actually performed by
+successful LPs. This optimization applies only to native training.
+
 ## Scaling decision
 
 **Keep this native and defer oversized games.** On these small flops the
-memory saving is real, yet no complete decomposed flop finished in ten
-seconds. On the small turns dense DCFR also used less memory. The 512-update
+memory saving is real. Two of five decomposed flops finished in ten seconds
+with reuse. On the small turns dense DCFR also used less memory. The 512-update
 setting failed one quality gate. Testing two or three holdings per seat
 does not establish viability for arbitrary ranges, deep stacks or recursive
 cuts. No browser, public solver, saved strategy or Practice behavior changed.

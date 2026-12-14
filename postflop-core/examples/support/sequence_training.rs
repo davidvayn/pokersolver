@@ -1,5 +1,5 @@
 //! River-only training workspace. Public chance and the trunk keep separate
-//! ordered nodes. Only wager geometry and reach-independent payoffs are reused.
+//! ordered nodes. Reuse checked values only for bit-identical child inputs.
 use super::super::{Context, Options, Reaches, Tree, Values};
 use super::{solve_compiled, Form, Workspace};
 use postflop_core::rules::{Phase, State};
@@ -34,11 +34,29 @@ impl RiverGeometry {
     }
 }
 
+// The compiled geometry fixes every action, sequence and hand index. The
+// remaining inputs are both players' reaches and ALL weighted terminal rows,
+// including blocked deals and hands with zero reach. Never key on the joint
+// LP matrix alone: zero own reach can hide different counterfactual values.
+struct CheckedChild {
+    reach: [[u64; 8]; 2],
+    payoffs: Box<[u64]>,
+    result: Option<(Values, usize)>,
+}
+
+fn payoff_bits<'a>(tree: &'a Tree, form: &'a Form) -> impl Iterator<Item = u64> + 'a {
+    form.terminals
+        .iter()
+        .flat_map(|(_, id)| tree.nodes[*id].leaf.iter().map(|v| v.to_bits()))
+}
+
 struct Compiled {
     key: RiverGeometry,
     tree: Tree,
     form: Form,
     workspace: Workspace,
+    checked: Box<[CheckedChild]>,
+    next: usize,
 }
 impl Compiled {
     fn solve(
@@ -48,12 +66,45 @@ impl Compiled {
         options: &Options,
     ) -> (Values, f64, u32) {
         let mark = Instant::now();
+        let bits = reach.map(|seat| seat.map(f64::to_bits));
+        let accepted = ctx.lp_successes;
+        let mut solved_pivots = None;
         let result = self
             .tree
             .solve_child_with(ctx, reach, options, |tree, ctx, reach| {
-                solve_compiled(tree, ctx, reach, &self.form, &mut self.workspace)
+                for slot in &self.checked {
+                    if let Some((values, pivots)) = &slot.result {
+                        if slot.reach == bits
+                            && payoff_bits(tree, &self.form).eq(slot.payoffs.iter().copied())
+                        {
+                            ctx.sequence_stats.child_hits += 1;
+                            ctx.sequence_stats.saved_pivots += *pivots as u64;
+                            // solve_child_with still checks actual compatible
+                            // mass, finite values and the current child gate.
+                            return Ok((values.clone(), 0));
+                        }
+                    }
+                }
+                let solved = solve_compiled(tree, ctx, reach, &self.form, &mut self.workspace)?;
+                solved_pivots = Some(solved.1);
+                Ok(solved)
             });
         let fallback = self.tree.updates != 0;
+        if let Some(pivots) =
+            solved_pivots.filter(|_| ctx.lp_successes > accepted && !self.checked.is_empty())
+        {
+            let slot = &mut self.checked[self.next];
+            slot.reach = bits;
+            for (dst, src) in slot
+                .payoffs
+                .iter_mut()
+                .zip(payoff_bits(&self.tree, &self.form))
+            {
+                *dst = src;
+            }
+            slot.result = Some((result.0.clone(), pivots));
+            self.next = (self.next + 1) % self.checked.len();
+        }
         self.tree.updates = 0;
         for node in &mut self.tree.nodes {
             if let Some(bank) = &mut node.bank {
@@ -88,6 +139,12 @@ impl Compiled {
             bytes += vec_bytes(&sequences[0]) + vec_bytes(&sequences[1]);
         }
         let lp = &self.workspace;
+        bytes += std::mem::size_of_val(self.checked.as_ref());
+        bytes += self
+            .checked
+            .iter()
+            .map(|entry| std::mem::size_of_val(entry.payoffs.as_ref()))
+            .sum::<usize>();
         bytes + rows_bytes(&lp.a) + vec_bytes(&lp.b) + vec_bytes(&lp.c) + rows_bytes(&lp.payoff)
     }
 }
@@ -107,25 +164,25 @@ struct Payoffs {
 }
 
 pub struct TrainingCache {
+    reuse_children: bool,
     geometries: Vec<Compiled>,
     payoffs: Box<[Option<Payoffs>]>,
     bytes: usize,
 }
-impl Default for TrainingCache {
-    fn default() -> Self {
+impl TrainingCache {
+    pub fn new(reuse_children: bool) -> Self {
         let geometries = Vec::with_capacity(MAX_GEOMETRIES);
         let payoffs: Box<[Option<Payoffs>]> =
             std::iter::repeat_with(|| None).take(PAYOFF_SLOTS).collect();
         let bytes = vec_bytes(&geometries) + std::mem::size_of_val(payoffs.as_ref());
         Self {
+            reuse_children,
             geometries,
             payoffs,
             bytes,
         }
     }
-}
 
-impl TrainingCache {
     fn child(
         &mut self,
         ctx: &mut Context,
@@ -157,11 +214,26 @@ impl TrainingCache {
                     return uncached(ctx, tree, reach, options, Instant::now());
                 };
                 let workspace = Workspace::new(&form);
+                let count = form.terminals.len() * ctx.n[0] * ctx.n[1];
+                let slots = if self.reuse_children {
+                    (64 * 1024 / (size_of::<CheckedChild>() + count * size_of::<u64>())).min(8)
+                } else {
+                    0
+                };
+                let checked = (0..slots)
+                    .map(|_| CheckedChild {
+                        reach: [[0; 8]; 2],
+                        payoffs: vec![0; count].into_boxed_slice(),
+                        result: None,
+                    })
+                    .collect();
                 let mut entry = Compiled {
                     key,
                     tree,
                     form,
                     workspace,
+                    checked,
+                    next: 0,
                 };
                 let bytes = entry.heap_bytes();
                 let nanos = assemble.elapsed().as_nanos();
@@ -284,7 +356,7 @@ mod tests {
     fn compiled_child_recomputes_changed_reaches_and_preserves_ordered_board() {
         let spec = specification("flop-fresh-high");
         let mut cached = Context::new(spec.clone());
-        cached.enable_sequence_cache();
+        cached.enable_sequence_cache(true);
         let mut control = Context::new(spec);
         let options = Options {
             child_solver: ChildSolver::SequenceForm,
@@ -302,11 +374,15 @@ mod tests {
                     .unwrap()
             })
         };
-        for (cards, reaches) in [
-            ([24, 28], [[1.0, 1.0], [1.0, 1.0]]),
-            ([28, 24], [[0.0, 1.0], [0.2, 0.8]]),
-            ([24, 28], [[1e-300, 0.1], [1.0, 0.0]]),
-            ([24, 33], [[0.0, 0.0], [1.0, 1.0]]),
+        for (cards, reaches, hit) in [
+            ([24, 28], [[1.0, 1.0], [1.0, 1.0]], false),
+            ([28, 24], [[1.0, 1.0], [1.0, 1.0]], true),
+            ([28, 24], [[0.0, 1.0], [0.2, 0.8]], false),
+            ([24, 28], [[1e-300, 0.1], [1.0, 0.0]], false),
+            // With zero joint reach the LP matrix alone is identical, but
+            // blocking different private cards still changes terminal rows.
+            ([24, 33], [[0.0, 0.0], [1.0, 1.0]], false),
+            ([46, 33], [[0.0, 0.0], [1.0, 1.0]], false),
         ] {
             let mut reach = cached.reach();
             for p in 0..2 {
@@ -314,8 +390,10 @@ mod tests {
             }
             let state = root_for(&cached, cards);
             let expected_board = state.board.clone();
+            let before = cached.sequence_stats.child_hits;
             let (fast, error, updates) =
                 training_child(&mut cached, state.clone(), &reach, &options);
+            assert_eq!(cached.sequence_stats.child_hits - before, u64::from(hit));
             let mut legacy = Tree::build(&mut control, state, false);
             let (slow, legacy_error, legacy_updates) =
                 legacy.solve_child(&mut control, &reach, &options);
@@ -338,11 +416,14 @@ mod tests {
             );
             assert!(table.bytes <= CACHE_BUDGET_BYTES);
         }
-        assert_eq!(cached.sequence_stats.geometry_hits, 3);
-        assert_eq!(cached.sequence_stats.payoff_hits, 2);
+        assert_eq!(cached.sequence_stats.geometry_hits, 5);
+        assert_eq!(cached.sequence_stats.payoff_hits, 3);
         assert_eq!(cached.lp_successes, control.lp_successes);
         assert_eq!(cached.lp_fallbacks, control.lp_fallbacks);
-        assert_eq!(cached.lp_pivots, control.lp_pivots);
+        assert_eq!(
+            cached.lp_pivots + cached.sequence_stats.saved_pivots,
+            control.lp_pivots
+        );
     }
 
     #[test]
@@ -356,14 +437,18 @@ mod tests {
         let train = |use_cache| {
             let mut ctx = Context::new(spec.clone());
             if use_cache {
-                ctx.enable_sequence_cache();
+                ctx.enable_sequence_cache(true);
             }
             let root = ctx.game.root();
             let mut tree = Tree::build(&mut ctx, root, true);
             tree.train(&mut ctx, &options, options.trunk_updates);
             assert_eq!(ctx.sequence_stats.geometry_hits > 0, use_cache);
             let recipe = tree.freeze(spec.clone(), options.clone());
-            (serde_json::to_vec(&recipe).unwrap(), ctx.lp_pivots)
+            assert_eq!(ctx.sequence_stats.child_hits > 0, use_cache);
+            (
+                serde_json::to_vec(&recipe).unwrap(),
+                ctx.lp_pivots + ctx.sequence_stats.saved_pivots,
+            )
         };
         assert_eq!(train(false), train(true));
     }

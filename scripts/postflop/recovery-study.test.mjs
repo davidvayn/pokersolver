@@ -52,9 +52,47 @@ const data = name => readFileSync(new URL('../../data/postflop/' + name, import.
 const diagnostics = JSON.parse(data('recovery-diagnostics-2026-12-14.json'));
 const study = JSON.parse(data('recovery-validation-2026-12-14.json'));
 const followup = JSON.parse(data('recovery-followup-2026-12-14.json'));
+const reuse = JSON.parse(data('recovery-child-reuse-2026-12-14.json'));
 const recipes = gunzipSync(data('recovery-recipes-2026-12-14.ndjson.gz')).toString().trimEnd().split('\n');
 const historical = JSON.parse(data('sequence-flop-validation-2026-12-12.json'))
   .frozenConfigurationValidation.runs.filter(r => r.method === 'decomposed');
+
+test('reused river solves preserve every frozen strategy, response and safety verdict', () => {
+  assert.equal(reuse.schema, 'native-cfrd-child-reuse-v1');
+  const expected = [...study.runs, ...followup.runs.slice(1)];
+  assert.equal(reuse.runs.length, expected.length);
+  for (const [i, row] of reuse.runs.entries()) {
+    const baseline = expected[i];
+    const audited = followup.replays[i] ?? baseline;
+    const { train, checked, sequenceVerdict } = row;
+    assert.equal(row.spot, baseline.spot);
+    assert.equal(row.frozenSha256, baseline.frozenSha256);
+    assert.equal(train.recipeKey, baseline.train.recipeKey);
+    assert.equal(train.gameKey, baseline.train.gameKey);
+    assert.deepEqual(train.options, baseline.train.options);
+    assert.equal(train.method, audited.checked.method);
+    assert.equal(checked.method, train.method);
+    assert.deepEqual(train.quality, audited.checked.quality);
+    assert.deepEqual(checked.quality, train.quality);
+    assert.deepEqual(checked.audit, audited.checked.audit);
+    assert.deepEqual(sequenceVerdict, assess(train, checked, train.options.trunkUpdates));
+    assert.deepEqual(sequenceVerdict, audited.verdict ?? baseline.sequenceVerdict);
+    const t = train.training;
+    assert(t.reuse && t.reuseChildren);
+    assert(t.childHits > 0 && t.childHits <= t.lpSuccesses);
+    assert(t.peakRetainedBytes <= 2 * 1024 * 1024);
+    assert.equal(t.lpPivots + t.savedPivots, baseline.train.training.lpPivots);
+    for (const field of ['childSolves','lpSuccesses','lpFallbacks','childLimitHits','worstChildErrorBb']) {
+      assert.equal(t[field], baseline.train.training[field]);
+    }
+  }
+  const { train, withoutChildReuse: control } = reuse.runs[0];
+  assert(control.training.reuse && !control.training.reuseChildren);
+  assert.equal(control.training.childHits, 0);
+  assert.equal(control.recipeKey, train.recipeKey);
+  assert.deepEqual(control.quality, train.quality);
+  assert.equal(control.training.lpPivots, train.training.lpPivots + train.training.savedPivots);
+});
 
 test('native high-card replay preserves the measured strategies and verdicts', {
   skip: process.env.POSTFLOP_RECOVERY_REPLAY !== '1',

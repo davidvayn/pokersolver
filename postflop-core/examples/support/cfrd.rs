@@ -249,8 +249,8 @@ impl Context {
             sequence_stats: sequence::SequenceStats::default(),
         }
     }
-    pub fn enable_sequence_cache(&mut self) {
-        self.sequence_training = Some(sequence::TrainingCache::default());
+    pub fn enable_sequence_cache(&mut self, reuse_children: bool) {
+        self.sequence_training = Some(sequence::TrainingCache::new(reuse_children));
     }
     pub fn reach(&self) -> Reaches {
         ones(self.n)

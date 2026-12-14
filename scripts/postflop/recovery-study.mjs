@@ -73,7 +73,8 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   assert.equal(process.platform,'darwin','uses macOS time -l resident set size in bytes');
   const [output, ...spots] = process.argv.slice(2);
   const followup = spots.length === 1 && spots[0] === '--followup';
-  assert(output && (followup || spots.every(s => cases.includes(s))),'recovery-study.mjs OUTPUT.json [--followup | spot ...]');
+  const reuse = spots.length === 1 && spots[0] === '--child-reuse';
+  assert(output && (reuse || followup || spots.every(s => cases.includes(s))),'recovery-study.mjs OUTPUT.json [--child-reuse | --followup | spot ...]');
   for (const src of sources.filter(p => p.endsWith('.rs'))) {
     assert(statSync(binary).mtimeMs >= statSync(src).mtimeMs,'rebuild before measuring '+src);
   }
@@ -85,7 +86,16 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     runs:[],
   };
   const dir=mkdtempSync(join(tmpdir(),'cfrd-study-'));
-  const plan = (spots.length ? spots : cases).map(spot => [spot,512]);
+  const plan = (spots.length && !reuse ? spots : cases).map(spot => [spot,512]);
+  if (reuse) {
+    report.schema = 'native-cfrd-child-reuse-v1';
+    report.methodology = 'Serial fresh native processes. All training runs include recovery. Independent audits run separately. The high-card control disables only child result reuse. Compare against the pinned v2 replay for every spot and both raised-turn follow-ups.';
+    for (const name of ['validation','followup']) {
+      const file = 'data/postflop/recovery-'+name+'-2026-12-14.json';
+      report.sources[file] = sha(file);
+    }
+    plan.push(['turn-raise',1024], ['turn-raise',2048]);
+  }
   if (followup) {
     const prior = 'data/postflop/recovery-validation-2026-12-14.json';
     const bundle = 'data/postflop/recovery-recipes-2026-12-14.ndjson.gz';
@@ -109,17 +119,18 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   for (const [spot,updates] of plan) {
     const extra = updates === 512 ? [] : ['--raise-updates='+updates];
     const path=join(dir,spot+'.json');
-    const dense=measure('dense',spot);
     const train=measure('train',spot,'sequence',path,...extra);
     const checked=measure('replay',spot,'sequence',path,'--audit',...extra);
-    const legacy=measure('replay',spot,'dcfr',path,'--audit',...extra);
-    const row=compare(spot,dense,train,checked,legacy,updates);
+    const row = reuse
+      ? {spot, train, checked, sequenceVerdict:assess(train,checked,updates)}
+      : compare(spot,measure('dense',spot),train,checked,measure('replay',spot,'dcfr',path,'--audit',...extra),updates);
     if (spot === 'flop-fresh-high') {
-      const uncached=measure('train',spot,'sequence',path+'.uncached','--uncached');
+      const uncached=measure('train',spot,'sequence',path+'.uncached',reuse ? '--no-child-reuse' : '--uncached');
       assert.equal(uncached.recipeKey,train.recipeKey);
       assert.deepEqual(uncached.quality,train.quality);
       assert(readFileSync(path).equals(readFileSync(path+'.uncached')));
-      row.uncached=uncached;
+      if (reuse) row.withoutChildReuse=uncached;
+      else row.uncached=uncached;
     }
     row.frozenSha256=sha(path);
     report.runs.push(row);

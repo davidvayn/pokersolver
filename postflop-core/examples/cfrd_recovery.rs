@@ -168,8 +168,9 @@ fn main() {
             let mut ctx = Context::new(spec.clone());
             ctx.cut_before_river = options.cut_before_river;
             let reuse = !args.iter().any(|s| s == "--uncached");
+            let reuse_children = reuse && !args.iter().any(|s| s == "--no-child-reuse");
             if reuse {
-                ctx.enable_sequence_cache();
+                ctx.enable_sequence_cache(reuse_children);
             }
             let state = ctx.game.root();
             let mut tree = Tree::build(&mut ctx, state, true);
@@ -184,6 +185,7 @@ fn main() {
                 "childSolves":ctx.child_solves,"childLimitHits":ctx.child_limit_hits,
                 "worstChildErrorBb":ctx.worst_child_error_bb,"lpSuccesses":ctx.lp_successes,
                 "lpFallbacks":ctx.lp_fallbacks,"lpPivots":ctx.lp_pivots,
+                "reuseChildren":reuse_children,"childHits":s.child_hits,"savedPivots":s.saved_pivots,
                 "buildMs":ctx.child_build_ns as f64/1e6,"childSolveMs":ctx.child_solve_ns as f64/1e6,
                 "assemblyMs":s.assembly_ns as f64/1e6,"simplexMs":s.simplex_ns as f64/1e6,
                 "extractionMs":s.extraction_ns as f64/1e6,
@@ -194,7 +196,9 @@ fn main() {
             encoded
         }
         "replay" => fs::read(&args[3]).unwrap(),
-        _ => panic!("train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached]"),
+        _ => panic!(
+            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse]"
+        ),
     };
     let recipe: Recipe = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(recipe.options, options);
