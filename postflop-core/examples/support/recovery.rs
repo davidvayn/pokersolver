@@ -6,13 +6,10 @@
 //! Convexity upper-bounds the mixture's per-hand CBR by the mixed column values.
 //! A weighted protected response supplies a separate lower bound on minimum
 //! uniform slack, using the other player's independently evaluated CBR.
-use super::{sequence, Bank, Context, Options, Reaches, Tree, Values};
+use super::{sequence, small_lp, Bank, Context, Options, Reaches, Tree, Values};
 use postflop_core::rules::{Phase, State};
 use serde::Serialize;
 use std::time::Instant;
-
-#[path = "small_lp.rs"]
-mod small_lp;
 
 const HANDS: usize = 8;
 const MAX_RIVER_NODES: usize = 128;

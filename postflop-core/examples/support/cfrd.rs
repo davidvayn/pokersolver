@@ -18,6 +18,8 @@ use std::time::Instant;
 mod recovery;
 #[path = "sequence.rs"]
 mod sequence;
+#[path = "small_lp.rs"]
+pub(crate) mod small_lp;
 pub use recovery::{RecoveryFailure, RecoveryLpStats, RecoveryMethod};
 
 pub type Vectors = [Vec<f64>; 2];
@@ -250,7 +252,10 @@ impl Context {
         }
     }
     pub fn enable_sequence_cache(&mut self, reuse_children: bool) {
-        self.sequence_training = Some(sequence::TrainingCache::new(reuse_children));
+        self.sequence_training = Some(sequence::TrainingCache::new(reuse_children, false));
+    }
+    pub fn enable_basis_cache(&mut self, reuse_children: bool) {
+        self.sequence_training = Some(sequence::TrainingCache::new(reuse_children, true));
     }
     pub fn reach(&self) -> Reaches {
         ones(self.n)
@@ -663,6 +668,21 @@ impl Tree {
             })
             .fold(0.0, f64::max)
     }
+    // A rejected warm start must retry the original LP before DCFR fallback.
+    // Use the same hand-level gate on both paths, including zero-reach hands.
+    fn checked_child_error(&self, ctx: &Context, value: &Values, options: &Options) -> Option<f64> {
+        if !value
+            .profile
+            .iter()
+            .chain(&value.best)
+            .flatten()
+            .all(|x| x.is_finite())
+        {
+            return None;
+        }
+        let error = self.child_error(ctx, value);
+        (error <= options.child_error_bb).then_some(error)
+    }
     fn solve_child(
         &mut self,
         ctx: &mut Context,
@@ -689,15 +709,7 @@ impl Tree {
         if options.child_solver == ChildSolver::SequenceForm {
             ctx.lp_attempts += 1;
             if let Ok((value, pivots)) = solve(self, ctx, reach) {
-                let error = self.child_error(ctx, &value);
-                if value
-                    .profile
-                    .iter()
-                    .chain(&value.best)
-                    .flatten()
-                    .all(|x| x.is_finite())
-                    && error <= options.child_error_bb
-                {
+                if let Some(error) = self.checked_child_error(ctx, &value, options) {
                     ctx.lp_successes += 1;
                     ctx.lp_pivots += pivots as u64;
                     return (value, error, 0);

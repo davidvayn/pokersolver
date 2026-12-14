@@ -1,10 +1,8 @@
 //! Small river sequence-form adapter. Both players share the declared game;
 //! no hidden-hand best responses, posterior renormalization or action pruning.
-#[path = "small_lp.rs"]
-mod small_lp;
 #[path = "sequence_training.rs"]
 mod training;
-use super::{leaf_values, merge, Context, Options, Reaches, Tree, Values};
+use super::{leaf_values, merge, small_lp, Context, Options, Reaches, Tree, Values};
 use postflop_core::rules::Phase;
 pub use small_lp::Failure;
 use std::time::Instant;
@@ -21,6 +19,11 @@ pub struct SequenceStats {
     pub payoff_misses: u64,
     pub child_hits: u64,
     pub saved_pivots: u64,
+    pub basis_attempts: u64,
+    pub basis_hits: u64,
+    pub basis_restarts: u64,
+    pub basis_saved_pivots: u64,
+    pub basis_build_pivots: u64,
     pub retained_bytes: usize,
     pub peak_retained_bytes: usize,
 }
@@ -129,7 +132,7 @@ pub fn solve(
     });
     ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
     let (form, mut workspace) = workspace?;
-    solve_compiled(tree, ctx, reach, &form, &mut workspace)
+    solve_compiled(tree, ctx, reach, &form, &mut workspace, None)
 }
 
 struct Workspace {
@@ -216,10 +219,32 @@ fn solve_compiled(
     reach: &Reaches,
     f: &Form,
     workspace: &mut Workspace,
+    retained: Option<(&mut small_lp::Basis, &Options)>,
 ) -> Result<(Values, usize), Failure> {
     let mark = Instant::now();
     let scale = workspace.fill_payoff(tree, f, ctx.n, reach);
     ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
+    let Workspace { a, b, c, .. } = workspace;
+    if let Some((basis, options)) = retained {
+        ctx.sequence_stats.basis_attempts += 1;
+        let mark = Instant::now();
+        let solved = basis.try_solve(a, b, c);
+        ctx.sequence_stats.simplex_ns += mark.elapsed().as_nanos();
+        if let Ok(solved) = solved {
+            let mark = Instant::now();
+            let result = extract(tree, ctx, reach, f, workspace, scale, solved);
+            let checked = result
+                .as_ref()
+                .is_ok_and(|(values, _)| tree.checked_child_error(ctx, values, options).is_some());
+            ctx.sequence_stats.extraction_ns += mark.elapsed().as_nanos();
+            if checked {
+                ctx.sequence_stats.basis_hits += 1;
+                ctx.sequence_stats.basis_saved_pivots += basis.pivots() as u64;
+                return result;
+            }
+        }
+        ctx.sequence_stats.basis_restarts += 1;
+    }
     let mark = Instant::now();
     let solved = small_lp::solve(&workspace.a, &workspace.b, &workspace.c);
     ctx.sequence_stats.simplex_ns += mark.elapsed().as_nanos();

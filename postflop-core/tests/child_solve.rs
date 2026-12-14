@@ -1,10 +1,7 @@
 #[allow(dead_code)]
-#[path = "../examples/support/small_lp.rs"]
-mod small_lp;
-use small_lp::{solve, Failure};
-#[allow(dead_code)]
 #[path = "../examples/support/cfrd.rs"]
 mod cfrd;
+use cfrd::small_lp::{solve, Failure};
 use cfrd::{ChildSolver, Context, Options, Tree};
 #[test]
 fn primal_dual_and_phase_one_are_checked() {
