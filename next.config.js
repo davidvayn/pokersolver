@@ -1,4 +1,5 @@
 const fullHandManifests = require('./data/practice/full-hand-manifests.json');
+const { createHash } = require('node:crypto');
 
 const resolverArtifactFiles = [
   ...new Set(
@@ -34,6 +35,18 @@ const nextConfig = {
   onDemandEntries: {
     maxInactiveAge: 24 * 60 * 60 * 1000,
     pagesBufferLength: 16,
+  },
+  // The threaded worker imports its own package. A restored runtime can
+  // otherwise reference the previous worker chunk after WASM regeneration.
+  webpack(config, { dev }) {
+    if (!dev && config.cache?.type === 'filesystem') {
+      const solverVersion = createHash('sha256')
+        .update(JSON.stringify(require('./lib/postflop/pkg/manifest.json')))
+        .update(JSON.stringify(require('./lib/postflop/pkg-threaded/manifest.json')))
+        .digest('hex');
+      config.cache.version = `${config.cache.version ?? ''}|postflop:${solverVersion}`;
+    }
+    return config;
   },
   // The continual-resolver API launches the pinned Rust binary and reads its
   // verified binary model caches at runtime. The build verifies each cache
