@@ -250,16 +250,41 @@ impl RiverSolve {
     fn priors(&self, p: usize) -> Vec<f64> {
         self.game.spec.ranges[p].iter().map(|r| r.weight).collect()
     }
+    // Keep addition and per-action division in canonical order. Fixed widths
+    // let the compiler unroll the common check/bet and fold/call/raise rows.
+    #[inline]
     fn normalize(source: &[f64], out: &mut [f64], count: usize) {
-        for h in 0..source.len() / count {
-            let row = h * count;
-            let total: f64 = source[row..row + count].iter().map(|v| v.max(0.0)).sum();
-            for a in 0..count {
-                out[row + a] = if total > 0.0 {
-                    source[row + a].max(0.0) / total
+        #[inline]
+        fn fixed<const N: usize>(source: &[f64], out: &mut [f64]) {
+            for (row, dst) in source
+                .as_chunks::<N>()
+                .0
+                .iter()
+                .zip(out.as_chunks_mut::<N>().0)
+            {
+                let positive = row.map(|x| x.max(0.0));
+                let sum = positive.iter().sum::<f64>();
+                *dst = if sum > 0.0 {
+                    positive.map(|x| x / sum)
                 } else {
-                    1.0 / count as f64
+                    [1.0 / N as f64; N]
                 };
+            }
+        }
+        match count {
+            2 => fixed::<2>(source, out),
+            3 => fixed::<3>(source, out),
+            _ => {
+                for (row, dst) in source.chunks_exact(count).zip(out.chunks_exact_mut(count)) {
+                    let total: f64 = row.iter().map(|v| v.max(0.0)).sum();
+                    for (d, v) in dst.iter_mut().zip(row) {
+                        *d = if total > 0.0 {
+                            v.max(0.0) / total
+                        } else {
+                            1.0 / count as f64
+                        };
+                    }
+                }
             }
         }
     }
@@ -296,6 +321,10 @@ impl RiverSolve {
         let priors = [self.priors(0), self.priors(1)];
         let ones = vec![1.0; value.len()];
         for _ in 0..count {
+            let t = (self.iterations + 1) as f64;
+            let power = t * t.sqrt();
+            let factors = (power / (power + 1.0), (t / (t + 1.0)).powi(2));
+            // The second walk is the last reader of each undiscounted row.
             for p in 0..2 {
                 self.train(
                     0,
@@ -304,14 +333,10 @@ impl RiverSolve {
                     &priors[1 - p],
                     &mut value[..priors[p].len()],
                     &mut scratch,
+                    (p == 1).then_some(factors),
                 );
             }
             self.iterations += 1;
-            let t = self.iterations as f64;
-            let power = t * t.sqrt();
-            let pos = power / (power + 1.0);
-            let avg = (t / (t + 1.0)).powi(2);
-            discount(&mut self.regrets, &mut self.average, pos, avg);
         }
         self.scratch = scratch;
         Ok(())
@@ -324,8 +349,10 @@ impl RiverSolve {
         opponent: &[f64],
         value: &mut [f64],
         scratch: &mut [scratch::Frame],
+        discount: Option<(f64, f64)>,
     ) {
         training::Training {
+            discount,
             game: &self.game,
             nodes: &self.nodes,
             hands: &self.hands,
@@ -1082,6 +1109,50 @@ mod tests {
         assert_eq!(a, [0.5, 1.5]);
     }
     #[test]
+    fn final_walk_matches_a_separate_full_discount_including_skipped_rows() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        game.board.truncate(4);
+        game.stacks = [2000, 2000];
+        let run = |fused: bool, zero: bool| {
+            let mut s = RiverSolve::new(game.clone(), SolveOptions::default()).unwrap();
+            s.step(5).unwrap();
+            let mut own = vec![1.0; s.game.spec.ranges[1].len()];
+            let mut opponent = s.priors(0);
+            if zero {
+                own.fill(0.0);
+                opponent.fill(0.0);
+            }
+            let mut values = vec![0.0; own.len()];
+            let mut scratch = std::mem::take(&mut s.scratch);
+            let factors = (0.83, 0.79);
+            s.train(
+                0,
+                1,
+                &own,
+                &opponent,
+                &mut values,
+                &mut scratch,
+                fused.then_some(factors),
+            );
+            if !fused {
+                super::discount(&mut s.regrets, &mut s.average, factors.0, factors.1);
+            }
+            values
+                .into_iter()
+                .chain(s.regrets)
+                .chain(s.average)
+                .map(f64::to_bits)
+                .collect::<Vec<_>>()
+        };
+        for zero in [true, false] {
+            assert!(run(true, zero) == run(false, zero));
+        }
+    }
+
+    #[test]
     fn zero_reach_skip_requires_both_regret_and_averaging_contributions_to_vanish() {
         let fixtures: serde_json::Value =
             serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
@@ -1097,7 +1168,7 @@ mod tests {
             };
             let mut value = vec![f64::NAN; own.len()];
             let mut scratch = std::mem::take(&mut solve.scratch);
-            solve.train(0, 0, &own, &other, &mut value, &mut scratch);
+            solve.train(0, 0, &own, &other, &mut value, &mut scratch, None);
             assert!(value.iter().all(|v| v.is_finite()));
             assert_eq!(solve.average.iter().any(|v| *v != 0.0), !own_zero);
             assert_eq!(solve.regrets.iter().any(|v| *v != 0.0), !other_zero);

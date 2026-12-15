@@ -39,11 +39,15 @@ pub struct RecoveryLpStats {
     pub rounds: u64,
     pub river_solves: u64,
     pub river_pivots: u64,
+    // Rejected attempts are separate from the accepted solutions' pivot total.
+    pub river_pivot_limit_hits: u64,
     pub river_numerical_rejections: u64,
     pub river_rescale_attempts: u64,
     pub river_rescale_successes: u64,
     pub river_permutation_attempts: u64,
     pub river_permutation_successes: u64,
+    pub river_strong_pivot_attempts: u64,
+    pub river_strong_pivot_successes: u64,
     pub river_retry_exhausted: u64,
     pub worst_retry_pricing_gap_bb: f64,
     pub master_pivots: u64,
@@ -270,20 +274,54 @@ fn solve_priced_river(
     priced_reach: &Reaches,
     protected: usize,
 ) -> Result<(Values, usize), RecoveryFailure> {
-    let budget = || {
-        RecoveryFailure::new(
-            RecoveryFailureKind::Budget,
-            "river LP exhausted its bounded solve",
-        )
-    };
+    let previous_pivot_limit_hits = ctx.recovery_lp.river_pivot_limit_hits;
     match sequence::solve(river, ctx, priced_reach) {
         Ok(solution) => return Ok(solution),
-        Err(sequence::Failure::Budget) => return Err(budget()),
-        // A finite river game has feasible realization plans and a finite
-        // payoff. An infeasible/unbounded report here is numerical.
-        Err(_) => ctx.recovery_lp.river_numerical_rejections += 1,
+        Err(failure) => record_river_rejection(ctx, failure)?,
+    }
+    if ctx.recovery_lp.river_pivot_limit_hits == previous_pivot_limit_hits {
+        if let Some(solution) =
+            try_river_representations(river, ctx, priced_reach, protected, false)?
+        {
+            return Ok(solution);
+        }
     }
 
+    // Use the original LP once with a different pivot rule before changing its
+    // representation. Give every attempt the same cap and independent check.
+    let solved = sequence::solve_with_strong_pivots(river, ctx, priced_reach);
+    if let Some(solution) = check_river_attempt(river, ctx, priced_reach, solved, true)? {
+        return Ok(solution);
+    }
+    if let Some(solution) = try_river_representations(river, ctx, priced_reach, protected, true)? {
+        return Ok(solution);
+    }
+
+    ctx.recovery_lp.river_retry_exhausted += 1;
+    if ctx.recovery_lp.river_pivot_limit_hits > previous_pivot_limit_hits {
+        return Err(RecoveryFailure::new(
+            RecoveryFailureKind::Budget,
+            "river LP reached its pivot limit and no bounded retry passed",
+        ));
+    }
+    Err(RecoveryFailure::new(
+        RecoveryFailureKind::Numerical,
+        "river LP and bounded equivalent retries failed their checks",
+    ))
+}
+
+fn try_river_representations(
+    river: &mut Tree,
+    ctx: &mut Context,
+    priced_reach: &Reaches,
+    protected: usize,
+    strong_pivots: bool,
+) -> Result<Option<(Values, usize)>, RecoveryFailure> {
+    let solve = if strong_pivots {
+        sequence::solve_with_strong_pivots
+    } else {
+        sequence::solve
+    };
     let peak = priced_reach[protected].iter().copied().fold(0.0, f64::max);
     if peak > 0.0 {
         for factor in [1.0, 0.75, 1.25] {
@@ -300,44 +338,84 @@ fn solve_priced_river(
                 continue;
             }
             ctx.recovery_lp.river_rescale_attempts += 1;
-            match sequence::solve(river, ctx, &proposal) {
-                Ok((_, pivots)) => {
-                    if let Some(values) = check_retried_river(river, ctx, priced_reach) {
-                        ctx.recovery_lp.river_rescale_successes += 1;
-                        return Ok((values, pivots));
-                    }
-                }
-                Err(sequence::Failure::Budget) => return Err(budget()),
-                Err(_) => {}
+            let solved = solve(river, ctx, &proposal);
+            let pivot_limit = matches!(solved, Err(sequence::Failure::PivotLimit));
+            if let Some(solution) =
+                check_river_attempt(river, ctx, priced_reach, solved, strong_pivots)?
+            {
+                ctx.recovery_lp.river_rescale_successes += 1;
+                return Ok(Some(solution));
             }
-            ctx.recovery_lp.river_numerical_rejections += 1;
+            if pivot_limit && !strong_pivots {
+                return Ok(None);
+            }
         }
     }
 
-    // Alter Bland ordering without altering any public history, private
+    // Alter pivot ordering without altering any public history, private
     // weight or payoff. Undo the exact permutation before evaluating rows.
     for seats in [[true, true], [true, false], [false, true]] {
         reverse_actions(river, seats);
         ctx.recovery_lp.river_permutation_attempts += 1;
-        let solved = sequence::solve(river, ctx, priced_reach);
+        let solved = solve(river, ctx, priced_reach);
         reverse_actions(river, seats);
-        match solved {
-            Ok((_, pivots)) => {
-                if let Some(values) = check_retried_river(river, ctx, priced_reach) {
-                    ctx.recovery_lp.river_permutation_successes += 1;
-                    return Ok((values, pivots));
-                }
-            }
-            Err(sequence::Failure::Budget) => return Err(budget()),
-            Err(_) => {}
+        let pivot_limit = matches!(solved, Err(sequence::Failure::PivotLimit));
+        if let Some(solution) =
+            check_river_attempt(river, ctx, priced_reach, solved, strong_pivots)?
+        {
+            ctx.recovery_lp.river_permutation_successes += 1;
+            return Ok(Some(solution));
         }
-        ctx.recovery_lp.river_numerical_rejections += 1;
+        if pivot_limit && !strong_pivots {
+            return Ok(None);
+        }
     }
-    ctx.recovery_lp.river_retry_exhausted += 1;
-    Err(RecoveryFailure::new(
-        RecoveryFailureKind::Numerical,
-        "river LP and bounded equivalent retries failed their checks",
-    ))
+    Ok(None)
+}
+
+fn record_river_rejection(
+    ctx: &mut Context,
+    failure: sequence::Failure,
+) -> Result<(), RecoveryFailure> {
+    match failure {
+        sequence::Failure::SizeLimit => Err(RecoveryFailure::new(
+            RecoveryFailureKind::Budget,
+            "river LP exceeds the bounded dimensions",
+        )),
+        sequence::Failure::PivotLimit => {
+            ctx.recovery_lp.river_pivot_limit_hits += 1;
+            Ok(())
+        }
+        // A finite river game has feasible realization plans and a finite
+        // payoff. An infeasible/unbounded report here is numerical.
+        sequence::Failure::Infeasible
+        | sequence::Failure::Unbounded
+        | sequence::Failure::Numerical => {
+            ctx.recovery_lp.river_numerical_rejections += 1;
+            Ok(())
+        }
+    }
+}
+
+fn check_river_attempt(
+    river: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+    attempt: Result<(Values, usize), sequence::Failure>,
+    strong_pivots: bool,
+) -> Result<Option<(Values, usize)>, RecoveryFailure> {
+    ctx.recovery_lp.river_strong_pivot_attempts += u64::from(strong_pivots);
+    match attempt {
+        Ok((_, pivots)) => {
+            if let Some(values) = check_retried_river(river, ctx, reach) {
+                ctx.recovery_lp.river_strong_pivot_successes += u64::from(strong_pivots);
+                return Ok(Some((values, pivots)));
+            }
+            ctx.recovery_lp.river_numerical_rejections += 1;
+        }
+        Err(failure) => record_river_rejection(ctx, failure)?,
+    }
+    Ok(None)
 }
 
 fn reverse_actions(tree: &mut Tree, seats: [bool; 2]) {
@@ -454,7 +532,12 @@ fn master(
     // Powers of two preserve the relative excesses exactly. Neither the
     // original-bb mixture bound nor the lower witness uses the scaled value.
     for units in [1024.0, 65536.0] {
-        if result.is_ok() || matches!(result, Err(small_lp::Failure::Budget)) {
+        if result.is_ok()
+            || matches!(
+                result,
+                Err(small_lp::Failure::SizeLimit | small_lp::Failure::PivotLimit)
+            )
+        {
             break;
         }
         stats.master_rescale_attempts += 1;
@@ -470,7 +553,7 @@ fn master(
     }
     stats.master_solve_ns += start.elapsed().as_nanos();
     let solution = result.map_err(|e| match e {
-        small_lp::Failure::Budget => RecoveryFailure::new(
+        small_lp::Failure::SizeLimit | small_lp::Failure::PivotLimit => RecoveryFailure::new(
             RecoveryFailureKind::Budget,
             "protected-hand master LP exhausted its solve",
         ),
@@ -669,7 +752,7 @@ pub(super) fn solve(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use postflop_core::rules::Size;
+    use postflop_core::{cards::Combo, game::ComboWeight, rules::Size};
 
     fn river_cut(ctx: &Context) -> State {
         let rules = &ctx.game.spec.betting;
@@ -679,6 +762,71 @@ mod tests {
             .unwrap()
             .play("check", rules)
             .unwrap()
+    }
+
+    #[test]
+    fn four_hand_river_retries_pivot_exhaustion_and_checks_original_reach() {
+        let mut spec = super::super::specification("flop-fresh-high");
+        // The added holdings and original pricing reach come from the 512-update
+        // flop-scale-high-r4 recipe at check-check, 2h, check-check, 2c.
+        for (range, additions) in spec.ranges.iter_mut().zip([
+            [(46, 42, 0.55), (36, 32, 0.35)],
+            [(42, 38, 0.50), (39, 35, 0.40)],
+        ]) {
+            range.extend(additions.map(|(a, b, weight)| ComboWeight {
+                combo_key: Combo::new(a, b).key() as u16,
+                weight,
+            }));
+        }
+        let mut ctx = Context::new(spec);
+        let rules = &ctx.game.spec.betting;
+        let state = [2, 0].into_iter().fold(ctx.game.root(), |state, card| {
+            state
+                .play("check", rules)
+                .unwrap()
+                .play("check", rules)
+                .unwrap()
+                .deal(card, rules)
+                .unwrap()
+        });
+        let mut river = Tree::build(&mut ctx, state, false);
+        let original_reach = [
+            [
+                0.4439421040743827,
+                0.22621519935522325,
+                0.0632521301482452,
+                0.0020020436170216827,
+            ],
+            [
+                0.012351782909862599,
+                0.47264614400534805,
+                0.5422149793810467,
+                0.0011111139249668537,
+            ],
+        ]
+        .map(|weights| {
+            let mut reach = [0.0; HANDS];
+            reach[..weights.len()].copy_from_slice(&weights);
+            reach
+        });
+        let (values, _) = solve_priced_river(&mut river, &mut ctx, &original_reach, 0).unwrap();
+        assert!(ctx.recovery_lp.river_pivot_limit_hits > 0);
+        assert_eq!(ctx.recovery_lp.river_strong_pivot_successes, 1);
+        assert_eq!(ctx.recovery_lp.river_retry_exhausted, 0);
+        assert!(ctx.recovery_lp.worst_retry_pricing_gap_bb < WITNESS_TOLERANCE_BB);
+        let own = ctx.reach();
+        let checked = river.walk(
+            &mut ctx,
+            0,
+            original_reach,
+            own,
+            false,
+            false,
+            None,
+            &Options::default(),
+        );
+        assert_eq!(values.best, checked.best);
+        assert_eq!(values.profile, checked.profile);
     }
 
     #[test]

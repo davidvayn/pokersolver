@@ -27,6 +27,25 @@ describe('same-game bounded execution planning', () => {
     expect(chooseSolverPlan(lanes => plan(lanes, { comboActionCellsUpperBound: 1_000_000 }), 3, true, 10).workerThreads).toBe(4);
     expect(chooseSolverPlan(lanes => plan(lanes), 4, true, 4).workerThreads).toBe(4);
   });
+  it.each([
+    [3, 1_999_999, 8, 4],
+    [3, 2_000_000, 8, 8],
+    [3, 2_387_392, 7, 4],
+    [4, 2_387_392, 8, 4],
+    [4, 4_999_999, 8, 4],
+    [4, 5_000_000, 8, 8],
+  ])('selects bounded lanes for %i cards, %i cells and %i cores', (board, cells, cores, expected) => {
+    const planner = (lanes: ComputeLanes) => plan(lanes, { maximumPrivateRows: 8, comboActionCellsUpperBound: cells });
+    expect(chooseSolverPlan(planner, board, true, cores).workerThreads).toBe(expected);
+  });
+  it('checks the full eight-lane flop layout before falling back to four under the same budget', () => {
+    const planner = vi.fn((lanes: ComputeLanes) => plan(lanes, {
+      maximumPrivateRows: 8, comboActionCellsUpperBound: 2_387_392,
+      memoryBudgetBytes: 125_000_000, fits: lanes !== 8,
+    }));
+    expect(chooseSolverPlan(planner, 3, true, 8).workerThreads).toBe(4);
+    expect(planner.mock.calls).toEqual([[0], [8], [4]]);
+  });
   it('falls back to fewer lanes or serial, never smaller ranges or a larger budget', () => {
     expect(chooseSolverPlan(lanes => plan(lanes, lanes === 8 ? { fits: false, estimatedPeakBytes: 1_000_000_000 } : {}), 4, true, 10).workerThreads).toBe(4);
     const selected = chooseSolverPlan(lanes => plan(lanes, lanes ? { fits: false, estimatedPeakBytes: 1_000_000_000 } : {}), 4, true, 10);

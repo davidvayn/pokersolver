@@ -10,6 +10,9 @@ pub(super) struct Training<'a> {
     pub regrets: &'a mut [f64],
     pub average: &'a mut [f64],
     pub base: usize,
+    // Only the final traverser discounts policy rows, after reading the
+    // undiscounted strategy and applying any updates from this iteration.
+    pub discount: Option<(f64, f64)>,
 }
 impl Training<'_> {
     fn kernel(&self, context: usize) -> &Hands {
@@ -25,47 +28,52 @@ impl Training<'_> {
         scratch: &mut [scratch::Frame],
         mut parallel: Option<&mut [scratch::ParallelFrame]>,
     ) {
-        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
-        let next_own = &mut frame.own[..own.len()];
-        let next_other = &mut frame.other[..opponent.len()];
-        value.fill(0.0);
         // Regret uses opponent reach; averaging uses own reach. Neither alone
         // permits skipping a training subtree. Exact zeros in BOTH do: every
         // descendant contribution is zero, with no epsilon/range/action pruning.
+        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
+        let n = &self.nodes[id];
         if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
+            value.fill(0.0);
+            if let Some((positive, avg)) = self.discount {
+                let start = n.offset - self.base;
+                let end = n.end_offset - self.base;
+                super::discount(
+                    &mut self.regrets[start..end],
+                    &mut self.average[start..end],
+                    positive,
+                    avg,
+                );
+            }
             return;
         }
-        let n = &self.nodes[id];
         if n.state.phase == Phase::Chance {
+            value.fill(0.0);
+            let chance = (48 - n.state.board.len()) as f64;
+            // Exactly 45 turns / 44 rivers per compatible private deal. Every
+            // child uses the same divisions, with a different private-card mask.
+            let weighted_other = &mut frame.masses[..opponent.len()];
+            for (weighted, &reach) in weighted_other.iter_mut().zip(opponent) {
+                *weighted = reach / chance;
+            }
             #[cfg(feature = "parallel")]
             if n.children.len() >= 8 && own.len() >= 8 {
                 if let Some(workers) = parallel.as_deref_mut() {
                     let values = &mut frame.children[..n.children.len() * own.len()];
-                    self.chance(id, p, own, opponent, values, workers, tail.len());
-                    for child in values.chunks(own.len()) {
-                        for h in 0..value.len() {
-                            value[h] += child[h];
-                        }
+                    self.chance(id, p, own, weighted_other, values, workers, tail.len());
+                    for child in values.chunks_exact(own.len()) {
+                        accumulate(value, child);
                     }
                     return;
                 }
             }
+            let next_own = &mut frame.own[..own.len()];
+            let next_other = &mut frame.other[..opponent.len()];
             let child_value = &mut frame.children[..own.len()];
-            for a in 0..n.children.len() {
-                let child = self.nodes[id].children[a];
+            for &child in &n.children {
                 let kernel = self.kernel(self.nodes[child].context);
-                for (h, w) in own.iter().enumerate() {
-                    next_own[h] = if kernel.valid[p][h] { *w } else { 0.0 };
-                }
-                // Exactly 45 turns / 44 rivers per compatible private deal.
-                // Mask both holdings, but apply chance probability only once.
-                for (h, w) in opponent.iter().enumerate() {
-                    next_other[h] = if kernel.valid[1 - p][h] {
-                        w / (48 - self.nodes[id].state.board.len()) as f64
-                    } else {
-                        0.0
-                    };
-                }
+                mask_reach(own, &kernel.valid[p], next_own);
+                mask_reach(weighted_other, &kernel.valid[1 - p], next_other);
                 self.train(
                     child,
                     p,
@@ -75,9 +83,7 @@ impl Training<'_> {
                     tail,
                     parallel.as_deref_mut(),
                 );
-                for h in 0..value.len() {
-                    value[h] += child_value[h];
-                }
+                accumulate(value, child_value);
             }
             return;
         }
@@ -102,50 +108,65 @@ impl Training<'_> {
         let policy = &mut frame.policy[..length];
         RiverSolve::normalize(&self.regrets[offset..offset + length], policy, actions);
         if actor == p {
-            let children = &mut frame.children[..actions * own.len()];
-            for a in 0..actions {
-                for (h, w) in own.iter().enumerate() {
-                    next_own[h] = w * policy[h * actions + a];
-                }
-                let child = &mut children[a * own.len()..(a + 1) * own.len()];
+            let next_own = &mut frame.own[..own.len()];
+            let values = &mut frame.children[..actions * own.len()];
+            for (a, (&child, child_value)) in n
+                .children
+                .iter()
+                .zip(values.chunks_exact_mut(own.len()))
+                .enumerate()
+            {
+                action_reach(own, policy, actions, a, next_own);
                 self.train(
-                    self.nodes[id].children[a],
+                    child,
                     p,
                     next_own,
                     opponent,
-                    child,
+                    child_value,
                     tail,
                     parallel.as_deref_mut(),
                 );
-                for h in 0..own.len() {
-                    let sigma = policy[h * actions + a];
-                    value[h] += sigma * child[h];
-                    self.average[offset + h * actions + a] += own[h] * sigma;
-                }
             }
-            for (a, child) in children.chunks(own.len()).enumerate() {
-                for h in 0..own.len() {
-                    self.regrets[offset + h * actions + a] += child[h] - value[h];
-                }
+            // Children use disjoint rows. After walking them, finish each hand's
+            // value and visit its contiguous regret and average cells together.
+            let regrets = &mut self.regrets[offset..offset + length];
+            let average = &mut self.average[offset..offset + length];
+            let discount = self.discount;
+            match actions {
+                2 => update_rows::<2>(
+                    own, policy, values, regrets, average, value, actions, discount,
+                ),
+                3 => update_rows::<3>(
+                    own, policy, values, regrets, average, value, actions, discount,
+                ),
+                _ => update_rows::<0>(
+                    own, policy, values, regrets, average, value, actions, discount,
+                ),
             }
         } else {
-            let child = &mut frame.children[..own.len()];
-            for a in 0..actions {
-                for (h, w) in opponent.iter().enumerate() {
-                    next_other[h] = w * policy[h * actions + a];
-                }
+            if let Some((positive, avg)) = self.discount {
+                super::discount(
+                    &mut self.regrets[offset..offset + length],
+                    &mut self.average[offset..offset + length],
+                    positive,
+                    avg,
+                );
+            }
+            value.fill(0.0);
+            let next_other = &mut frame.other[..opponent.len()];
+            let child_value = &mut frame.children[..own.len()];
+            for (a, &child) in n.children.iter().enumerate() {
+                action_reach(opponent, policy, actions, a, next_other);
                 self.train(
-                    self.nodes[id].children[a],
+                    child,
                     p,
                     own,
                     next_other,
-                    child,
+                    child_value,
                     tail,
                     parallel.as_deref_mut(),
                 );
-                for h in 0..own.len() {
-                    value[h] += child[h];
-                }
+                accumulate(value, child_value);
             }
         }
     }
@@ -168,7 +189,7 @@ impl Training<'_> {
         let lanes = workers.len();
         let (game, nodes, hands, context_kernel) =
             (self.game, self.nodes, self.hands, self.context_kernel);
-        let chance = (48 - self.nodes[id].state.board.len()) as f64;
+        let discount = self.discount;
         rayon::in_place_scope(|scope| {
             let mut expected = first;
             let mut start = 0;
@@ -199,25 +220,20 @@ impl Training<'_> {
                         regrets: r,
                         average: a,
                         base,
+                        discount,
                     };
                     let depth = worker.frames.len() - tail_depth;
-                    for (&child, value) in children.iter().zip(values.chunks_mut(own.len())) {
+                    let own_scratch = &mut worker.own[..own.len()];
+                    let other_scratch = &mut worker.other[..opponent.len()];
+                    for (&child, value) in children.iter().zip(values.chunks_exact_mut(own.len())) {
                         let kernel = &hands[context_kernel[nodes[child].context]];
-                        for (h, w) in own.iter().enumerate() {
-                            worker.own[h] = if kernel.valid[p][h] { *w } else { 0.0 };
-                        }
-                        for (h, w) in opponent.iter().enumerate() {
-                            worker.other[h] = if kernel.valid[1 - p][h] {
-                                w / chance
-                            } else {
-                                0.0
-                            };
-                        }
+                        mask_reach(own, &kernel.valid[p], own_scratch);
+                        mask_reach(opponent, &kernel.valid[1 - p], other_scratch);
                         work.train(
                             child,
                             p,
-                            &worker.own[..own.len()],
-                            &worker.other[..opponent.len()],
+                            own_scratch,
+                            other_scratch,
                             value,
                             &mut worker.frames[depth..],
                             None,
@@ -232,5 +248,63 @@ impl Training<'_> {
             }
             assert_eq!(expected, end);
         });
+    }
+}
+
+fn mask_reach(reach: &[f64], valid: &[bool], out: &mut [f64]) {
+    for (next, (&weight, &legal)) in out.iter_mut().zip(reach.iter().zip(valid)) {
+        *next = if legal { weight } else { 0.0 };
+    }
+}
+
+fn action_reach(reach: &[f64], policy: &[f64], actions: usize, action: usize, out: &mut [f64]) {
+    for (next, (&weight, row)) in out
+        .iter_mut()
+        .zip(reach.iter().zip(policy.chunks_exact(actions)))
+    {
+        *next = weight * row[action];
+    }
+}
+
+fn accumulate(value: &mut [f64], child: &[f64]) {
+    for (value, &child) in value.iter_mut().zip(child) {
+        *value += child;
+    }
+}
+
+fn update_rows<const ACTIONS: usize>(
+    own: &[f64],
+    policy: &[f64],
+    children: &[f64],
+    regrets: &mut [f64],
+    average: &mut [f64],
+    value: &mut [f64],
+    actions: usize,
+    discount: Option<(f64, f64)>,
+) {
+    let actions = if ACTIONS == 0 { actions } else { ACTIONS };
+    let width = own.len();
+    for (h, (&reach, value)) in own.iter().zip(value).enumerate() {
+        let start = h * actions;
+        let policy = &policy[start..start + actions];
+        let regrets = &mut regrets[start..start + actions];
+        let average = &mut average[start..start + actions];
+        let mut expected = 0.0;
+        for (a, &sigma) in policy.iter().enumerate() {
+            expected += sigma * children[a * width + h];
+        }
+        *value = expected;
+        for (a, ((regret, average), &sigma)) in regrets
+            .iter_mut()
+            .zip(average.iter_mut())
+            .zip(policy)
+            .enumerate()
+        {
+            *regret += children[a * width + h] - expected;
+            *average += reach * sigma;
+        }
+        if let Some((positive, avg)) = discount {
+            super::discount(regrets, average, positive, avg);
+        }
     }
 }

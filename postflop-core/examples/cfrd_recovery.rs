@@ -143,6 +143,10 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     assert!(allocation::stats().enabled, "enable allocation-tracking");
     let spec = fixture(&args[1]);
+    if args[0] == "fixture" {
+        println!("{}", serde_json::to_string(&spec).unwrap());
+        return;
+    }
     let budget_ms = args
         .iter()
         .find_map(|s| s.strip_prefix("--budget-ms="))
@@ -155,6 +159,16 @@ fn main() {
             let updates = value.parse::<u32>().expect("integer update budget");
             assert!(matches!(updates, 1024 | 2048));
             updates
+        })
+        .or_else(|| {
+            args.iter()
+                .find_map(|s| s.strip_prefix("--flop-updates="))
+                .map(|value| {
+                    assert_eq!(args[1], "flop-scale-high-r4");
+                    let updates = value.parse::<u32>().expect("integer update budget");
+                    assert!(matches!(updates, 768 | 1024));
+                    updates
+                })
         })
         .unwrap_or(512);
     let options = Options {
@@ -231,7 +245,7 @@ fn main() {
         }
         "replay" => fs::read(&args[3]).unwrap(),
         _ => panic!(
-            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse] [--no-basis-reuse] [--budget-ms=N]"
+            "train|replay SPOT dcfr|sequence RECIPE_PATH [--audit] [--uncached] [--no-child-reuse] [--no-basis-reuse] [--budget-ms=N] [--flop-updates=768|1024]"
         ),
     };
     let recipe: Recipe = serde_json::from_slice(&encoded).unwrap();

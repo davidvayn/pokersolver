@@ -1,5 +1,9 @@
 # Native flop training and recovery
 
+The [December 15 follow-up](dense-recovery-2026-12-15.md) measures the
+eight-hand 100bb flop in Chrome, revisits cache pressure and resolves the
+four-hand river LP failure reported below.
+
 The five archived flops reached the **0.5% of pot total NashConv** target
 in all 15 fresh processes on an Apple M5. Each used two exact holdings per
 seat, three compatible private deals, a 2bb pot, 2bb behind, a fixed 1bb bet

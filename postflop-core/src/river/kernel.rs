@@ -18,7 +18,176 @@ pub(super) struct Hands {
     pub valid: [Vec<bool>; 2],
     ranks: [Vec<u32>; 2],
     sorted: [Vec<usize>; 2],
+    narrow: [Option<Box<NarrowSweep>>; 2],
 }
+// When no two opposing holdings share a card, a card marginal is just
+// one reach (or zero). Precompute those indices and rank boundaries once
+// per board. The sentinel selects a trailing zero in the local reach array.
+// No private-pair payoff table or approximate blocker cancellation is used.
+const NARROW: usize = 8;
+const ABSENT: u8 = NARROW as u8;
+
+#[derive(Clone, Copy, Default)]
+struct Blockers {
+    high: u8,
+    low: u8,
+    same: u8,
+}
+
+impl Blockers {
+    #[inline]
+    fn remove(self, mass: f64, w: &[f64; NARROW + 1]) -> f64 {
+        (mass - w[self.high as usize] - w[self.low as usize] + w[self.same as usize]).max(0.0)
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct SweepRow {
+    all: Blockers,
+    lower: Blockers,
+    tied: Blockers,
+    start: u8,
+    end: u8,
+}
+
+struct NarrowSweep {
+    rows: [SweepRow; NARROW],
+}
+
+// Two optional plans share the existing 1 KiB board metadata allowance.
+const _: () = assert!(std::mem::size_of::<NarrowSweep>() <= 96);
+
+impl NarrowSweep {
+    fn compile(hands: &Hands, p: usize) -> Option<Self> {
+        let q = 1 - p;
+        if hands.combos.iter().any(|c| c.len() > NARROW) {
+            return None;
+        }
+        let mut index = [ABSENT; 52];
+        for &j in &hands.sorted[q] {
+            for c in hands.combos[q][j].cards() {
+                if index[c as usize] != ABSENT {
+                    return None;
+                }
+                index[c as usize] = j as u8;
+            }
+        }
+        let rows = std::array::from_fn(|i| {
+            let Some(c) = hands.combos[p].get(i) else {
+                return SweepRow::default();
+            };
+            let rank = hands.ranks[p][i];
+            let high = index[c.high as usize];
+            let low = index[c.low as usize];
+            let same = if high == low { high } else { ABSENT };
+            let filter = |j: u8, order| {
+                if j != ABSENT && hands.ranks[q][j as usize].cmp(&rank) == order {
+                    j
+                } else {
+                    ABSENT
+                }
+            };
+            use std::cmp::Ordering::{Equal, Less};
+            SweepRow {
+                all: Blockers { high, low, same },
+                lower: Blockers {
+                    high: filter(high, Less),
+                    low: filter(low, Less),
+                    same: ABSENT,
+                },
+                tied: Blockers {
+                    high: filter(high, Equal),
+                    low: filter(low, Equal),
+                    same,
+                },
+                start: hands.sorted[q].partition_point(|&j| hands.ranks[q][j] < rank) as u8,
+                end: hands.sorted[q].partition_point(|&j| hands.ranks[q][j] <= rank) as u8,
+            }
+        });
+        Some(Self { rows })
+    }
+
+    fn values(
+        &self,
+        hands: &Hands,
+        p: usize,
+        reach: &[f64],
+        payoffs: [f64; 3],
+        showdown: bool,
+        out: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        let q = 1 - p;
+        let mut w = [0.0; NARROW + 1];
+        let mut total = 0.0;
+        for (j, &weight) in reach.iter().enumerate() {
+            if hands.valid[q][j] {
+                w[j] = weight;
+                total += weight;
+            }
+        }
+        if total == 0.0 {
+            return;
+        }
+        let compatible = |i: usize| {
+            let blocked = hands.masks[p][i] | hands.board_mask;
+            reach
+                .iter()
+                .enumerate()
+                .filter(move |(j, _)| hands.masks[q][*j] & blocked == 0)
+        };
+        masses.fill(0.0);
+        for &i in &hands.sorted[p] {
+            let m = self.rows[i].all.remove(total, &w);
+            masses[i] = if m <= total * 1e-4 {
+                compatible(i).map(|(_, w)| *w).sum()
+            } else {
+                m
+            };
+        }
+        if masses.iter().all(|m| *m == 0.0) {
+            return;
+        }
+        if !showdown {
+            for (v, &m) in out.iter_mut().zip(masses.iter()) {
+                *v = m * payoffs[0];
+            }
+            return;
+        }
+        // The generic sweep adds lower ranks in strength order. Ties
+        // start at zero for each group, so never subtract two prefixes.
+        let mut prefix = [0.0; NARROW + 1];
+        for (k, &j) in hands.sorted[q].iter().enumerate() {
+            prefix[k + 1] = prefix[k] + w[j];
+        }
+        let small = reach.iter().sum::<f64>() * 1e-4;
+        for &i in &hands.sorted[p] {
+            let row = self.rows[i];
+            let m = masses[i];
+            if m > 0.0 && m <= small {
+                out[i] = compatible(i)
+                    .map(|(j, w)| {
+                        let result = match hands.ranks[p][i].cmp(&hands.ranks[q][j]) {
+                            std::cmp::Ordering::Less => 0,
+                            std::cmp::Ordering::Equal => 1,
+                            std::cmp::Ordering::Greater => 2,
+                        };
+                        w * payoffs[result]
+                    })
+                    .sum();
+                continue;
+            }
+            let start = row.start as usize;
+            let tied = hands.sorted[q][start..row.end as usize]
+                .iter()
+                .fold(0.0, |x, &j| x + w[j]);
+            out[i] = m * payoffs[0]
+                + row.lower.remove(prefix[start], &w) * (payoffs[2] - payoffs[0])
+                + row.tied.remove(tied, &w) * (payoffs[1] - payoffs[0]);
+        }
+    }
+}
+
 impl Deref for Hands {
     type Target = Support;
     fn deref(&self) -> &Support {
@@ -29,6 +198,80 @@ impl Deref for Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn narrow_blockers_match_general_sweep_bit_for_bit() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: crate::GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        game.board = vec![48, 37, 22];
+        // Separate blockers, a shared combo, and rows removed by later cards.
+        let holes = [
+            [
+                (51, 50),
+                (24, 25),
+                (46, 42),
+                (36, 32),
+                (20, 21),
+                (49, 13),
+                (30, 26),
+                (40, 28),
+            ],
+            [
+                (51, 47),
+                (46, 45),
+                (42, 38),
+                (39, 35),
+                (49, 36),
+                (30, 27),
+                (24, 20),
+                (40, 28),
+            ],
+        ];
+        game.ranges = holes.map(|seat| {
+            seat.map(|(a, b)| crate::game::ComboWeight {
+                combo_key: Combo::new(a, b).key() as u16,
+                weight: 1.0,
+            })
+            .to_vec()
+        });
+        let support = Arc::new(Support::new(&game.clone().validate().unwrap()));
+        for board in [
+            vec![48, 37, 22],
+            vec![48, 37, 22, 40],
+            vec![48, 37, 22, 2, 0],
+            vec![48, 37, 22, 51, 42],
+            vec![0, 4, 8, 12, 16],
+        ] {
+            let mut hands = Hands::new(support.clone(), &board);
+            for p in 0..2 {
+                assert!(hands.narrow[p].is_some());
+                for mask in 0..256 {
+                    let reach: [f64; 8] = std::array::from_fn(|j| {
+                        if mask & (1 << j) == 0 {
+                            0.0
+                        } else if j == 2 {
+                            1e-30
+                        } else {
+                            (j + 1) as f64 / 13.0
+                        }
+                    });
+                    for showdown in [false, true] {
+                        let pay = [-3.0, 1.0005, 5.0];
+                        let fast = hands.values(p, &reach, pay, showdown);
+                        let sweep = hands.narrow[p].take();
+                        let slow = hands.values(p, &reach, pay, showdown);
+                        hands.narrow[p] = sweep;
+                        assert!(fast.iter().zip(&slow).all(|(a,b)| a.to_bits()==b.to_bits()),
+                            "board={board:?} p={p} reach={reach:?} showdown={showdown} fast={fast:?} slow={slow:?}");
+                    }
+                }
+            }
+        }
+        game.ranges[1][1].combo_key = Combo::new(51, 45).key() as u16;
+        let support = Arc::new(Support::new(&game.clone().validate().unwrap()));
+        assert!(Hands::new(support, &game.board).narrow[0].is_none());
+    }
     #[test]
     fn cancellation_masses_preserve_structural_zeros_and_tiny_positive_support_bitwise() {
         let fixtures: serde_json::Value =
@@ -383,13 +626,16 @@ impl Hands {
             v.sort_by_key(|&i| ranks[p][i]);
             v
         });
-        Self {
+        let mut hands = Self {
+            narrow: [None, None],
             support,
             board_mask: board.iter().fold(0, |mask, &card| mask | (1u64 << card)),
             valid,
             ranks,
             sorted,
-        }
+        };
+        hands.narrow = std::array::from_fn(|p| NarrowSweep::compile(&hands, p).map(Box::new));
+        hands
     }
     pub fn masses(&self, player: usize, reach: &[f64]) -> Vec<f64> {
         let mut out = vec![0.0; self.combos[player].len()];
@@ -461,6 +707,10 @@ impl Hands {
     ) {
         out.fill(0.0);
         if reach.iter().all(|w| *w == 0.0) || payoffs.iter().all(|v| *v == 0.0) {
+            return;
+        }
+        if let Some(sweep) = &self.narrow[player] {
+            sweep.values(self, player, reach, payoffs, showdown, out, masses);
             return;
         }
         self.masses_into(player, reach, masses);

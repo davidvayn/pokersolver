@@ -1,5 +1,6 @@
 //! Bounded native-pilot LP: maximize c.x with A.x <= b, x >= 0.
-//! Two-phase slack/artificial-variable tableau, deterministic Bland pivots.
+//! Two-phase slack/artificial-variable tableau with deterministic Bland pivots
+//! by default. The checked recovery fallback can use stronger pivots.
 //! No foreign solver code or dependencies. Every answer is checked against
 //! the original primal/dual inequalities, not only tableau reduced costs.
 use std::mem::size_of;
@@ -7,9 +8,11 @@ use std::mem::size_of;
 const EPS: f64 = 1e-11;
 const MAX_ROWS: usize = 256;
 const MAX_COLUMNS: usize = 384;
+const MAX_PIVOTS: usize = 10_000;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Failure {
-    Budget,
+    SizeLimit,
+    PivotLimit,
     Infeasible,
     Unbounded,
     Numerical,
@@ -64,7 +67,7 @@ impl Basis {
             return None;
         }
         let mut initial = initialize(a, b, c);
-        initial.run::<true>(leading).ok()?;
+        initial.run::<true, false>(leading).ok()?;
         if initial.pivots == 0 {
             return None;
         }
@@ -129,7 +132,7 @@ impl Basis {
         {
             row[..self.columns].copy_from_slice(src);
         }
-        let mut result = finish(t, a, b, c, true)?;
+        let mut result = finish::<false>(t, a, b, c, true)?;
         result.pivots -= self.initial.pivots;
         Ok(result)
     }
@@ -191,8 +194,8 @@ impl Tableau {
     }
 
     fn pivot(&mut self, row: usize, col: usize) -> Result<(), Failure> {
-        if self.pivots >= 10_000 {
-            return Err(Failure::Budget);
+        if self.pivots >= MAX_PIVOTS {
+            return Err(Failure::PivotLimit);
         }
         self.pivots += 1;
         // Borrow the pivot separately so elimination can stream through
@@ -224,43 +227,82 @@ impl Tableau {
         self.basic[col] = true;
         Ok(())
     }
-    fn run<const PHASE_ONE: bool>(&mut self, limit: usize) -> Result<(), Failure> {
+    fn run<const PHASE_ONE: bool, const STRONG_PIVOTS: bool>(
+        &mut self,
+        limit: usize,
+    ) -> Result<(), Failure> {
         let obj = self.basis.len();
         let rhs = self.basic.len();
         loop {
-            let Some(col) = self.row(obj)[..rhs]
+            let mut eligible = self.row(obj)[..rhs]
                 .iter()
                 .enumerate()
-                .find_map(|(j, &cost)| {
-                    (cost < -EPS && !self.basic[j] && (PHASE_ONE || !self.artificial[j]))
-                        .then_some(j)
-                })
-            else {
+                .filter(|&(j, &cost)| {
+                    cost < -EPS && !self.basic[j] && (PHASE_ONE || !self.artificial[j])
+                });
+            let entering = if STRONG_PIVOTS {
+                eligible.min_by(|(i, a), (j, b)| a.total_cmp(b).then_with(|| i.cmp(j)))
+            } else {
+                eligible.next()
+            };
+            let Some((col, _)) = entering else {
                 return Ok(());
             };
             if col >= limit {
                 return Ok(());
             }
-            let (row, _) = self.d[..obj * self.width]
+            let leaving = self.d[..obj * self.width]
                 .chunks_exact(self.width)
                 .enumerate()
-                .filter_map(|(i, row)| (row[col] > EPS).then(|| (i, row[rhs] / row[col])))
-                .min_by(|(i, a), (j, b)| {
-                    if (a - b).abs() > EPS {
-                        a.total_cmp(b)
-                    } else {
-                        self.basis[*i].cmp(&self.basis[*j])
-                    }
-                })
-                .ok_or(Failure::Unbounded)?;
+                .filter(|(_, row)| row[col] > EPS);
+            let row = if STRONG_PIVOTS {
+                // Harris two-pass ratio test: allow EPS feasibility error
+                // when finding the step limit, then avoid weak pivots within it.
+                let step = leaving
+                    .clone()
+                    .map(|(_, row)| (row[rhs].max(0.0) + EPS) / row[col])
+                    .fold(f64::INFINITY, f64::min);
+                leaving
+                    .filter(|(_, row)| row[rhs] / row[col] <= step)
+                    .max_by(|(i, a), (j, b)| {
+                        a[col]
+                            .total_cmp(&b[col])
+                            .then_with(|| self.basis[*j].cmp(&self.basis[*i]))
+                    })
+                    .map(|(i, _)| i)
+            } else {
+                leaving
+                    .map(|(i, row)| (i, row[rhs] / row[col]))
+                    .min_by(|(i, a), (j, b)| {
+                        if (a - b).abs() > EPS {
+                            a.total_cmp(b)
+                        } else {
+                            self.basis[*i].cmp(&self.basis[*j])
+                        }
+                    })
+                    .map(|(i, _)| i)
+            }
+            .ok_or(Failure::Unbounded)?;
             self.pivot(row, col)?;
         }
     }
 }
 pub fn solve(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<Solution, Failure> {
+    solve_cold::<false>(a, b, c)
+}
+
+pub fn solve_with_strong_pivots(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<Solution, Failure> {
+    solve_cold::<true>(a, b, c)
+}
+
+fn solve_cold<const STRONG_PIVOTS: bool>(
+    a: &[Vec<f64>],
+    b: &[f64],
+    c: &[f64],
+) -> Result<Solution, Failure> {
     check_input(a, b, c)?;
     let mut t = initialize(a, b, c);
-    finish(&mut t, a, b, c, b.iter().any(|v| *v < 0.))
+    finish::<STRONG_PIVOTS>(&mut t, a, b, c, b.iter().any(|v| *v < 0.))
 }
 
 fn check_dimensions(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure> {
@@ -273,7 +315,7 @@ fn check_dimensions(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Result<(), Failure>
         || a.len() != m
         || a.iter().any(|r| r.len() != n)
     {
-        return Err(Failure::Budget);
+        return Err(Failure::SizeLimit);
     }
     Ok(())
 }
@@ -337,7 +379,7 @@ fn initialize(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Tableau {
     }
     t
 }
-fn finish(
+fn finish<const STRONG_PIVOTS: bool>(
     t: &mut Tableau,
     a: &[Vec<f64>],
     b: &[f64],
@@ -348,7 +390,7 @@ fn finish(
     let n = c.len();
     let cols = t.basic.len();
     if phase_one {
-        t.run::<true>(usize::MAX)?;
+        t.run::<true, STRONG_PIVOTS>(usize::MAX)?;
         if t.row(m)[cols] < -1e-8 {
             return Err(Failure::Infeasible);
         }
@@ -378,7 +420,7 @@ fn finish(
             }
         }
     }
-    t.run::<false>(usize::MAX)?;
+    t.run::<false, STRONG_PIVOTS>(usize::MAX)?;
     let mut x = vec![0.0; n];
     for i in 0..m {
         if t.basis[i] < n {

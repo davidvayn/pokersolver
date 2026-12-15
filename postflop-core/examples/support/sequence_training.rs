@@ -3,7 +3,10 @@
 use super::super::{ChildSolver, Context, Options, Reaches, Tree, Values};
 use super::{small_lp::Basis, solve_compiled, Form, Workspace};
 use postflop_core::rules::{Phase, State};
-use std::{mem::size_of, time::Instant};
+use std::{
+    mem::{size_of, size_of_val},
+    time::Instant,
+};
 
 pub const CACHE_BUDGET_BYTES: usize = 2 * 1024 * 1024;
 const MAX_GEOMETRIES: usize = 32;
@@ -58,6 +61,18 @@ struct PayoffKernel {
     recent: usize,
 }
 impl PayoffKernel {
+    fn heap_bytes(&self) -> usize {
+        size_of::<Self>() + size_of_val(self.terminal_weights.as_ref()) + vec_bytes(&self.checked)
+    }
+
+    fn clear_checked(&mut self) -> usize {
+        let bytes = vec_bytes(&self.checked);
+        self.checked = Vec::new();
+        self.next = 0;
+        self.recent = 0;
+        bytes
+    }
+
     fn get(&mut self, reach: &[[u64; 8]; 2]) -> Option<&CheckedChild> {
         let recent = self.checked.get(self.recent)?;
         if &recent.reach == reach {
@@ -180,6 +195,7 @@ pub struct TrainingCache {
     ordered_boards: Box<[u16; BOARD_SLOTS]>,
     classes: Vec<PayoffClass>,
     bytes: usize,
+    payoff_bytes: usize,
 }
 impl TrainingCache {
     pub fn new(reuse_children: bool, reuse_basis: bool) -> Self {
@@ -193,7 +209,48 @@ impl TrainingCache {
             ordered_boards,
             classes: Vec::new(),
             bytes,
+            payoff_bytes: 0,
         }
+    }
+
+    fn available_for_geometry(&self) -> usize {
+        CACHE_BUDGET_BYTES - self.bytes + self.payoff_bytes
+    }
+
+    fn reserve_geometry(&mut self, bytes: usize) -> bool {
+        if bytes > self.available_for_geometry() {
+            return false;
+        }
+        if bytes <= CACHE_BUDGET_BYTES - self.bytes {
+            return true;
+        }
+
+        // New betting shapes can arrive late in a traversal. Reclaim exact
+        // results first so they cannot strand an otherwise reusable workspace.
+        for kernel in self
+            .geometries
+            .iter_mut()
+            .flat_map(|g| g.kernels.iter_mut().flatten())
+        {
+            let freed = kernel.clear_checked();
+            self.payoff_bytes -= freed;
+            self.bytes -= freed;
+            if bytes <= CACHE_BUDGET_BYTES - self.bytes {
+                return true;
+            }
+        }
+        // Terminal weights are also reconstructible from the ordered board.
+        for slot in self.geometries.iter_mut().flat_map(|g| &mut g.kernels) {
+            if let Some(kernel) = slot.take() {
+                let freed = kernel.heap_bytes();
+                self.payoff_bytes -= freed;
+                self.bytes -= freed;
+                if bytes <= CACHE_BUDGET_BYTES - self.bytes {
+                    return true;
+                }
+            }
+        }
+        unreachable!("geometry fits after reclaiming payoff allocations");
     }
 
     fn child(
@@ -244,7 +301,7 @@ impl TrainingCache {
                     kernels,
                 };
                 let mut bytes = entry.heap_bytes();
-                let available = CACHE_BUDGET_BYTES - self.bytes;
+                let available = self.available_for_geometry();
                 if self.reuse_basis && bytes < available {
                     let w = &entry.workspace;
                     // Before any private action sequence appears in a terminal,
@@ -267,10 +324,11 @@ impl TrainingCache {
                         }
                     }
                 }
+                let retained = self.reserve_geometry(bytes);
                 let nanos = assemble.elapsed().as_nanos();
                 ctx.sequence_stats.assembly_ns += nanos;
                 ctx.child_solve_ns += nanos;
-                if bytes > CACHE_BUDGET_BYTES - self.bytes {
+                if !retained {
                     ctx.max_live_child_nodes = ctx.max_live_child_nodes.max(entry.tree.nodes());
                     return entry.solve(ctx, reach, options).0;
                 }
@@ -304,13 +362,16 @@ impl TrainingCache {
                     for (_, id) in &entry.form.terminals {
                         terminal_weights.extend_from_slice(&entry.tree.nodes[*id].leaf);
                     }
-                    self.bytes += bytes;
-                    *slot = Some(Box::new(PayoffKernel {
+                    let kernel = Box::new(PayoffKernel {
                         terminal_weights: terminal_weights.into_boxed_slice(),
                         checked: Vec::new(),
                         next: 0,
                         recent: 0,
-                    }));
+                    });
+                    let bytes = kernel.heap_bytes();
+                    self.bytes += bytes;
+                    self.payoff_bytes += bytes;
+                    *slot = Some(kernel);
                 }
                 None
             }
@@ -355,7 +416,9 @@ impl TrainingCache {
             let bytes = CHECKED_PER_CLASS * size_of::<CheckedChild>();
             if cached.checked.capacity() == 0 && bytes <= CACHE_BUDGET_BYTES - self.bytes {
                 cached.checked = Vec::with_capacity(CHECKED_PER_CLASS);
-                self.bytes += vec_bytes(&cached.checked);
+                let bytes = vec_bytes(&cached.checked);
+                self.bytes += bytes;
+                self.payoff_bytes += bytes;
             }
             cached.save(CheckedChild {
                 reach: bits,
@@ -473,6 +536,7 @@ fn uncached(
 mod tests {
     use super::super::super::specification;
     use super::*;
+    use postflop_core::{cards::Combo, game::ComboWeight};
 
     #[test]
     fn compiled_child_recomputes_changed_reaches_and_preserves_ordered_board() {
@@ -595,6 +659,118 @@ mod tests {
         let control = train(false, false);
         assert_eq!(control, train(true, false));
         assert_eq!(control, train(true, true));
+    }
+
+    #[test]
+    fn late_geometry_reclaims_payoff_cache_space() {
+        let mut spec = specification("flop-fresh-high");
+        spec.stacks = [20 * u64::from(spec.units_per_bb); 2];
+        for (range, hands) in spec.ranges.iter_mut().zip([
+            [(46, 42, 0.55), (36, 32, 0.35)],
+            [(42, 38, 0.50), (39, 35, 0.40)],
+        ]) {
+            range.extend(hands.map(|(a, b, weight)| ComboWeight {
+                combo_key: Combo::new(a, b).key() as u16,
+                weight,
+            }));
+        }
+        let mut cached = Context::new(spec.clone());
+        cached.enable_basis_cache(true);
+        let mut control = Context::new(spec);
+        let rules = &cached.game.spec.betting;
+        let river = |line: [&str; 2]| {
+            let turn = cached
+                .game
+                .root()
+                .play(line[0], rules)
+                .unwrap()
+                .play(line[1], rules)
+                .unwrap()
+                .deal(24, rules)
+                .unwrap();
+            turn.play("check", rules)
+                .unwrap()
+                .play("check", rules)
+                .unwrap()
+                .deal(28, rules)
+                .unwrap()
+        };
+        let first = river(["check", "check"]);
+        let second = river(["wager:1000", "call"]);
+        let reach = cached.reach();
+        let options = Options {
+            child_solver: ChildSolver::SequenceForm,
+            child_max_updates: 1,
+            ..Options::default()
+        };
+        let compare = |cached: &mut Context, control: &mut Context, state: &State| {
+            let (fast, error, updates) = training_child(cached, state, &reach, &options);
+            let mut cold = Tree::build(control, state.clone(), false);
+            let (slow, cold_error, cold_updates) = cold.solve_child(control, &reach, &options);
+            assert_eq!(
+                fast.profile.map(|row| row.map(f64::to_bits)),
+                slow.profile.map(|row| row.map(f64::to_bits))
+            );
+            assert_eq!(
+                fast.best.map(|row| row.map(f64::to_bits)),
+                slow.best.map(|row| row.map(f64::to_bits))
+            );
+            assert_eq!(
+                (error.to_bits(), updates),
+                (cold_error.to_bits(), cold_updates)
+            );
+        };
+        compare(&mut cached, &mut control, &first);
+
+        // Fill unused payoff slots with result buffers without having to solve
+        // hundreds of unrelated boards before reaching the second geometry.
+        let cache = cached.sequence_training.as_mut().unwrap();
+        let entry = &mut cache.geometries[0];
+        let weights = entry.kernels[0].as_ref().unwrap().terminal_weights.clone();
+        let bytes = size_of::<PayoffKernel>()
+            + size_of_val(weights.as_ref())
+            + CHECKED_PER_CLASS * size_of::<CheckedChild>();
+        for slot in entry.kernels.iter_mut().skip(cache.classes.len()) {
+            if bytes > CACHE_BUDGET_BYTES - cache.bytes {
+                break;
+            }
+            let kernel = Box::new(PayoffKernel {
+                terminal_weights: weights.clone(),
+                checked: Vec::with_capacity(CHECKED_PER_CLASS),
+                next: 0,
+                recent: 0,
+            });
+            let bytes = kernel.heap_bytes();
+            cache.bytes += bytes;
+            cache.payoff_bytes += bytes;
+            *slot = Some(kernel);
+        }
+        assert!(CACHE_BUDGET_BYTES - cache.bytes < entry.heap_bytes());
+
+        compare(&mut cached, &mut control, &second);
+        compare(&mut cached, &mut control, &first);
+        compare(&mut cached, &mut control, &second);
+        assert_eq!(cached.sequence_stats.geometry_misses, 2);
+        assert_eq!(cached.sequence_stats.geometry_hits, 2);
+        assert!(cached.sequence_stats.payoff_hits >= 1);
+        assert!(cached.sequence_stats.peak_retained_bytes <= CACHE_BUDGET_BYTES);
+        let cache = cached.sequence_training.as_mut().unwrap();
+        assert!(cache.geometries.iter().all(|entry| entry.basis.is_some()));
+
+        // Geometry can also displace terminal weights when checked rows alone
+        // cannot make room. A request beyond capacity leaves the cache intact.
+        let bytes = cache.bytes;
+        let available = cache.available_for_geometry();
+        assert!(!cache.reserve_geometry(available + 1));
+        assert_eq!(cache.bytes, bytes);
+        assert!(cache.reserve_geometry(available));
+        assert_eq!(cache.bytes + available, CACHE_BUDGET_BYTES);
+        assert_eq!(cache.payoff_bytes, 0);
+        assert!(cache
+            .geometries
+            .iter()
+            .flat_map(|entry| &entry.kernels)
+            .all(Option::is_none));
     }
 
     #[test]

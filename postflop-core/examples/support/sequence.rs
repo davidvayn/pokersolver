@@ -56,7 +56,7 @@ impl Form {
                 .iter()
                 .any(|n| n.cut.is_some() || n.state.phase == Phase::Chance)
         {
-            return Err(Failure::Budget);
+            return Err(Failure::SizeLimit);
         }
         let mut f = Self {
             flows: ctx.n.map(Flow::new),
@@ -87,7 +87,7 @@ impl Form {
         let a = n.children.len();
         let f = &mut self.flows[p];
         if f.count + ctx.n[p] * a > 128 {
-            return Err(Failure::Budget);
+            return Err(Failure::SizeLimit);
         }
         let offset = f.count;
         f.count += ctx.n[p] * a;
@@ -124,6 +124,23 @@ pub fn solve(
     ctx: &mut Context,
     reach: &Reaches,
 ) -> Result<(Values, usize), Failure> {
+    solve_river(tree, ctx, reach, small_lp::solve)
+}
+
+pub(super) fn solve_with_strong_pivots(
+    tree: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+) -> Result<(Values, usize), Failure> {
+    solve_river(tree, ctx, reach, small_lp::solve_with_strong_pivots)
+}
+
+fn solve_river(
+    tree: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+    simplex: impl FnOnce(&[Vec<f64>], &[f64], &[f64]) -> Result<small_lp::Solution, Failure>,
+) -> Result<(Values, usize), Failure> {
     let mark = Instant::now();
     let form = Form::build(tree, ctx);
     let workspace = form.map(|form| {
@@ -132,7 +149,7 @@ pub fn solve(
     });
     ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
     let (form, mut workspace) = workspace?;
-    solve_compiled(tree, ctx, reach, &form, &mut workspace, None)
+    solve_compiled_with(tree, ctx, reach, &form, &mut workspace, None, simplex)
 }
 
 struct Workspace {
@@ -221,6 +238,18 @@ fn solve_compiled(
     workspace: &mut Workspace,
     retained: Option<(&mut small_lp::Basis, &Options)>,
 ) -> Result<(Values, usize), Failure> {
+    solve_compiled_with(tree, ctx, reach, f, workspace, retained, small_lp::solve)
+}
+
+fn solve_compiled_with(
+    tree: &mut Tree,
+    ctx: &mut Context,
+    reach: &Reaches,
+    f: &Form,
+    workspace: &mut Workspace,
+    retained: Option<(&mut small_lp::Basis, &Options)>,
+    simplex: impl FnOnce(&[Vec<f64>], &[f64], &[f64]) -> Result<small_lp::Solution, Failure>,
+) -> Result<(Values, usize), Failure> {
     let mark = Instant::now();
     let scale = workspace.fill_payoff(tree, f, ctx.n, reach);
     ctx.sequence_stats.assembly_ns += mark.elapsed().as_nanos();
@@ -246,7 +275,7 @@ fn solve_compiled(
         ctx.sequence_stats.basis_restarts += 1;
     }
     let mark = Instant::now();
-    let solved = small_lp::solve(&workspace.a, &workspace.b, &workspace.c);
+    let solved = simplex(&workspace.a, &workspace.b, &workspace.c);
     ctx.sequence_stats.simplex_ns += mark.elapsed().as_nanos();
     let mark = Instant::now();
     let result = extract(tree, ctx, reach, f, workspace, scale, solved?);

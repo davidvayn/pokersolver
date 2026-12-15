@@ -1,0 +1,1648 @@
+{
+  "schema": "postflop-dense-recovery-v1",
+  "date": "2026-12-15",
+  "cpu": "Apple M5",
+  "base": "bfcb64123581b4c714a0d38c7dc8e1bb176bcecc",
+  "baseSha256": "5966fe4ecda638a16c3c7d7ca816318a72209a5e0be2197eebecb29aaa8ffdc4",
+  "candidateSha256": "7d726e659e8cd081e01a70f5fabfafb7ba9f2b47c18da6ec6d0aea62d52eb058",
+  "dense": {
+    "spot": "flop-scale-high-r8-d100",
+    "snapshot": {
+      "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "comboActionCells": 2387392,
+      "estimatedPeakBytes": 213733824,
+      "evBasis": "incremental-from-study-root",
+      "gameKey": "8efb796e454af8ba46aaab32dfe809ed78712ae0afa6a2016b57afb2225b85d3",
+      "geometryNodes": 205,
+      "iterations": 560,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "nodes": 338654,
+      "quality": {
+        "attainedPotFraction": 0.004944950479449123,
+        "bestResponseValueBb": [
+          1.7603318201145208,
+          0.24955808084437697
+        ],
+        "conservationResidualBb": 4.440892098500626e-16,
+        "exploitabilityBb": 0.004944950479449123,
+        "nashConvBb": 0.009889900958898246,
+        "probabilityResidual": 3.3306690738754696e-16,
+        "profileValueBb": [
+          1.7545255956189008,
+          0.2454744043810988
+        ],
+        "qualified": true,
+        "requestedPotFraction": 0.005,
+        "requestedTargetBb": 0.01,
+        "responseGainBb": [
+          0.0058062244956200715,
+          0.004083676463278174
+        ],
+        "startingPotBb": 2
+      },
+      "schemaVersion": 1,
+      "strategyKey": "4bc8dd568e7af40f0c6eca87641dac906459592813b6ff54a51c86cf21d1d88e"
+    },
+    "samples": [
+      {
+        "build": "baseline",
+        "processMs": 9793.7855,
+        "peakRssBytes": 74301440,
+        "controlledPeakBytes": 70807367
+      },
+      {
+        "build": "candidate",
+        "processMs": 6408.538166,
+        "peakRssBytes": 74678272,
+        "controlledPeakBytes": 71055911
+      },
+      {
+        "build": "candidate",
+        "processMs": 6333.521084,
+        "peakRssBytes": 74694656,
+        "controlledPeakBytes": 71055911
+      },
+      {
+        "build": "baseline",
+        "processMs": 10103.666458999996,
+        "peakRssBytes": 74285056,
+        "controlledPeakBytes": 70807367
+      },
+      {
+        "build": "baseline",
+        "processMs": 10906.388542,
+        "peakRssBytes": 74285056,
+        "controlledPeakBytes": 70807367
+      },
+      {
+        "build": "candidate",
+        "processMs": 6583.753042000004,
+        "peakRssBytes": 74694656,
+        "controlledPeakBytes": 71055911
+      }
+    ]
+  },
+  "geometry": [
+    {
+      "spot": "flop-scale-high-r4-d20",
+      "baseline": {
+        "updates": 1,
+        "childSolves": 21168,
+        "geometryHits": 11758,
+        "geometryMisses": 9410,
+        "childLimitHits": 0,
+        "worstChildErrorBb": 0.0010280635278467687,
+        "lpSuccesses": 21144,
+        "lpFallbacks": 24,
+        "coldPivots": 1841528,
+        "peakRetainedBytes": 2096996
+      },
+      "candidate": {
+        "updates": 1,
+        "childSolves": 21168,
+        "geometryHits": 21165,
+        "geometryMisses": 3,
+        "childLimitHits": 0,
+        "worstChildErrorBb": 0.0010280635278467687,
+        "lpSuccesses": 21144,
+        "lpFallbacks": 24,
+        "coldPivots": 1841528,
+        "peakRetainedBytes": 2096996
+      }
+    },
+    {
+      "spot": "flop-scale-monotone-r4-d20",
+      "baseline": {
+        "updates": 1,
+        "childSolves": 21168,
+        "geometryHits": 11758,
+        "geometryMisses": 9410,
+        "childLimitHits": 0,
+        "worstChildErrorBb": 0.0013554181879752477,
+        "lpSuccesses": 21162,
+        "lpFallbacks": 6,
+        "coldPivots": 2011250,
+        "peakRetainedBytes": 2096020
+      },
+      "candidate": {
+        "updates": 1,
+        "childSolves": 21168,
+        "geometryHits": 21165,
+        "geometryMisses": 3,
+        "childLimitHits": 0,
+        "worstChildErrorBb": 0.0013554181879752477,
+        "lpSuccesses": 21162,
+        "lpFallbacks": 6,
+        "coldPivots": 2011250,
+        "peakRetainedBytes": 2096258
+      }
+    }
+  ],
+  "recovery": [
+    {
+      "frozenSha256": "9d9aa6cf098570edb64165c59fe5cd15bc6e524790b934b9cf563d23dd295b19",
+      "originalFailure": {
+        "kind": "budget",
+        "lowerBoundBb": null,
+        "message": "river LP exhausted its bounded solve",
+        "path": [
+          "check",
+          "check",
+          "card:2",
+          "check",
+          "check"
+        ],
+        "reconstructSeat": 1,
+        "riverBoard": [
+          22,
+          37,
+          48,
+          2,
+          0
+        ],
+        "upperBoundBb": null
+      },
+      "training": {
+        "assemblyMs": 1178.520097,
+        "basisAttempts": 1954271,
+        "basisBuildPivots": 8,
+        "basisHits": 1933696,
+        "basisRestarts": 20575,
+        "basisSavedPivots": 7734784,
+        "buildMs": 1015.288559,
+        "childHits": 4066849,
+        "childLimitHits": 0,
+        "childSolveMs": 119512.162729,
+        "childSolves": 6021120,
+        "childUpdates": 1749008,
+        "controlledPeakBytes": 3272486,
+        "cuts": 245,
+        "extractionMs": 1673.184338,
+        "geometryHits": 6021118,
+        "geometryMisses": 2,
+        "lpFallbacks": 20575,
+        "lpPivots": 80693062,
+        "lpSuccesses": 6000545,
+        "payoffHits": 5804816,
+        "payoffMisses": 216304,
+        "peakRetainedBytes": 2097151,
+        "preparationMs": 11.171541,
+        "retainedBytes": 2097151,
+        "reuse": true,
+        "reuseBasis": true,
+        "reuseChildren": true,
+        "savedPivots": 200801050,
+        "simplexMs": 114396.376148,
+        "trainingMs": 120845.827083,
+        "trunkPublicNodes": 1632,
+        "updates": 512,
+        "worstChildErrorBb": 0.001999841985549282
+      },
+      "checked": {
+        "processMs": 31617.441209,
+        "processPeakRssBytes": 7208960,
+        "audit": {
+          "bestResponseValueBb": [
+            1.053726410290328,
+            0.9566102205901685
+          ],
+          "boundaryInputFingerprint": "b3a92aeccb3459c16a823a8ffc2c7482f4bb87e75777562477783ce3253a50e1",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 1880,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": false,
+          "compatiblePrivateDeals": 13,
+          "completeStrategyFingerprint": "6cc7c74dbce937e8c8eba8c2e24eb7734addce1a5918215b11e515cb8854171a",
+          "conservationResidualBb": 3.3306690738754696e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.005168315440248095,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 8.673617379884035e-18,
+          "maxGadgetNativeValueDifferenceBb": 6.938893903907228e-18,
+          "maxRootNativeValueDifferenceBb": 1.1102230246251565e-16,
+          "nashConvBb": 0.01033663088049619,
+          "nashPass": false,
+          "privatePolicyRows": 209744,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.048145971605897,
+            0.9518540283941035
+          ],
+          "responseGainBb": [
+            0.005580438684431144,
+            0.0047561921960650455
+          ],
+          "worstCfvExcessBb": 0.0001988951359319333,
+          "worstCutConservationResidualBb": 4.092863201132779e-18,
+          "worstGadgetConservationResidualBb": 2.6020852139652106e-18,
+          "worstGadgetErrorBb": 0.0001988951359319333,
+          "zeroCompatibleMassHands": 80
+        },
+        "controlledPeakBytes": 2734473,
+        "gameKey": "7c6ddb2db1a328f0597ea27583dd95a49ea7cc2e701d57ff8820efc613fda0c1",
+        "method": "take-follow-minimum-slack-sequence-form-v2",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 512
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.053726410290328,
+            0.9566102205901685
+          ],
+          "conservationResidualBb": 4.440892098500626e-16,
+          "exploitabilityBb": 0.005168315440248178,
+          "nashConvBb": 0.010336630880496356,
+          "nashConvPercentPot": 0.5168315440248178,
+          "profileValueBb": [
+            1.0481459716058967,
+            0.9518540283941036
+          ],
+          "qualified": false,
+          "responseGainBb": [
+            0.005580438684431366,
+            0.0047561921960649345
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 240053,
+        "recipeKey": "1888eb8e6feb61199d7b6c829d14463d2e35bcec080fad6a0c1b2f7ca3d2927d",
+        "recovery": {
+          "buildMs": 201.883334,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 15450,
+            "masterRescaleAttempts": 0,
+            "masterRescaleSuccesses": 0,
+            "masterSolveNs": 3393329,
+            "maxColumns": 13,
+            "mixNs": 14727812,
+            "riverBuildNs": 816002042,
+            "riverNumericalRejections": 5868,
+            "riverPermutationAttempts": 1344,
+            "riverPermutationSuccesses": 255,
+            "riverPivotLimitHits": 2209,
+            "riverPivots": 9413917,
+            "riverRescaleAttempts": 4289,
+            "riverRescaleSuccesses": 568,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 30281301986,
+            "riverSolves": 180336,
+            "riverStrongPivotAttempts": 2444,
+            "riverStrongPivotSuccesses": 2444,
+            "rounds": 2363,
+            "successes": 490,
+            "verificationNs": 8559706,
+            "worstCheckedSlackBb": 0.000198895135931948,
+            "worstRetryPricingGapBb": 1.7899875677978397e-19
+          },
+          "solveMs": 31227.744998,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 4.155584,
+          "worstCfvExcessBb": 0.000198895135931948,
+          "worstGadgetErrorBb": 0.000198895135931948
+        },
+        "recoveryAndEvaluationMs": 31609.262167,
+        "solveMs": 31613.073125,
+        "training": null
+      },
+      "verdict": {
+        "trainingPass": true,
+        "nashPass": false,
+        "recoveryPass": true,
+        "independentPass": false,
+        "combinedPass": false
+      }
+    },
+    {
+      "frozenSha256": "28f28e61dbc11b50a216278c2eeb21f8814205f11347b00bda35485367698128",
+      "training": {
+        "assemblyMs": 1829.839996,
+        "basisAttempts": 2941389,
+        "basisBuildPivots": 8,
+        "basisHits": 2908743,
+        "basisRestarts": 32646,
+        "basisSavedPivots": 11634972,
+        "buildMs": 1549.302174,
+        "childHits": 6090291,
+        "childLimitHits": 0,
+        "childSolveMs": 170162.201851,
+        "childSolves": 9031680,
+        "childUpdates": 2597936,
+        "controlledPeakBytes": 3272558,
+        "cuts": 245,
+        "extractionMs": 2560.978491,
+        "geometryHits": 9031678,
+        "geometryMisses": 2,
+        "lpFallbacks": 32646,
+        "lpPivots": 120984966,
+        "lpSuccesses": 8999034,
+        "payoffHits": 8707344,
+        "payoffMisses": 324336,
+        "peakRetainedBytes": 2097151,
+        "preparationMs": 7.8569580000000006,
+        "retainedBytes": 2097151,
+        "reuse": true,
+        "reuseBasis": true,
+        "reuseChildren": true,
+        "savedPivots": 300577189,
+        "simplexMs": 162325.468567,
+        "trainingMs": 172203.87099999998,
+        "trunkPublicNodes": 1632,
+        "updates": 768,
+        "worstChildErrorBb": 0.001999841985549282
+      },
+      "checked": {
+        "audit": {
+          "bestResponseValueBb": [
+            1.0526396046223905,
+            0.954011091707502
+          ],
+          "boundaryInputFingerprint": "a68728f7b46d6f827bc1dcd68cca03b25ec9c3928b1aaad0a86b2c31164ec75c",
+          "cfvHandsAboveLimit": 0,
+          "cfvLimitHits": 0,
+          "cfvSafetyPass": true,
+          "checkedProtectedHands": 1880,
+          "checkedZeroOwnReachHands": 0,
+          "combinedPass": true,
+          "compatiblePrivateDeals": 13,
+          "completeStrategyFingerprint": "597e5866e758b115b3340ec88fc064aa2465d9e8ac99e0c388cfb98eec270100",
+          "conservationResidualBb": 1.6653345369377348e-16,
+          "cutsVerified": 245,
+          "decisionHistories": 52436,
+          "exploitabilityBb": 0.00332534816494634,
+          "gadgetLimitHits": 0,
+          "gadgetSafetyPass": true,
+          "gadgetsVerified": 490,
+          "maxCutNativeValueDifferenceBb": 8.673617379884035e-18,
+          "maxGadgetNativeValueDifferenceBb": 6.938893903907228e-18,
+          "maxRootNativeValueDifferenceBb": 2.220446049250313e-16,
+          "nashConvBb": 0.00665069632989268,
+          "nashPass": true,
+          "privatePolicyRows": 209744,
+          "probabilityResidual": 2.220446049250313e-16,
+          "profileValueBb": [
+            1.0490410556500995,
+            0.9509589443499002
+          ],
+          "responseGainBb": [
+            0.003598548972290949,
+            0.003052147357601731
+          ],
+          "worstCfvExcessBb": 0.00019965546724602396,
+          "worstCutConservationResidualBb": 5.4277871260055566e-18,
+          "worstGadgetConservationResidualBb": 2.5089115897672376e-18,
+          "worstGadgetErrorBb": 0.00019965546724602396,
+          "zeroCompatibleMassHands": 80
+        },
+        "controlledPeakBytes": 4051795,
+        "gameKey": "7c6ddb2db1a328f0597ea27583dd95a49ea7cc2e701d57ff8820efc613fda0c1",
+        "method": "take-follow-minimum-slack-sequence-form-v2",
+        "options": {
+          "childErrorBb": 0.002,
+          "childMaxUpdates": 2048,
+          "childSolver": "sequence-form",
+          "cutBeforeRiver": true,
+          "discountedTrunk": true,
+          "protectBestResponse": true,
+          "recoveryErrorBb": 0.0002,
+          "recoveryMaxUpdates": 2048,
+          "trunkUpdates": 768
+        },
+        "quality": {
+          "bestResponseValueBb": [
+            1.0526396046223903,
+            0.954011091707502
+          ],
+          "conservationResidualBb": 0,
+          "exploitabilityBb": 0.0033253481649461736,
+          "nashConvBb": 0.006650696329892347,
+          "nashConvPercentPot": 0.33253481649461736,
+          "profileValueBb": [
+            1.0490410556500995,
+            0.9509589443499005
+          ],
+          "qualified": true,
+          "responseGainBb": [
+            0.003598548972290727,
+            0.003052147357601509
+          ],
+          "targetBb": 0.01
+        },
+        "recipeBytes": 240336,
+        "recipeKey": "7e3a7abca5fff3904a039276d45c9ab708a2b90d67e711a68a5bb39d8d19e2cb",
+        "recovery": {
+          "buildMs": 191.22461,
+          "cfvExcessLimitHits": 0,
+          "gadgetLimitHits": 0,
+          "lp": {
+            "masterPivots": 16544,
+            "masterRescaleAttempts": 0,
+            "masterRescaleSuccesses": 0,
+            "masterSolveNs": 3516500,
+            "maxColumns": 15,
+            "mixNs": 13416810,
+            "riverBuildNs": 786710931,
+            "riverNumericalRejections": 7126,
+            "riverPermutationAttempts": 1626,
+            "riverPermutationSuccesses": 331,
+            "riverPivotLimitHits": 2162,
+            "riverPivots": 9517966,
+            "riverRescaleAttempts": 5258,
+            "riverRescaleSuccesses": 761,
+            "riverRetryExhausted": 0,
+            "riverSolveNs": 28333558805,
+            "riverSolves": 182208,
+            "riverStrongPivotAttempts": 2406,
+            "riverStrongPivotSuccesses": 2404,
+            "rounds": 2429,
+            "successes": 490,
+            "verificationNs": 8150069,
+            "worstCheckedSlackBb": 0.00019965546724589112,
+            "worstRetryPricingGapBb": 1.419309582242987e-18
+          },
+          "solveMs": 29247.125675,
+          "solves": 490,
+          "updates": 0,
+          "verifyMs": 4.010835,
+          "worstCfvExcessBb": 0.00019965546724589112,
+          "worstGadgetErrorBb": 0.00019965546724589112
+        },
+        "recoveryAndEvaluationMs": 29611.199374999997,
+        "solveMs": 201825.28300100003,
+        "training": null
+      },
+      "verdict": {
+        "trainingPass": true,
+        "nashPass": true,
+        "recoveryPass": true,
+        "independentPass": true,
+        "combinedPass": true
+      }
+    }
+  ],
+  "browser": {
+    "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "crossOriginIsolated": true,
+    "options": {
+      "targetPotFraction": 0.005,
+      "memoryBudgetBytes": 536870912
+    },
+    "snapshot": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+      "gameKey": "8efb796e454af8ba46aaab32dfe809ed78712ae0afa6a2016b57afb2225b85d3",
+      "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+      "iterations": 576,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 2387392,
+      "estimatedPeakBytes": 230558144,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          1.7546381466951737,
+          0.24536185330482602
+        ],
+        "bestResponseValueBb": [
+          1.7601677887057943,
+          0.24929954975275584
+        ],
+        "responseGainBb": [
+          0.005529642010620561,
+          0.003937696447929823
+        ],
+        "nashConvBb": 0.009467338458550384,
+        "exploitabilityBb": 0.004733669229275192,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004733669229275192,
+        "probabilityResidual": 3.3306690738754696e-16,
+        "conservationResidualBb": 2.220446049250313e-16,
+        "qualified": true
+      }
+    },
+    "scalarSha256": "21f8fceb87b51cdfc05238aa850822f3ecd0e281f945050df06b396d37a32244",
+    "threadedSha256": "c2c04f45621e6d2cc56dd600fb09b212ccdef487114f79fb546f23add0b30c20",
+    "initialProbe": {
+      "elapsedMs": 14733.819999694824,
+      "navMs": [
+        0.21500015258789062,
+        0.05000019073486328
+      ],
+      "foregroundThroughout": false,
+      "iterations": 576,
+      "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+      "nashConvBb": 0.009467338458550384,
+      "computeThreads": 4,
+      "phases": {
+        "assetInitializationMs": 44.71000003814697,
+        "preparationMs": 64.45999956130981,
+        "trainingMs": 12781.875005245209,
+        "qualificationMs": 1813.295000076294,
+        "firstViewMs": 0.7799997329711914
+      },
+      "allocatorPeakBytes": 60967920,
+      "wasmMemoryBytes": 63373312
+    },
+    "fourLanePilot": [
+      {
+        "elapsedMs": 11940.674999713898,
+        "navMs": [
+          0.25500011444091797,
+          0.06999969482421875
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 4,
+        "phases": {
+          "assetInitializationMs": 37.78999996185303,
+          "preparationMs": 75.16499996185303,
+          "trainingMs": 9843.320010662079,
+          "qualificationMs": 1960.6650013923645,
+          "firstViewMs": 0.9899997711181641
+        },
+        "allocatorPeakBytes": 61200080,
+        "wasmMemoryBytes": 63635456
+      },
+      {
+        "elapsedMs": 10605.010000228882,
+        "navMs": [
+          0.1550002098083496,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 4,
+        "phases": {
+          "assetInitializationMs": 16.625,
+          "preparationMs": 74.5649995803833,
+          "trainingMs": 8628.945006847382,
+          "qualificationMs": 1865.284999847412,
+          "firstViewMs": 0.16000032424926758
+        },
+        "allocatorPeakBytes": 61200080,
+        "wasmMemoryBytes": 63635456
+      },
+      {
+        "elapsedMs": 10687.425000190735,
+        "navMs": [
+          0.15000009536743164,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 4,
+        "phases": {
+          "assetInitializationMs": 12.78999948501587,
+          "preparationMs": 67.07999992370605,
+          "trainingMs": 8710.915001392365,
+          "qualificationMs": 1878.9300003051758,
+          "firstViewMs": 0.14499998092651367
+        },
+        "allocatorPeakBytes": 61200080,
+        "wasmMemoryBytes": 63635456
+      },
+      {
+        "elapsedMs": 10681.985000133514,
+        "navMs": [
+          0.15000009536743164,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 4,
+        "phases": {
+          "assetInitializationMs": 12.585000038146973,
+          "preparationMs": 67.73999977111816,
+          "trainingMs": 8707.695003032684,
+          "qualificationMs": 1876.4799995422363,
+          "firstViewMs": 0.15000009536743164
+        },
+        "allocatorPeakBytes": 61200080,
+        "wasmMemoryBytes": 63635456
+      },
+      {
+        "elapsedMs": 10742.700000286102,
+        "navMs": [
+          0.15000009536743164,
+          0.06999969482421875
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 4,
+        "phases": {
+          "assetInitializationMs": 12.714999675750732,
+          "preparationMs": 68.39499998092651,
+          "trainingMs": 8712.390002250671,
+          "qualificationMs": 1932.3000001907349,
+          "firstViewMs": 0.14499998092651367
+        },
+        "allocatorPeakBytes": 61200080,
+        "wasmMemoryBytes": 63635456
+      }
+    ],
+    "eightLanePilot": [
+      {
+        "elapsedMs": 7484.304999828339,
+        "navMs": [
+          0.21000003814697266,
+          0.08000040054321289
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 30.40000009536743,
+          "preparationMs": 73.28000020980835,
+          "trainingMs": 5679.510004043579,
+          "qualificationMs": 1678.3749995231628,
+          "firstViewMs": 0.19000005722045898
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8473.599999904633,
+        "navMs": [
+          0.18000030517578125,
+          0.07499980926513672
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 23.480000019073486,
+          "preparationMs": 89.47499990463257,
+          "trainingMs": 6274.500001907349,
+          "qualificationMs": 2068.989999771118,
+          "firstViewMs": 0.17999982833862305
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8464.474999904633,
+        "navMs": [
+          0.19500017166137695,
+          0.08500003814697266
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 22.52500009536743,
+          "preparationMs": 93.72999954223633,
+          "trainingMs": 6282.950000762939,
+          "qualificationMs": 2048.029999256134,
+          "firstViewMs": 0.2049999237060547
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      }
+    ],
+    "samples": [
+      {
+        "elapsedMs": 7719.8949999809265,
+        "navMs": [
+          0.16499996185302734,
+          0.06500005722045898
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 32.69500017166138,
+          "preparationMs": 128.5,
+          "trainingMs": 6004.2349972724915,
+          "qualificationMs": 1528.164999961853,
+          "firstViewMs": 0.18499994277954102
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7757.599999904633,
+        "navMs": [
+          0.18499994277954102,
+          0.06500005722045898
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 19.80999994277954,
+          "preparationMs": 77.32999992370605,
+          "trainingMs": 5995.629998683929,
+          "qualificationMs": 1643.434998512268,
+          "firstViewMs": 0.1549997329711914
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7272.405000209808,
+        "navMs": [
+          0.1399998664855957,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 19.570000648498535,
+          "preparationMs": 70.65999984741211,
+          "trainingMs": 5568.734991073608,
+          "qualificationMs": 1597.7400002479553,
+          "firstViewMs": 0.15000009536743164
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7321.489999771118,
+        "navMs": [
+          0.1700000762939453,
+          0.034999847412109375
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 16.335000038146973,
+          "preparationMs": 71.46999979019165,
+          "trainingMs": 5619.56499671936,
+          "qualificationMs": 1599.7150011062622,
+          "firstViewMs": 0.17500019073486328
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7491.965000152588,
+        "navMs": [
+          0.1400003433227539,
+          0.06499958038330078
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 18.954999923706055,
+          "preparationMs": 76.85499954223633,
+          "trainingMs": 5739.975008487701,
+          "qualificationMs": 1639.3499989509583,
+          "firstViewMs": 0.1549997329711914
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7284.914999961853,
+        "navMs": [
+          0.125,
+          0.05000019073486328
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 20.5,
+          "preparationMs": 79.33500003814697,
+          "trainingMs": 5538.925005912781,
+          "qualificationMs": 1631.340000152588,
+          "firstViewMs": 0.13500022888183594
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7984.150000095367,
+        "navMs": [
+          0.15000009536743164,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 17.514999866485596,
+          "preparationMs": 72.3899998664856,
+          "trainingMs": 6120.8399958610535,
+          "qualificationMs": 1755.0749998092651,
+          "firstViewMs": 0.15999984741210938
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7890.795000076294,
+        "navMs": [
+          0.14499998092651367,
+          0.07500028610229492
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 19.605000019073486,
+          "preparationMs": 75.39499998092651,
+          "trainingMs": 5959.124997615814,
+          "qualificationMs": 1820.4000005722046,
+          "firstViewMs": 0.14499998092651367
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8363.755000114441,
+        "navMs": [
+          0.16499996185302734,
+          0.07000017166137695
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 18.424999237060547,
+          "preparationMs": 75.92000007629395,
+          "trainingMs": 6342.350003242493,
+          "qualificationMs": 1909.2049989700317,
+          "firstViewMs": 0.16500043869018555
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8892.795000076294,
+        "navMs": [
+          0.18000030517578125,
+          0.07499980926513672
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 20.035000324249268,
+          "preparationMs": 78.1399998664856,
+          "trainingMs": 6742.8650069236755,
+          "qualificationMs": 2031.1600003242493,
+          "firstViewMs": 0.1700000762939453
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8845.244999885559,
+        "navMs": [
+          0.17999982833862305,
+          0.07000017166137695
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 22,
+          "preparationMs": 92.40999984741211,
+          "trainingMs": 6558.195002555847,
+          "qualificationMs": 2155.7600021362305,
+          "firstViewMs": 0.17500019073486328
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 9058.355000019073,
+        "navMs": [
+          0.23000001907348633,
+          0.0950002670288086
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 22.34000015258789,
+          "preparationMs": 90.3899998664856,
+          "trainingMs": 6688.994992256165,
+          "qualificationMs": 2239.6600008010864,
+          "firstViewMs": 0.2199997901916504
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 9340.230000019073,
+        "navMs": [
+          0.19500017166137695,
+          0.08999967575073242
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 25.044999599456787,
+          "preparationMs": 101.4350004196167,
+          "trainingMs": 6880.499998092651,
+          "qualificationMs": 2315.2549991607666,
+          "firstViewMs": 0.21000003814697266
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 9425.835000038147,
+        "navMs": [
+          0.22499990463256836,
+          0.07999992370605469
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 22.40999937057495,
+          "preparationMs": 95.22500038146973,
+          "trainingMs": 6922.400000572205,
+          "qualificationMs": 2368.284999370575,
+          "firstViewMs": 0.19000005722045898
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 9268.920000076294,
+        "navMs": [
+          0.18000030517578125,
+          0.07000017166137695
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 23.06999969482422,
+          "preparationMs": 97.95499992370605,
+          "trainingMs": 6810.0300097465515,
+          "qualificationMs": 2319.1199989318848,
+          "firstViewMs": 0.17500019073486328
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8923.529999732971,
+        "navMs": [
+          0.18500041961669922,
+          0.07500028610229492
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 22.105000019073486,
+          "preparationMs": 93.58500051498413,
+          "trainingMs": 6577.33500623703,
+          "qualificationMs": 2213.965000629425,
+          "firstViewMs": 0.17999982833862305
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8596.744999885559,
+        "navMs": [
+          0.16499996185302734,
+          0.08500003814697266
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 21.395000457763672,
+          "preparationMs": 89.20499992370605,
+          "trainingMs": 6361.710002422333,
+          "qualificationMs": 2107.1450004577637,
+          "firstViewMs": 0.1700000762939453
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8252.055000305176,
+        "navMs": [
+          0.17500019073486328,
+          0.06999969482421875
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 21.010000228881836,
+          "preparationMs": 85.11999988555908,
+          "trainingMs": 6113.940006732941,
+          "qualificationMs": 2016.600001335144,
+          "firstViewMs": 0.17499971389770508
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8391.704999923706,
+        "navMs": [
+          0.18000030517578125,
+          0.07500028610229492
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 19.735000133514404,
+          "preparationMs": 80.42999982833862,
+          "trainingMs": 6255.939990997314,
+          "qualificationMs": 2018.0800008773804,
+          "firstViewMs": 0.17999982833862305
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8241.970000267029,
+        "navMs": [
+          0.17500019073486328,
+          0.06999969482421875
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 25.674999713897705,
+          "preparationMs": 97.9350004196167,
+          "trainingMs": 6137.984998703003,
+          "qualificationMs": 1963.9249997138977,
+          "firstViewMs": 0.17500019073486328
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7783.369999885559,
+        "navMs": [
+          0.17999982833862305,
+          0.06500005722045898
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 23.494999885559082,
+          "preparationMs": 86.64999961853027,
+          "trainingMs": 5780.554995536804,
+          "qualificationMs": 1877.7549991607666,
+          "firstViewMs": 0.1700000762939453
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7820.860000133514,
+        "navMs": [
+          0.1399998664855957,
+          0.05499982833862305
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 18.024999618530273,
+          "preparationMs": 74.48000001907349,
+          "trainingMs": 5848.1500034332275,
+          "qualificationMs": 1866.0049996376038,
+          "firstViewMs": 0.17500019073486328
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8094.014999866486,
+        "navMs": [
+          0.17999982833862305,
+          0.07999992370605469
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 17.364999771118164,
+          "preparationMs": 72.52000045776367,
+          "trainingMs": 6145.624998092651,
+          "qualificationMs": 1841.6000008583069,
+          "firstViewMs": 0.17499971389770508
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 9510.795000076294,
+        "navMs": [
+          0.21000003814697266,
+          0.07999992370605469
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 20.884999752044678,
+          "preparationMs": 78.01999998092651,
+          "trainingMs": 7318.349995613098,
+          "qualificationMs": 2068.135000705719,
+          "firstViewMs": 0.19000005722045898
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7756.634999752045,
+        "navMs": [
+          0.14500045776367188,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 18.735000133514404,
+          "preparationMs": 78.31999969482422,
+          "trainingMs": 5814.965004444122,
+          "qualificationMs": 1829.534999847412,
+          "firstViewMs": 0.15000009536743164
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 8065.3550000190735,
+        "navMs": [
+          0.14499998092651367,
+          0.06500005722045898
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 17.06500005722046,
+          "preparationMs": 72.78499984741211,
+          "trainingMs": 6038.6050062179565,
+          "qualificationMs": 1921.3000001907349,
+          "firstViewMs": 0.15999984741210938
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7515.455000400543,
+        "navMs": [
+          0.13500022888183594,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 19.545000076293945,
+          "preparationMs": 77.36499977111816,
+          "trainingMs": 5645.089987754822,
+          "qualificationMs": 1759.8949995040894,
+          "firstViewMs": 0.14499998092651367
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7460.829999923706,
+        "navMs": [
+          0.1400003433227539,
+          0.05499982833862305
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 18.52500009536743,
+          "preparationMs": 75.0149998664856,
+          "trainingMs": 5589.509996891022,
+          "qualificationMs": 1764.4149994850159,
+          "firstViewMs": 0.15000009536743164
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7362.954999923706,
+        "navMs": [
+          0.1400003433227539,
+          0.059999942779541016
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 16.864999771118164,
+          "preparationMs": 70.98000001907349,
+          "trainingMs": 5516.769997119904,
+          "qualificationMs": 1745.0549998283386,
+          "firstViewMs": 0.14499998092651367
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      },
+      {
+        "elapsedMs": 7304.785000324249,
+        "navMs": [
+          0.1399998664855957,
+          0.05500030517578125
+        ],
+        "foregroundThroughout": true,
+        "iterations": 576,
+        "strategyKey": "59aed212095394059dc479aae813248d708a9665000de50bd2912803ac3c9634",
+        "nashConvBb": 0.009467338458550384,
+        "computeThreads": 8,
+        "phases": {
+          "assetInitializationMs": 16.964999675750732,
+          "preparationMs": 68.83000040054321,
+          "trainingMs": 5492.394988059998,
+          "qualificationMs": 1713.159999847412,
+          "firstViewMs": 0.1550002098083496
+        },
+        "allocatorPeakBytes": 69659056,
+        "wasmMemoryBytes": 72089600
+      }
+    ],
+    "scalarControl": {
+      "elapsedMs": 494.57999992370605,
+      "navMs": [
+        0.15999984741210938,
+        0.034999847412109375
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1",
+        "gameKey": "adbac79c76342fd18e3ca88243075285b8f1c04ccb34b41ace1b734c1c51bd73",
+        "strategyKey": "05e01b4353756447c213453c274eda5eff5ac9f17952eab8101f6190d76411e8",
+        "iterations": 64,
+        "nodes": 139082,
+        "geometryNodes": 109,
+        "boardContexts": 2378,
+        "boardKernels": 1214,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 217144,
+        "estimatedPeakBytes": 110711392,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            1.0346027241409967,
+            0.9653972758590036
+          ],
+          "bestResponseValueBb": [
+            1.038899499342451,
+            0.9696507696623229
+          ],
+          "responseGainBb": [
+            0.004296775201454217,
+            0.004253493803319297
+          ],
+          "nashConvBb": 0.008550269004773514,
+          "exploitabilityBb": 0.004275134502386757,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004275134502386757,
+          "probabilityResidual": 2.220446049250313e-16,
+          "conservationResidualBb": 4.440892098500626e-16,
+          "qualified": true
+        }
+      },
+      "foregroundThroughout": true,
+      "computeThreads": 1
+    },
+    "formSamples": [
+      {
+        "formSeconds": 6.57,
+        "workerSeconds": 6.52,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 6.72,
+        "workerSeconds": 6.69,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 6.89,
+        "workerSeconds": 6.84,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 6.9,
+        "workerSeconds": 6.85,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.03,
+        "workerSeconds": 6.98,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.33,
+        "workerSeconds": 7.28,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.26,
+        "workerSeconds": 7.21,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.09,
+        "workerSeconds": 7.04,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.06,
+        "workerSeconds": 7.02,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.14,
+        "workerSeconds": 7.1,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.41,
+        "workerSeconds": 7.37,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.18,
+        "workerSeconds": 7.14,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.47,
+        "workerSeconds": 7.42,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.69,
+        "workerSeconds": 7.64,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.69,
+        "workerSeconds": 7.65,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.77,
+        "workerSeconds": 7.72,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.85,
+        "workerSeconds": 7.81,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.9,
+        "workerSeconds": 7.85,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.9,
+        "workerSeconds": 7.85,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.9,
+        "workerSeconds": 7.85,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.55,
+        "workerSeconds": 8.5,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.11,
+        "workerSeconds": 8.05,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.47,
+        "workerSeconds": 8.42,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.05,
+        "workerSeconds": 8.01,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.02,
+        "workerSeconds": 7.98,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 7.8,
+        "workerSeconds": 7.75,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.09,
+        "workerSeconds": 8.04,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 8.33,
+        "workerSeconds": 8.28,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 9.11,
+        "workerSeconds": 9.06,
+        "foregroundThroughout": true
+      },
+      {
+        "formSeconds": 9.48,
+        "workerSeconds": 9.44,
+        "foregroundThroughout": true
+      }
+    ]
+  },
+  "controls": [
+    {
+      "spot": "flop-fresh-high",
+      "updates": 512,
+      "sha": "f9035503251412d0836091786e556859f688fc6d2a3d065df95c8469856c31b0",
+      "policy": "266b0e695ca8b73b401f8816d5795223ff74be32b3b7b8428afce6524478adde",
+      "nashConvBb": 0.008684510410694513,
+      "qualified": true
+    },
+    {
+      "spot": "flop-paired",
+      "updates": 512,
+      "sha": "65c89ca32760e145cf2dd8710f1a222607acc4e0365d95226362eb38c7e9fe9f",
+      "policy": "7adecc66d73d6cd7f57cf99c6a5c4f73d1f9bb0f2ebe48c9d21e561e17906808",
+      "nashConvBb": 0.007146552362414349,
+      "qualified": true
+    },
+    {
+      "spot": "flop-fresh-connected",
+      "updates": 512,
+      "sha": "e3b19a98989250dd4ccdfd0c0e681869c09d624ef5af7e242e415863250bb24e",
+      "policy": "5f8463eb0497a64a96493b5e8c4e79a57b50fa60cc6323a215af37221892fc99",
+      "nashConvBb": 0.00045813832017094214,
+      "qualified": true
+    },
+    {
+      "spot": "flop-fresh-monotone",
+      "updates": 512,
+      "sha": "577fcdba2f7403a13bf8802468072060c16c9cd2fcd17e5113644f4acf143bf3",
+      "policy": "c5965cb607457926cd3a0439f0933a9c0c3b73a79f7a5fde26d561cf4f1dd5d7",
+      "nashConvBb": 0.0070115701467644564,
+      "qualified": true
+    },
+    {
+      "spot": "flop-unseen",
+      "updates": 512,
+      "sha": "e42b62dbb9ea5da93704d5ae0797292ea754374a35a22b78f1fc2d8927bf8428",
+      "policy": "79cc42823131a47f9cff1454da05d5caba43d8f83a3a0a6ee24ccca2195899a6",
+      "nashConvBb": 0.006379759718847189,
+      "qualified": true
+    },
+    {
+      "spot": "turn-weighted",
+      "updates": 512,
+      "sha": "b1b234724fe8d2a6e5ba2c935437dcb07b68331880f162b81821c598bf5382a7",
+      "policy": "fb5e46a64156b5bb4d5ce73174830feee6b5e5c3edb2d17107dcb2b60a0bab61",
+      "nashConvBb": 0.008419018733833217,
+      "qualified": true
+    },
+    {
+      "spot": "turn-raise",
+      "updates": 512,
+      "sha": "af02557390d21c7803fda4affd21d6f98ec4dcbc34e0df29234b0d29c36fcab7",
+      "policy": "7cde594aa24d301ca02ff320bfb99c9dbeb7de5028f698346d6baf8a34583c81",
+      "nashConvBb": 0.015678320269765067,
+      "qualified": false
+    },
+    {
+      "spot": "turn-raise",
+      "updates": 1024,
+      "sha": "38202324baf43953ba69647b5cf4cc4b5de41aa6fc4a0dcd690bf4e9ab387810",
+      "policy": "3fe516a48dcfe3aedb7ee913360ffe5e05e11bf34ca01cdd70b7469dc9237578",
+      "nashConvBb": 0.009091786824612036,
+      "qualified": true
+    },
+    {
+      "spot": "turn-raise",
+      "updates": 2048,
+      "sha": "638b7682e84b1232041ab008b9f541e83846fbf8fb2c7ed2d806989fa07a592b",
+      "policy": "f26f968a74fcc8d76a00fb73e6d59d94d8ee74e12710f935d3bcc6f90a36d34e",
+      "nashConvBb": 0.004020549782301097,
+      "qualified": true
+    }
+  ]
+}

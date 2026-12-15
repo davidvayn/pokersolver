@@ -48,7 +48,10 @@ export function chooseSolverPlan(
   if (!serial.fits || boardCards === 5 || !sharedMemory
     || !Number.isSafeInteger(hardwareConcurrency) || hardwareConcurrency < 4
     || serial.maximumPrivateRows < 8 || serial.comboActionCellsUpperBound < 100_000) return serial;
-  const lanes: ComputeLanes[] = hardwareConcurrency >= 8 && serial.comboActionCellsUpperBound >= 5_000_000 ? [8, 4] : [4];
+  // A flop traverses both turn and river arrivals on every update.
+  // Enough disjoint chance work is available at smaller widths than on turns.
+  const eightLaneCells = boardCards === 3 ? 2_000_000 : 5_000_000;
+  const lanes: ComputeLanes[] = hardwareConcurrency >= 8 && serial.comboActionCellsUpperBound >= eightLaneCells ? [8, 4] : [4];
   for (const count of lanes) {
     const plan = planner(count);
     if (plan.gameKey !== serial.gameKey || plan.memoryBudgetBytes !== serial.memoryBudgetBytes) {
