@@ -66,6 +66,10 @@ Use Git-connected deployment for the large checked-in corpus. Vercel deploys
 `preview/<name>`, for example `preview/solver-layout`. Each push to that branch
 requests a new preview. Other branches skip automatic Vercel builds.
 
+The [Mac retention job](scripts/vercel/README.md) keeps the live production
+deployment and its immediate rollback. It runs separately from the app and
+does not delete previews.
+
 The unused one-street WASM implementation was retired in M7; its source and
 generated artifacts remain recoverable through Git, not a second active archive.
 DynamoDB is optional infrastructure for a separate static shard path, not a
