@@ -61,8 +61,10 @@ local read-only model files. The general postflop mode runs locally in a browser
 WASM worker and needs no online solve, model/database lookup or paid compute.
 
 Saved studies load immutable static data and require no online solve or database.
-Use Git-connected deployment for the large checked-in corpus. This is deployment
-guidance, not a claim that a particular production deployment has been verified.
+Use Git-connected deployment for the large checked-in corpus. Vercel deploys
+`main` to production automatically. To opt into a preview, push a branch named
+`preview/<name>`, for example `preview/solver-layout`. Each push to that branch
+requests a new preview. Other branches skip automatic Vercel builds.
 
 The unused one-street WASM implementation was retired in M7; its source and
 generated artifacts remain recoverable through Git, not a second active archive.
