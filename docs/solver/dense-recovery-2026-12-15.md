@@ -5,6 +5,9 @@ follow the [December 14 scale study](flop-training-2026-12-14.md). The dense
 solver is the browser path. The LP cache and river recovery are native CFR-D
 experiments.
 
+The [December 16 follow-up](wide-simplex-2026-12-16.md) measures 16 and
+32 combos per seat in the browser and revisits native simplex time.
+
 ## Eight holdings per seat, 100bb behind
 
 The [high flop fixture](../../postflop-core/examples/support/scale_fixtures.rs)

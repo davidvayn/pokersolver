@@ -82,6 +82,26 @@ impl PayoffKernel {
         self.checked.get(self.recent)
     }
 
+    fn grow_checked(&mut self, available: usize) -> usize {
+        let capacity = self.checked.capacity();
+        if self.checked.len() < capacity {
+            return 0;
+        }
+        let extra = capacity
+            .max(1)
+            .min(CHECKED_PER_CLASS - capacity)
+            .min(available / size_of::<CheckedChild>());
+        if extra == 0 {
+            return 0;
+        }
+        // Put the oldest result first before appending to a full ring.
+        self.checked.rotate_left(self.next);
+        self.next = self.checked.len();
+        let previous = vec_bytes(&self.checked);
+        self.checked.reserve_exact(extra);
+        vec_bytes(&self.checked) - previous
+    }
+
     fn save(&mut self, child: CheckedChild) {
         let capacity = self.checked.capacity();
         if capacity == 0 {
@@ -196,6 +216,7 @@ pub struct TrainingCache {
     classes: Vec<PayoffClass>,
     bytes: usize,
     payoff_bytes: usize,
+    checked_bytes: usize,
 }
 impl TrainingCache {
     pub fn new(reuse_children: bool, reuse_basis: bool) -> Self {
@@ -210,6 +231,7 @@ impl TrainingCache {
             classes: Vec::new(),
             bytes,
             payoff_bytes: 0,
+            checked_bytes: 0,
         }
     }
 
@@ -221,23 +243,11 @@ impl TrainingCache {
         if bytes > self.available_for_geometry() {
             return false;
         }
-        if bytes <= CACHE_BUDGET_BYTES - self.bytes {
-            return true;
-        }
-
         // New betting shapes can arrive late in a traversal. Reclaim exact
         // results first so they cannot strand an otherwise reusable workspace.
-        for kernel in self
-            .geometries
-            .iter_mut()
-            .flat_map(|g| g.kernels.iter_mut().flatten())
-        {
-            let freed = kernel.clear_checked();
-            self.payoff_bytes -= freed;
-            self.bytes -= freed;
-            if bytes <= CACHE_BUDGET_BYTES - self.bytes {
-                return true;
-            }
+        self.reclaim_checked(bytes);
+        if bytes <= CACHE_BUDGET_BYTES - self.bytes {
+            return true;
         }
         // Terminal weights are also reconstructible from the ordered board.
         for slot in self.geometries.iter_mut().flat_map(|g| &mut g.kernels) {
@@ -251,6 +261,42 @@ impl TrainingCache {
             }
         }
         unreachable!("geometry fits after reclaiming payoff allocations");
+    }
+
+    fn reserve_payoff(&mut self, bytes: usize, room_for_child: bool) -> bool {
+        let available = CACHE_BUDGET_BYTES - self.bytes + self.checked_bytes;
+        if bytes > available {
+            return false;
+        }
+        // Preserve room for the first checked solve so a new payoff class can
+        // reuse child values on subsequent arrivals of the same class.
+        let with_first_child =
+            bytes + usize::from(room_for_child && self.reuse_children) * size_of::<CheckedChild>();
+        self.reclaim_checked(if with_first_child <= available {
+            with_first_child
+        } else {
+            bytes
+        });
+        true
+    }
+
+    fn reclaim_checked(&mut self, bytes: usize) {
+        if bytes <= CACHE_BUDGET_BYTES - self.bytes || self.checked_bytes == 0 {
+            return;
+        }
+        for kernel in self
+            .geometries
+            .iter_mut()
+            .flat_map(|g| g.kernels.iter_mut().flatten())
+        {
+            let freed = kernel.clear_checked();
+            self.checked_bytes -= freed;
+            self.payoff_bytes -= freed;
+            self.bytes -= freed;
+            if bytes <= CACHE_BUDGET_BYTES - self.bytes || self.checked_bytes == 0 {
+                return;
+            }
+        }
     }
 
     fn child(
@@ -338,6 +384,11 @@ impl TrainingCache {
             };
         let load = if fresh { Instant::now() } else { mark };
         let class = self.payoff_class(ctx, &state.board);
+        let count = ctx.n[0] * ctx.n[1] * self.geometries[index].form.terminals.len();
+        let kernel_bytes = size_of::<PayoffKernel>() + count * size_of::<f64>();
+        let admit_kernel = class
+            .is_some_and(|class| self.geometries[index].kernels[class].is_none())
+            && self.reserve_payoff(kernel_bytes, true);
         let entry = &mut self.geometries[index];
         let bits = reach.map(|seat| seat.map(f64::to_bits));
         let kernel = class.map(|class| &mut entry.kernels[class]);
@@ -355,9 +406,7 @@ impl TrainingCache {
                         node.leaf.copy_from_slice(&ctx.leaf(&node.state));
                     }
                 }
-                let count = ctx.n[0] * ctx.n[1] * entry.form.terminals.len();
-                let bytes = size_of::<PayoffKernel>() + count * size_of::<f64>();
-                if let Some(slot) = slot.filter(|_| bytes <= CACHE_BUDGET_BYTES - self.bytes) {
+                if let Some(slot) = slot.filter(|_| admit_kernel) {
                     let mut terminal_weights = Vec::with_capacity(count);
                     for (_, id) in &entry.form.terminals {
                         terminal_weights.extend_from_slice(&entry.tree.nodes[*id].leaf);
@@ -413,13 +462,10 @@ impl TrainingCache {
         let (result, pivots) = entry.solve(ctx, reach, options);
         let kernel = class.and_then(|class| entry.kernels[class].as_deref_mut());
         if let Some((cold_pivots, cached)) = pivots.zip(kernel).filter(|_| self.reuse_children) {
-            let bytes = CHECKED_PER_CLASS * size_of::<CheckedChild>();
-            if cached.checked.capacity() == 0 && bytes <= CACHE_BUDGET_BYTES - self.bytes {
-                cached.checked = Vec::with_capacity(CHECKED_PER_CLASS);
-                let bytes = vec_bytes(&cached.checked);
-                self.bytes += bytes;
-                self.payoff_bytes += bytes;
-            }
+            let extra = cached.grow_checked(CACHE_BUDGET_BYTES - self.bytes);
+            self.bytes += extra;
+            self.payoff_bytes += extra;
+            self.checked_bytes += extra;
             cached.save(CheckedChild {
                 reach: bits,
                 values: result.0.clone(),
@@ -456,7 +502,7 @@ impl TrainingCache {
                     .capacity()
                     .max(4)
                     .min(max_classes(root_len) - self.classes.len());
-                if grow == 0 || grow * size_of::<PayoffClass>() > CACHE_BUDGET_BYTES - self.bytes {
+                if grow == 0 || !self.reserve_payoff(grow * size_of::<PayoffClass>(), false) {
                     return None;
                 }
                 let previous = vec_bytes(&self.classes);
@@ -539,6 +585,41 @@ mod tests {
     use postflop_core::{cards::Combo, game::ComboWeight};
 
     #[test]
+    fn growing_a_wrapped_result_buffer_preserves_eviction_order_and_budget() {
+        let mut kernel = PayoffKernel {
+            terminal_weights: Box::default(),
+            checked: Vec::new(),
+            next: 0,
+            recent: 0,
+        };
+        let child = |id: u64| CheckedChild {
+            reach: [[id; 8]; 2],
+            values: Values::zero([2, 2]),
+            cold_pivots: id as usize,
+        };
+        let bytes = size_of::<CheckedChild>();
+        assert_eq!(kernel.grow_checked(bytes - 1), 0);
+        for id in 1..=2 {
+            assert_eq!(kernel.grow_checked(bytes), bytes);
+            kernel.save(child(id));
+        }
+        kernel.save(child(3)); // Evict 1, leaving 2 as the oldest.
+        assert_eq!(kernel.grow_checked(bytes), bytes);
+        kernel.save(child(4));
+        for id in 2..=4 {
+            assert_eq!(
+                kernel.get(&child(id).reach).unwrap().cold_pivots,
+                id as usize
+            );
+        }
+        kernel.save(child(5));
+        assert!(kernel.get(&child(2).reach).is_none());
+        assert!(kernel.get(&child(3).reach).is_some());
+        assert_eq!(kernel.clear_checked(), 3 * bytes);
+        assert!(kernel.get(&child(5).reach).is_none());
+    }
+
+    #[test]
     fn compiled_child_recomputes_changed_reaches_and_preserves_ordered_board() {
         let spec = specification("flop-fresh-high");
         let mut cached = Context::new(spec.clone());
@@ -609,6 +690,9 @@ mod tests {
         assert_eq!(cached.sequence_stats.payoff_hits, 5);
         assert_eq!(cached.lp_successes, control.lp_successes);
         assert_eq!(cached.lp_fallbacks, control.lp_fallbacks);
+        let table = cached.sequence_training.as_ref().unwrap();
+        let first = table.geometries[0].kernels[0].as_deref().unwrap();
+        assert!(first.checked.capacity() < CHECKED_PER_CLASS);
         assert_eq!(
             cached.lp_pivots + cached.sequence_stats.saved_pivots,
             control.lp_pivots
@@ -743,6 +827,7 @@ mod tests {
             let bytes = kernel.heap_bytes();
             cache.bytes += bytes;
             cache.payoff_bytes += bytes;
+            cache.checked_bytes += vec_bytes(&kernel.checked);
             *slot = Some(kernel);
         }
         assert!(CACHE_BUDGET_BYTES - cache.bytes < entry.heap_bytes());
@@ -757,6 +842,14 @@ mod tests {
         let cache = cached.sequence_training.as_mut().unwrap();
         assert!(cache.geometries.iter().all(|entry| entry.basis.is_some()));
 
+        // A new payoff kernel can displace checked results while retaining
+        // every existing terminal table under the same byte cap.
+        let bytes = cache.bytes;
+        let terminal_bytes = cache.payoff_bytes - cache.checked_bytes;
+        assert!(cache.reserve_payoff(CACHE_BUDGET_BYTES - bytes + 1, true));
+        assert!(cache.bytes < bytes);
+        assert_eq!(cache.payoff_bytes - cache.checked_bytes, terminal_bytes);
+
         // Geometry can also displace terminal weights when checked rows alone
         // cannot make room. A request beyond capacity leaves the cache intact.
         let bytes = cache.bytes;
@@ -766,6 +859,7 @@ mod tests {
         assert!(cache.reserve_geometry(available));
         assert_eq!(cache.bytes + available, CACHE_BUDGET_BYTES);
         assert_eq!(cache.payoff_bytes, 0);
+        assert_eq!(cache.checked_bytes, 0);
         assert!(cache
             .geometries
             .iter()

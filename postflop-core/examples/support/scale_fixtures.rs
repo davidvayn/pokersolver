@@ -40,6 +40,7 @@ pub fn fixture(name: &str) -> Option<GameSpec> {
         "flop-scale-high-r8-d100" => ("flop-fresh-high", 8, 100),
         "flop-scale-monotone-r4-d20" => ("flop-fresh-monotone", 4, 20),
         "flop-scale-high-r32" => ("flop-fresh-high", 32, 2),
+        "flop-scale-high-r16-d100" => ("flop-fresh-high", 16, 100),
         "flop-scale-high-r32-d100" => ("flop-fresh-high", 32, 100),
         "flop-scale-high-r64-d100" => ("flop-fresh-high", 64, 100),
         _ => return None,
@@ -100,6 +101,8 @@ mod tests {
             ("flop-scale-high-d100", 2, 3),
             ("flop-scale-high-r4-d20", 4, 13),
             ("flop-scale-high-r8-d100", 8, 56),
+            ("flop-scale-high-r16-d100", 16, 235),
+            ("flop-scale-high-r32-d100", 32, 943),
             ("flop-scale-monotone-r4-d20", 4, 13),
         ] {
             let game = fixture(name).unwrap().validate().unwrap().spec;
@@ -121,6 +124,7 @@ mod tests {
     fn dense_controls_extend_the_same_exact_support() {
         let small = fixture("flop-scale-high-r8").unwrap();
         let shallow = fixture("flop-scale-high-r32").unwrap();
+        let medium = fixture("flop-scale-high-r16-d100").unwrap();
         let deep = fixture("flop-scale-high-r32-d100").unwrap();
         let wide = fixture("flop-scale-high-r64-d100").unwrap();
         for g in [&shallow, &deep, &wide] {
@@ -132,6 +136,10 @@ mod tests {
         );
         for p in 0..2 {
             assert_eq!(wide.ranges[p].len(), 64);
+            assert_eq!(
+                to_value(&wide.ranges[p][..16]).unwrap(),
+                to_value(&medium.ranges[p]).unwrap()
+            );
             assert_eq!(
                 to_value(&wide.ranges[p][..8]).unwrap(),
                 to_value(&small.ranges[p]).unwrap()

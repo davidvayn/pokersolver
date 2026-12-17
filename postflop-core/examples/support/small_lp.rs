@@ -9,6 +9,10 @@ const EPS: f64 = 1e-11;
 const MAX_ROWS: usize = 256;
 const MAX_COLUMNS: usize = 384;
 const MAX_PIVOTS: usize = 10_000;
+// A retained prefix is speculative. Long, degenerate paths otherwise
+// spend the full pivot budget twice. On exhaustion the caller retries
+// cold from the original constraints with the full MAX_PIVOTS.
+const WARM_PIVOTS: usize = 256;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Failure {
     SizeLimit,
@@ -71,8 +75,10 @@ impl Basis {
         if initial.pivots == 0 {
             return None;
         }
+        let mut work = initial.clone();
+        work.pivot_limit = WARM_PIVOTS;
         Some(Self {
-            work: initial.clone(),
+            work,
             initial,
             fixed: a[..first].to_vec(),
             rhs: b.to_vec(),
@@ -123,7 +129,7 @@ impl Basis {
         let t = &mut self.work;
         t.basic.copy_from_slice(&self.initial.basic);
         t.basis.copy_from_slice(&self.initial.basis);
-        // Charge the prefix against the same pivot limit as a cold solve.
+        // Include the prefix in the speculative budget.
         t.pivots = self.initial.pivots;
         t.d.copy_from_slice(&self.initial.d);
         for (row, src) in t.d[first * t.width..]
@@ -141,6 +147,27 @@ impl Basis {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exhausted_warm_budget_keeps_cold_solve_and_next_attempt_independent() {
+        let a = vec![vec![-1.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]];
+        let b = [-1.0, 2.0, 0.0];
+        let c = [1.0, 1.0];
+        let mut basis = Basis::new(&a, &b, &c, 2, 1, 4096).unwrap();
+        assert_eq!(basis.work.pivot_limit, WARM_PIVOTS);
+        assert_eq!(initialize(&a, &b, &c).pivot_limit, MAX_PIVOTS);
+        basis.work.pivot_limit = basis.pivots();
+        assert_eq!(
+            basis.try_solve(&a, &b, &c).unwrap_err(),
+            Failure::PivotLimit
+        );
+        let cold = solve(&a, &b, &c).unwrap();
+        basis.work.pivot_limit = WARM_PIVOTS;
+        let retry = basis.try_solve(&a, &b, &c).unwrap();
+        assert_eq!(retry.primal, cold.primal);
+        assert_eq!(retry.dual, cold.dual);
+        assert_eq!(retry.pivots + basis.pivots(), cold.pivots);
+    }
+
     #[test]
     fn prefix_preserves_bland_solution_and_rejects_changed_constraints() {
         let mut a = vec![
@@ -187,6 +214,7 @@ struct Tableau {
     basic: Vec<bool>,
     artificial: Vec<bool>,
     pivots: usize,
+    pivot_limit: usize,
 }
 impl Tableau {
     fn row(&self, index: usize) -> &[f64] {
@@ -194,7 +222,7 @@ impl Tableau {
     }
 
     fn pivot(&mut self, row: usize, col: usize) -> Result<(), Failure> {
-        if self.pivots >= MAX_PIVOTS {
+        if self.pivots >= self.pivot_limit {
             return Err(Failure::PivotLimit);
         }
         self.pivots += 1;
@@ -341,6 +369,7 @@ fn initialize(a: &[Vec<f64>], b: &[f64], c: &[f64]) -> Tableau {
         basic: vec![false; cols],
         artificial: vec![false; cols],
         pivots: 0,
+        pivot_limit: MAX_PIVOTS,
     };
     let mut next = n + m;
     let (rows, objective) = t.d.split_at_mut(m * width);
