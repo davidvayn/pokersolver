@@ -21,7 +21,7 @@ fn main() {
             if arguments.len() != 2 || arguments[0] != "--solve-plan" {
                 return Err(CoreError {
                     code: "arguments",
-                    message: "expected --solve-plan 0|4|8".into(),
+                    message: "expected --solve-plan 0|4|8|10".into(),
                 });
             }
             let workers = arguments[1].parse().map_err(|_| CoreError {

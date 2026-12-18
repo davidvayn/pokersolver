@@ -8,6 +8,7 @@ export const postflop_request: (a: number, b: number) => [number, number];
 export const postflop_reset_allocation_peak: () => void;
 export const postflop_solver_plan: (a: number, b: number, c: number) => [number, number];
 export const riversession_check: (a: number) => [number, number, number, number];
+export const riversession_checkpoint: (a: number) => [number, number, number, number];
 export const riversession_game_key: (a: number) => [number, number];
 export const riversession_new: (a: number, b: number) => [number, number, number];
 export const riversession_step: (a: number, b: number) => [number, number];

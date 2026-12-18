@@ -70,6 +70,19 @@ impl RiverSession {
         serde_json::to_string(&self.inner.check().map_err(js_error)?)
             .map_err(|e| JsValue::from_str(&e.to_string()))
     }
+    /// The worker needs quality on every check, but an identity only when
+    /// it can serve the policy. The public check() still hashes every result.
+    pub fn checkpoint(&mut self) -> Result<String, JsValue> {
+        match self.inner.checkpoint().map_err(js_error)? {
+            Ok(snapshot) => serde_json::to_string(&snapshot),
+            Err(quality) => serde_json::to_string(&serde_json::json!({
+                "iterations": self.inner.iterations(),
+                "gameKey": self.inner.game_key(),
+                "quality": quality,
+            })),
+        }
+        .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
     pub fn view(&self, strategy_key: &str, path_json: &str) -> Result<String, JsValue> {
         if path_json.len() > 32768 {
             return Err(JsValue::from_str("path exceeds 32KiB"));

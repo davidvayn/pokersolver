@@ -1,5 +1,5 @@
 /** Execution changes only: every backend solves the same exact f64 game. */
-export type ComputeLanes = 0 | 4 | 8;
+export type ComputeLanes = 0 | 4 | 8 | 10;
 export interface SolverPlan {
   schemaVersion: 1;
   gameKey: string;
@@ -21,7 +21,7 @@ export function decodeSolverPlan(raw: string, lanes: ComputeLanes): SolverPlan {
 }
 
 export function validateSolverPlan(plan: SolverPlan | undefined, lanes: ComputeLanes): SolverPlan {
-  if (![0, 4, 8].includes(lanes) || plan?.schemaVersion !== 1 || typeof plan.gameKey !== 'string' || !/^[a-f0-9]{64}$/.test(plan.gameKey)
+  if (![0, 4, 8, 10].includes(lanes) || plan?.schemaVersion !== 1 || typeof plan.gameKey !== 'string' || !/^[a-f0-9]{64}$/.test(plan.gameKey)
     || plan.workerThreads !== lanes || typeof plan.fits !== 'boolean'
     || ![plan.estimatedPeakBytes, plan.memoryBudgetBytes, plan.comboActionCellsUpperBound, plan.publicNodesUpperBound, plan.maximumPrivateRows]
       .every(value => Number.isSafeInteger(value) && value >= 0)
@@ -52,6 +52,9 @@ export function chooseSolverPlan(
   // Enough disjoint chance work is available at smaller widths than on turns.
   const eightLaneCells = boardCards === 3 ? 2_000_000 : 5_000_000;
   const lanes: ComputeLanes[] = hardwareConcurrency >= 8 && serial.comboActionCellsUpperBound >= eightLaneCells ? [8, 4] : [4];
+  if (boardCards === 3 && hardwareConcurrency >= 10 && serial.comboActionCellsUpperBound >= 4_000_000) {
+    lanes.unshift(10);
+  }
   for (const count of lanes) {
     const plan = planner(count);
     if (plan.gameKey !== serial.gameKey || plan.memoryBudgetBytes !== serial.memoryBudgetBytes) {

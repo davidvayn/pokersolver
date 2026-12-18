@@ -31,12 +31,25 @@ describe('same-game bounded execution planning', () => {
     [3, 1_999_999, 8, 4],
     [3, 2_000_000, 8, 8],
     [3, 2_387_392, 7, 4],
+    [3, 3_999_999, 10, 8],
+    [3, 4_000_000, 9, 8],
+    [3, 4_000_000, 10, 10],
+    [3, 9_549_568, 16, 10],
     [4, 2_387_392, 8, 4],
     [4, 4_999_999, 8, 4],
     [4, 5_000_000, 8, 8],
   ])('selects bounded lanes for %i cards, %i cells and %i cores', (board, cells, cores, expected) => {
     const planner = (lanes: ComputeLanes) => plan(lanes, { maximumPrivateRows: 8, comboActionCellsUpperBound: cells });
     expect(chooseSolverPlan(planner, board, true, cores).workerThreads).toBe(expected);
+  });
+  it('budgets ten lanes independently and keeps the existing fallback order', () => {
+    for (const allowed of [8, 4, 0] as const) {
+      const planner = vi.fn((lanes: ComputeLanes) => plan(lanes, {
+        fits: lanes <= allowed, estimatedPeakBytes: lanes > allowed ? 600_000_000 : 200_000_000,
+      }));
+      expect(chooseSolverPlan(planner, 3, true, 10).workerThreads).toBe(allowed);
+      expect(planner.mock.calls.map(([n]) => n)).toEqual([0, 10, 8, 4].slice(0, allowed === 8 ? 3 : 4));
+    }
   });
   it('checks the full eight-lane flop layout before falling back to four under the same budget', () => {
     const planner = vi.fn((lanes: ComputeLanes) => plan(lanes, {

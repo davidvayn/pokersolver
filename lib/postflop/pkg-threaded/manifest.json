@@ -10,7 +10,7 @@
   "rustc": "rustc 1.93.0-nightly (b6d7ff3aa 2025-11-14)",
   "wasmPack": "wasm-pack 0.13.1",
   "nightly": "nightly-2025-11-15",
-  "rustflags": "-C target-feature=+atomics,+bulk-memory -C link-arg=--shared-memory -C link-arg=--max-memory=4294967296 -C link-arg=--import-memory -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base",
+  "rustflags": "-C target-feature=+atomics,+bulk-memory,+simd128 -C link-arg=--shared-memory -C link-arg=--max-memory=4294967296 -C link-arg=--import-memory -C link-arg=--export=__wasm_init_tls -C link-arg=--export=__tls_size -C link-arg=--export=__tls_align -C link-arg=--export=__tls_base",
   "maximumMemoryBytes": 4294967296,
   "sources": [
     {
@@ -31,7 +31,7 @@
     },
     {
       "path": "postflop-core/src/bin/river.rs",
-      "sha256": "dbf8a68a21d7cc130d6753b689e2b69e041420e079014fd1387df21691a1b423"
+      "sha256": "7b0fc8bf1ee3a6013395147d8fd40aa4915b56f6983d09934f540b5d0cdc60a2"
     },
     {
       "path": "postflop-core/src/cards.rs",
@@ -47,7 +47,7 @@
     },
     {
       "path": "postflop-core/src/lib.rs",
-      "sha256": "27915c81ce888435a6715dd7035138b7512d0daf590adf8e0b746584f70a7dad"
+      "sha256": "142f0789298c01ac731d2b74e1e8f62d335164a933e29df54a6288727cedee73"
     },
     {
       "path": "postflop-core/src/memory.rs",
@@ -63,19 +63,19 @@
     },
     {
       "path": "postflop-core/src/river/kernel.rs",
-      "sha256": "e8d933e66afbf5fe41de95c50937543779fda26aed44fa16ba412a6dfa6aebc5"
+      "sha256": "e9f5016982f0a883c4a5baafb0e2df4e8aa9fab8d725dc3e091c7eddb7bbf3ae"
     },
     {
       "path": "postflop-core/src/river/layout.rs",
-      "sha256": "34f6e71d848363e8e81b7185d979ac872bd3cb139c64a3836a20cab51a151889"
+      "sha256": "481fd9ac47ab5f667448889ba3904867a0cdbb0ff03986ebe95339eee7fc6c61"
     },
     {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "ccae76f6a7768445b2dbf95af9d32cc576188563adb2691afe010dede2bd27bb"
+      "sha256": "b3a8db962eb5f4d2283f1b310e32b415be89b87378b8f91f61888dbb2cbb7974"
     },
     {
       "path": "postflop-core/src/river/parallel_eval.rs",
-      "sha256": "e5f0b2117eec6d95052a5012ba5288c1d55b0a1ab1c33273dbf99fab9098a47c"
+      "sha256": "27432b5b50ee38f97ab362f00d521455a4645a097f407f6734e8314843cfa396"
     },
     {
       "path": "postflop-core/src/river/policy_hash.rs",
@@ -87,7 +87,7 @@
     },
     {
       "path": "postflop-core/src/river/training.rs",
-      "sha256": "44197ef6f3a45543e65568028047211d7018e3a411bda04d462f1eb1061c6af2"
+      "sha256": "ef56dc58a9cd1c625445ec0ad02d17fe7320a596a48d5f6bcc1be2a92215c739"
     },
     {
       "path": "postflop-core/src/river/tree.rs",
@@ -107,7 +107,7 @@
     },
     {
       "path": "scripts/postflop/build-threaded.mjs",
-      "sha256": "81364b7fe5eaff3f0a709f4b2464ade7a9ae388b496dcd5059e5dd20adc01806"
+      "sha256": "a98c53d7f3d9a745cda69385e123d446ff7bcc06ebb321d3359b38d300996800"
     }
   ],
   "outputs": [
@@ -117,19 +117,19 @@
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.d.ts",
-      "sha256": "88ca1215fa6ef1deb1edb70d441f6e6d6fc0e034cb7bca74a0f0e3cf99310b05"
+      "sha256": "780493ae30e26175b13e31f16e6d5795299785643bcfd98a2202ea6dbb933592"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.js",
-      "sha256": "817b826ee83a5a682460fd4d160d74c2e107d003a9879bbf50c3b17533fc47f0"
+      "sha256": "fdf4978f9f31803f157510ce6f200cb861c2bce8b09eddb99d8037a208c0a143"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm",
-      "sha256": "c2c04f45621e6d2cc56dd600fb09b212ccdef487114f79fb546f23add0b30c20"
+      "sha256": "473fbfd509de7094378fef55397fb0fa0f824875cc8faf16f966b0ba596870e5"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm.d.ts",
-      "sha256": "2eab62be0159dcee78c7d74840ed9886c5a38670452596b6521c4dca80d68060"
+      "sha256": "5b0d8d5112e8fbbb383cdef9059485357a3d015591164417879129415fe8d648"
     },
     {
       "path": "lib/postflop/pkg-threaded/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js",

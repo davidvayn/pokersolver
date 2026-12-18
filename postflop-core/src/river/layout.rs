@@ -11,7 +11,9 @@ pub(super) fn workers() -> usize {
     // threads. A one-thread native pool explicitly selects the serial baseline.
     {
         let n = rayon::current_num_threads();
-        if n >= 7 {
+        if n >= 9 {
+            10
+        } else if n >= 7 {
             8
         } else if n >= 3 {
             4

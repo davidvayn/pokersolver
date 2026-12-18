@@ -71,6 +71,12 @@ exact per-combo frequencies, posterior weights, conditional action EVs and
 terminal range values; zero-reach lines are marked and missing EVs stay null.
 Free the session explicitly after use. Regrets are never exported.
 
+The worker uses `checkpoint()` on the existing update schedule. A failed
+target check returns only `gameKey`, `iterations` and `quality` after the same
+full response and numerical checks. Once qualified, the result is the same
+full snapshot as `check()`, including the canonical strategy hash. Calling
+`check()` directly still hashes an unqualified policy for offline audits.
+
 Sessions train one policy across every supported future card and betting
 history. At chance nodes, select a `chanceCards` entry using the reserved path
 event `card:<integer>`, e.g. `["check","check","card:4"]`. Card probabilities
@@ -114,16 +120,21 @@ The working layout retains two f64 tables (regrets/averages), not a third
 full-size normalized policy. Each visited node is normalized into depth-local
 scratch. Frozen views and hashes normalize the same average rows on demand;
 neither algorithm parameters, arithmetic order nor policy fingerprints change.
-The implementation-specific `postflop_solver_plan(json, 0|4|8)` export reports
+The implementation-specific `postflop_solver_plan(json, 0|4|8|10)` export reports
 the complete retained-row/node/scratch bound and fit before table allocation.
 It is separate from M1 inspection's historical proposed-layout census. Native
-`river --solve-plan 0|4|8` exposes the same allocation-free preflight.
+`river --solve-plan 0|4|8|10` exposes the same allocation-free preflight.
 
 Eligible larger browser games share one tree and two tables across bounded
 chance-branch lanes. Rust splits disjoint contiguous subtree slices; the parent
 reduces child values in original public-card order. No nested parallelism,
 private-hand abstraction, precision reduction or copied per-worker tables are
-used. Four/eight lanes use three/seven helper workers plus the coordinator.
+used. Four, eight and ten lanes use three, seven and nine helper workers
+respectively, plus the coordinator. The threaded module requires shared
+memory and SIMD128. The worker checks both features before selecting a pool.
+A flop with at least four million projected action cells can use ten lanes
+on a device reporting at least ten hardware threads, subject to preflight.
+Whole turn branches are assigned on demand so faster cores can do more work.
 Small games, rivers, unsupported environments and jobs whose extra scratch
 cannot fit keep the exact serial path. The selected lane count is diagnostic,
 not a strategy quality claim. Cancel/replacement disposes the entire task-owned
@@ -146,7 +157,7 @@ remain mandatory for shared memory. Rayon is MIT/Apache-2.0; the generated
 wasm-bindgen-rayon helper is Apache-2.0. Full third-party notices are regenerated
 at [`public/licenses/postflop-core.txt`](../public/licenses/postflop-core.txt).
 Native feature `parallel` enables the same disjoint-subtree execution; use
-`RAYON_NUM_THREADS=1`, `3` or `7` to select serial, four or eight compute lanes
+`RAYON_NUM_THREADS=1`, `3`, `7` or `9` to select serial, four, eight or ten lanes
 when running the standalone binary outside a pool.
 
 ```bash

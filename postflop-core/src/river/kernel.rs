@@ -20,24 +20,25 @@ pub(super) struct Hands {
     sorted: [Vec<usize>; 2],
     narrow: [Option<Box<NarrowSweep>>; 2],
 }
-// When no two opposing holdings share a card, a card marginal is just
-// one reach (or zero). Precompute those indices and rank boundaries once
+// With at most two opposing holdings per card, a card marginal is
+// at most one addition. Precompute the indices and rank boundaries once
 // per board. The sentinel selects a trailing zero in the local reach array.
 // No private-pair payoff table or approximate blocker cancellation is used.
-const NARROW: usize = 8;
+const NARROW: usize = 16;
 const ABSENT: u8 = NARROW as u8;
 
 #[derive(Clone, Copy, Default)]
 struct Blockers {
-    high: u8,
-    low: u8,
+    high: [u8; 2],
+    low: [u8; 2],
     same: u8,
 }
 
 impl Blockers {
     #[inline]
     fn remove(self, mass: f64, w: &[f64; NARROW + 1]) -> f64 {
-        (mass - w[self.high as usize] - w[self.low as usize] + w[self.same as usize]).max(0.0)
+        let card = |[a, b]: [u8; 2]| w[a as usize] + w[b as usize];
+        (mass - card(self.high) - card(self.low) + w[self.same as usize]).max(0.0)
     }
 }
 
@@ -55,7 +56,7 @@ struct NarrowSweep {
 }
 
 // Two optional plans share the existing 1 KiB board metadata allowance.
-const _: () = assert!(std::mem::size_of::<NarrowSweep>() <= 96);
+const _: () = assert!(std::mem::size_of::<NarrowSweep>() <= 512);
 
 impl NarrowSweep {
     fn compile(hands: &Hands, p: usize) -> Option<Self> {
@@ -63,13 +64,14 @@ impl NarrowSweep {
         if hands.combos.iter().any(|c| c.len() > NARROW) {
             return None;
         }
-        let mut index = [ABSENT; 52];
+        let mut index = [[ABSENT; 2]; 52];
         for &j in &hands.sorted[q] {
             for c in hands.combos[q][j].cards() {
-                if index[c as usize] != ABSENT {
+                let slots = &mut index[c as usize];
+                if slots[1] != ABSENT {
                     return None;
                 }
-                index[c as usize] = j as u8;
+                slots[usize::from(slots[0] != ABSENT)] = j as u8;
             }
         }
         let rows = std::array::from_fn(|i| {
@@ -79,7 +81,7 @@ impl NarrowSweep {
             let rank = hands.ranks[p][i];
             let high = index[c.high as usize];
             let low = index[c.low as usize];
-            let same = if high == low { high } else { ABSENT };
+            let same = hands.same[p][i].map_or(ABSENT, |j| j as u8);
             let filter = |j: u8, order| {
                 if j != ABSENT && hands.ranks[q][j as usize].cmp(&rank) == order {
                     j
@@ -91,13 +93,13 @@ impl NarrowSweep {
             SweepRow {
                 all: Blockers { high, low, same },
                 lower: Blockers {
-                    high: filter(high, Less),
-                    low: filter(low, Less),
+                    high: high.map(|j| filter(j, Less)),
+                    low: low.map(|j| filter(j, Less)),
                     same: ABSENT,
                 },
                 tied: Blockers {
-                    high: filter(high, Equal),
-                    low: filter(low, Equal),
+                    high: high.map(|j| filter(j, Equal)),
+                    low: low.map(|j| filter(j, Equal)),
                     same,
                 },
                 start: hands.sorted[q].partition_point(|&j| hands.ranks[q][j] < rank) as u8,
@@ -269,9 +271,89 @@ mod tests {
             }
         }
         game.ranges[1][1].combo_key = Combo::new(51, 45).key() as u16;
+        game.ranges[1][2].combo_key = Combo::new(51, 43).key() as u16;
         let support = Arc::new(Support::new(&game.clone().validate().unwrap()));
         assert!(Hands::new(support, &game.board).narrow[0].is_none());
     }
+
+    #[test]
+    fn final_fold_call_matches_independent_leaves_with_overlapping_blockers() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: crate::GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        game.board = vec![48, 37, 22];
+        // Each card occurs twice in the ring. Also exercise the general path
+        // above the limit and odd widths.
+        let deck: Vec<u8> = (0..52).filter(|c| !game.board.contains(c)).collect();
+        for width in [15, 16, 32] {
+            game.ranges = std::array::from_fn(|p| {
+                (0..width)
+                    .map(|j| {
+                        let a = deck[j];
+                        let b = deck[(j + 1 + p) % width];
+                        crate::game::ComboWeight {
+                            combo_key: Combo::new(a, b).key() as u16,
+                            weight: 1.0,
+                        }
+                    })
+                    .collect()
+            });
+            let support = Arc::new(Support::new(&game.clone().validate().unwrap()));
+            let mut hands = Hands::new(support, &[48, 37, 22, 3, 15]);
+            for p in 0..2 {
+                assert_eq!(hands.narrow[p].is_some(), width <= NARROW);
+                for anchor in 0..=width {
+                    let reach: Vec<_> = (0..width)
+                        .map(|j| {
+                            if anchor == width {
+                                0.0
+                            } else if j == anchor {
+                                0.9
+                            } else if j % 3 == 0 {
+                                1e-30
+                            } else {
+                                0.0
+                            }
+                        })
+                        .collect();
+                    let mut scratch = vec![f64::NAN; width];
+                    for (fold_value, pay) in [
+                        (-1.0, [-3.0, 1.0005, 5.0]),
+                        (0.0, [-1.0, 0.0, 1.0]),
+                        (1.0, [0.0; 3]),
+                    ] {
+                        let mut fold = vec![f64::NAN; width];
+                        let mut call = fold.clone();
+                        hands.fold_call_into(
+                            p,
+                            &reach,
+                            fold_value,
+                            pay,
+                            &mut fold,
+                            &mut call,
+                            &mut scratch,
+                        );
+                        let sweep = hands.narrow[p].take();
+                        for (actual, expected) in [
+                            (fold, hands.values(p, &reach, [fold_value; 3], false)),
+                            (call, hands.values(p, &reach, pay, true)),
+                        ] {
+                            assert!(
+                                actual
+                                    .iter()
+                                    .zip(expected)
+                                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                                "width={width} p={p} anchor={anchor}"
+                            );
+                        }
+                        hands.narrow[p] = sweep;
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn cancellation_masses_preserve_structural_zeros_and_tiny_positive_support_bitwise() {
         let fixtures: serde_json::Value =
@@ -696,6 +778,32 @@ impl Hands {
         self.values_into(player, reach, payoffs, showdown, &mut out, &mut masses);
         out
     }
+    /// Fold and call share the opponent's reach at a final own decision.
+    /// Both showdown sweeps write the exact compatible mass of each hand.
+    /// Clear scratch first because a zero-reach leaf can return early.
+    pub(super) fn fold_call_into(
+        &self,
+        player: usize,
+        reach: &[f64],
+        fold_value: f64,
+        showdown: [f64; 3],
+        fold: &mut [f64],
+        call: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        masses.fill(0.0);
+        self.values_into(player, reach, showdown, true, call, masses);
+        if showdown.iter().all(|&v| v == 0.0) {
+            self.values_into(player, reach, [fold_value; 3], false, fold, masses);
+        } else if fold_value == 0.0 || masses.iter().all(|&m| m == 0.0) {
+            fold.fill(0.0);
+        } else {
+            for (v, &m) in fold.iter_mut().zip(masses.iter()) {
+                *v = m * fold_value;
+            }
+        }
+    }
+
     pub fn values_into(
         &self,
         player: usize,

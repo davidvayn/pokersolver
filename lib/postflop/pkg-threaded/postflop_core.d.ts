@@ -5,6 +5,11 @@ export class RiverSession {
     free(): void;
     [Symbol.dispose](): void;
     check(): string;
+    /**
+     * The worker needs quality on every check, but an identity only when
+     * it can serve the policy. The public check() still hashes every result.
+     */
+    checkpoint(): string;
     game_key(): string;
     constructor(json: string);
     step(count: number): void;
@@ -47,6 +52,7 @@ export interface InitOutput {
     readonly postflop_reset_allocation_peak: () => void;
     readonly postflop_solver_plan: (a: number, b: number, c: number) => [number, number];
     readonly riversession_check: (a: number) => [number, number, number, number];
+    readonly riversession_checkpoint: (a: number) => [number, number, number, number];
     readonly riversession_game_key: (a: number) => [number, number];
     readonly riversession_new: (a: number, b: number) => [number, number, number];
     readonly riversession_step: (a: number, b: number) => [number, number];

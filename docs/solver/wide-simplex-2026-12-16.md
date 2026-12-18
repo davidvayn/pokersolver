@@ -5,6 +5,9 @@ extend the [eight-hand study](dense-recovery-2026-12-15.md). The browser
 uses dense DCFR. The simplex optimization runs only in the native CFR-D
 research executable. Neither experiment changes the app's defaults.
 
+The [December 17 follow-up](dense-flop-2026-12-17.md) repeats the browser
+measurements with optimized traversal and ten compute lanes.
+
 ## Browser WASM at 100bb behind
 
 The [fixtures](../../postflop-core/examples/support/scale_fixtures.rs) extend

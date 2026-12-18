@@ -26,7 +26,7 @@ describe.runIf(process.env.POSTFLOP_CORE_PARITY === '1')('bounded exact-layout e
     if (process.env.POSTFLOP_LAYOUT_REPORT) writeFileSync(process.env.POSTFLOP_LAYOUT_REPORT, `${JSON.stringify(report, null, 2)}\n`);
   });
   it('matches allocation-free native/WASM preflights across every frozen case and lane count', () => {
-    for (const fixture of benchmark.cases) for (const lanes of [0, 4, 8] as ComputeLanes[]) {
+    for (const fixture of benchmark.cases) for (const lanes of [0, 4, 8, 10] as ComputeLanes[]) {
       const request = { game: benchmarkGame(fixture.id), options };
       const plan = decodeSolverPlan(wasm.postflop_solver_plan(JSON.stringify(request), lanes), lanes);
       expect(native(request, ['--solve-plan', String(lanes)])).toEqual({ ok: true, result: { plan } });

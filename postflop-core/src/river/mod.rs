@@ -150,10 +150,10 @@ impl RiverSolve {
         Ok((game, census, estimate))
     }
     pub fn plan(json: &str, workers: usize) -> Result<SolvePlan, CoreError> {
-        if workers != 0 && workers != 4 && workers != 8 {
+        if workers != 0 && workers != 4 && workers != 8 && workers != 10 {
             return Err(invalid(
                 "threads",
-                "compute lanes must be 0 (serial), 4 or 8",
+                "compute lanes must be 0 (serial), 4, 8 or 10",
             ));
         }
         let request = Self::request(json)?;
@@ -272,6 +272,9 @@ impl RiverSolve {
             }
         }
         match count {
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            2 => training::simd::normalize_binary(source, out),
+            #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
             2 => fixed::<2>(source, out),
             3 => fixed::<3>(source, out),
             _ => {
@@ -380,97 +383,22 @@ impl RiverSolve {
         // Lazy policy scratch widths belong to the actual public-tree depth.
         let mut scratch = scratch::evaluation(&self.scratch[self.nodes[id].depth..], false);
         let mut value = vec![0.0; self.game.spec.ranges[p].len()];
-        self.evaluate_into(id, p, opponent, None, &mut value, &mut scratch, None);
+        self.evaluate_into::<false>(id, p, opponent, &mut [], &mut value, &mut scratch, None);
         value
     }
-    fn evaluate_into(
+    fn evaluate_into<const CERTIFYING: bool>(
         &self,
         id: usize,
         p: usize,
         opponent: &[f64],
-        mut response: Option<&mut [f64]>,
+        response: &mut [f64],
         value: &mut [f64],
         scratch: &mut [scratch::EvalFrame],
         mut parallel: Option<&mut [scratch::ParallelFrame]>,
     ) {
         let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
-        let reach = &mut frame.other[..opponent.len()];
-        let child_value = &mut frame.child[..value.len()];
-        let child_response = &mut frame.response[..value.len()];
-        let certifying = response.is_some();
-        value.fill(0.0);
-        if let Some(b) = response.as_deref_mut() {
-            b.fill(0.0);
-        }
-        if opponent.iter().all(|w| *w == 0.0) {
-            return;
-        }
         let n = &self.nodes[id];
-        if n.state.phase == Phase::Chance {
-            #[cfg(feature = "parallel")]
-            if n.children.len() >= 8 && value.len() >= 8 {
-                if let Some(workers) = parallel.as_deref_mut() {
-                    let width = value.len();
-                    let values = &mut frame.child[..n.children.len() * width];
-                    let responses = &mut frame.response[..n.children.len() * width];
-                    self.evaluate_chance(
-                        id,
-                        p,
-                        opponent,
-                        values,
-                        if certifying { Some(responses) } else { None },
-                        workers,
-                        tail.len(),
-                    );
-                    for child in values.chunks(width) {
-                        for h in 0..width {
-                            value[h] += child[h];
-                        }
-                    }
-                    if let Some(b) = response {
-                        for child in responses.chunks(width) {
-                            for h in 0..width {
-                                b[h] += child[h];
-                            }
-                        }
-                    }
-                    return;
-                }
-            }
-            for &child in &n.children {
-                let kernel = self.kernel(self.nodes[child].context);
-                for (h, w) in opponent.iter().enumerate() {
-                    reach[h] = if kernel.valid[1 - p][h] {
-                        w / (48 - n.state.board.len()) as f64
-                    } else {
-                        0.0
-                    };
-                }
-                self.evaluate_into(
-                    child,
-                    p,
-                    reach,
-                    if certifying {
-                        Some(&mut child_response[..])
-                    } else {
-                        None
-                    },
-                    child_value,
-                    tail,
-                    parallel.as_deref_mut(),
-                );
-                for h in 0..value.len() {
-                    value[h] += child_value[h];
-                }
-                if let Some(b) = response.as_deref_mut() {
-                    for h in 0..b.len() {
-                        b[h] += child_response[h];
-                    }
-                }
-            }
-            return;
-        }
-        if n.state.phase != Phase::Decision {
+        if n.state.phase != Phase::Chance && n.state.phase != Phase::Decision {
             self.kernel(n.context).values_into(
                 p,
                 opponent,
@@ -479,8 +407,68 @@ impl RiverSolve {
                 value,
                 &mut frame.masses[..value.len()],
             );
-            if let Some(b) = response {
-                b.copy_from_slice(value);
+            if CERTIFYING {
+                response.copy_from_slice(value);
+            }
+            return;
+        }
+        value.fill(0.0);
+        if opponent.iter().all(|w| *w == 0.0) {
+            response.fill(0.0);
+            return;
+        }
+        let width = value.len();
+        let reach = &mut frame.other[..opponent.len()];
+        let child_response_width = if CERTIFYING { width } else { 0 };
+        if n.state.phase == Phase::Chance {
+            response.fill(0.0);
+            let chance = (48 - n.state.board.len()) as f64;
+            // Every card uses the same division before applying its blockers.
+            let weighted = &mut frame.masses[..opponent.len()];
+            for (weighted, &reach) in weighted.iter_mut().zip(opponent) {
+                *weighted = reach / chance;
+            }
+            #[cfg(feature = "parallel")]
+            if n.children.len() >= 8 && width >= 8 {
+                if let Some(workers) = parallel.as_deref_mut() {
+                    let values = &mut frame.child[..n.children.len() * width];
+                    let responses = &mut frame.response[..n.children.len() * child_response_width];
+                    self.evaluate_chance::<CERTIFYING>(
+                        id,
+                        p,
+                        weighted,
+                        values,
+                        responses,
+                        workers,
+                        tail.len(),
+                    );
+                    for child in values.chunks_exact(width) {
+                        accumulate(value, child);
+                    }
+                    if CERTIFYING {
+                        for child in responses.chunks_exact(width) {
+                            accumulate(response, child);
+                        }
+                    }
+                    return;
+                }
+            }
+            let child_value = &mut frame.child[..width];
+            let child_response = &mut frame.response[..child_response_width];
+            for &child in &n.children {
+                let kernel = self.kernel(self.nodes[child].context);
+                mask_reach(weighted, &kernel.valid[1 - p], reach);
+                self.evaluate_into::<CERTIFYING>(
+                    child,
+                    p,
+                    reach,
+                    child_response,
+                    child_value,
+                    tail,
+                    parallel.as_deref_mut(),
+                );
+                accumulate(value, child_value);
+                accumulate(response, child_response);
             }
             return;
         }
@@ -489,67 +477,59 @@ impl RiverSolve {
         let length = count * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
         Self::normalize(&self.average[n.offset..n.offset + length], policy, count);
-        if actor == p {
-            if let Some(b) = response.as_deref_mut() {
-                b.fill(f64::NEG_INFINITY);
-            }
-        }
+        let child_value = &mut frame.child[..width];
+        let child_response = &mut frame.response[..child_response_width];
         let mut capture = frame
             .action_values
             .iter_mut()
             .find(|entry| entry.node_id == id);
-        for (a, &child) in n.children.iter().enumerate() {
-            if actor == p {
-                self.evaluate_into(
+        if actor == p {
+            response.fill(f64::NEG_INFINITY);
+            for (a, &child) in n.children.iter().enumerate() {
+                self.evaluate_into::<CERTIFYING>(
                     child,
                     p,
                     opponent,
-                    if certifying {
-                        Some(&mut child_response[..])
-                    } else {
-                        None
-                    },
+                    child_response,
                     child_value,
                     tail,
                     parallel.as_deref_mut(),
                 );
-            } else {
-                for (h, w) in opponent.iter().enumerate() {
-                    reach[h] = w * policy[h * count + a];
+                if let Some(entry) = capture.as_deref_mut() {
+                    entry.values[a].copy_from_slice(child_value);
                 }
-                self.evaluate_into(
+                for ((value, &child), probability) in value
+                    .iter_mut()
+                    .zip(&*child_value)
+                    .zip(action_probabilities(policy, count, a))
+                {
+                    *value += child * probability;
+                }
+                for (response, &child) in response.iter_mut().zip(&*child_response) {
+                    *response = response.max(child);
+                }
+            }
+        } else {
+            response.fill(0.0);
+            for (a, &child) in n.children.iter().enumerate() {
+                for ((next, &weight), probability) in reach
+                    .iter_mut()
+                    .zip(opponent)
+                    .zip(action_probabilities(policy, count, a))
+                {
+                    *next = weight * probability;
+                }
+                self.evaluate_into::<CERTIFYING>(
                     child,
                     p,
                     reach,
-                    if certifying {
-                        Some(&mut child_response[..])
-                    } else {
-                        None
-                    },
+                    child_response,
                     child_value,
                     tail,
                     parallel.as_deref_mut(),
                 );
-            }
-            if let Some(entry) = capture.as_deref_mut() {
-                entry.values[a].copy_from_slice(child_value);
-            }
-            for h in 0..value.len() {
-                value[h] += child_value[h]
-                    * if actor == p {
-                        policy[h * count + a]
-                    } else {
-                        1.0
-                    };
-            }
-            if let Some(b) = response.as_deref_mut() {
-                for h in 0..b.len() {
-                    if actor == p {
-                        b[h] = b[h].max(child_response[h]);
-                    } else {
-                        b[h] += child_response[h];
-                    }
-                }
+                accumulate(value, child_value);
+                accumulate(response, child_response);
             }
         }
     }
@@ -557,10 +537,24 @@ impl RiverSolve {
         self.check_with_successor_budget(layout::SUCCESSOR_CAPTURE_BYTES)
     }
 
+    #[cfg(feature = "wasm")]
+    pub(crate) fn checkpoint(&mut self) -> Result<Result<Snapshot, Quality>, CoreError> {
+        self.check_frozen(layout::SUCCESSOR_CAPTURE_BYTES, false)
+    }
+
     fn check_with_successor_budget(
         &mut self,
-        mut successor_bytes: usize,
+        successor_bytes: usize,
     ) -> Result<Snapshot, CoreError> {
+        self.check_frozen(successor_bytes, true)
+            .map(|result| result.expect("full checks always include a strategy identity"))
+    }
+
+    fn check_frozen(
+        &mut self,
+        mut successor_bytes: usize,
+        hash_unqualified: bool,
+    ) -> Result<Result<Snapshot, Quality>, CoreError> {
         if self.iterations == 0 {
             return Err(invalid("unfinished", "no trained average policy exists"));
         }
@@ -613,11 +607,11 @@ impl RiverSolve {
                         ));
                 }
             }
-            self.evaluate_into(
+            self.evaluate_into::<true>(
                 0,
                 p,
                 &other,
-                Some(&mut b),
+                &mut b,
                 &mut v,
                 &mut scratch,
                 if workers.is_empty() {
@@ -635,15 +629,25 @@ impl RiverSolve {
             }
         }
         self.parallel_scratch = workers;
-        let mut identity = Sha256::new();
+        let pot = self.game.starting_pot() as f64 / self.game.spec.units_per_bb as f64;
+        let target = pot * self.options.target_pot_fraction;
+        let raw_gains: [f64; 2] = std::array::from_fn(|p| br[p] - profile[p]);
+        let gains = raw_gains.map(|v| v.max(0.0));
+        let nash = gains.iter().sum::<f64>();
+        let qualified = nash <= target;
+        // Progress checks still evaluate and validate the complete policy. Only
+        // a snapshot needs to stream all canonical policy bytes through SHA.
+        let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
             3 => FLOP_ALGORITHM,
             4 => TURN_ALGORITHM,
             _ => ALGORITHM,
         };
-        identity.update(self.game.key.as_bytes());
-        identity.update(algorithm.as_bytes());
-        identity.update(self.iterations.to_le_bytes());
+        if let Some(identity) = &mut identity {
+            identity.update(self.game.key.as_bytes());
+            identity.update(algorithm.as_bytes());
+            identity.update(self.iterations.to_le_bytes());
+        }
         let mut policy = vec![
             0.0;
             self.scratch
@@ -672,18 +676,18 @@ impl RiverSolve {
                 }
                 residual = residual.max((row.iter().sum::<f64>() - 1.0).abs());
             }
-            policy_hash::append(&mut identity, policy, &mut policy_bytes);
+            if let Some(identity) = &mut identity {
+                policy_hash::append(identity, policy, &mut policy_bytes);
+            }
         }
-        let pot = self.game.starting_pot() as f64 / self.game.spec.units_per_bb as f64;
         let conservation = (profile.iter().sum::<f64>() - pot).abs();
         let tolerance = 1e-9
             * (1.0
                 + pot
                 + self.game.spec.stacks.iter().sum::<u64>() as f64
                     / self.game.spec.units_per_bb as f64);
-        let gains = std::array::from_fn(|p| br[p] - profile[p]);
         if profile.iter().chain(&br).any(|v| !v.is_finite())
-            || gains.iter().any(|v| *v < -tolerance)
+            || raw_gains.iter().any(|v| *v < -tolerance)
             || conservation > tolerance
             || residual > 1e-12
         {
@@ -692,9 +696,23 @@ impl RiverSolve {
                 "frozen-policy response or payoff consistency failed",
             ));
         }
-        let gains = gains.map(|v| v.max(0.0));
-        let nash = gains.iter().sum::<f64>();
-        let target = pot * self.options.target_pot_fraction;
+        let quality = Quality {
+            profile_value_bb: profile,
+            best_response_value_bb: br,
+            response_gain_bb: gains,
+            nash_conv_bb: nash,
+            exploitability_bb: nash / 2.0,
+            starting_pot_bb: pot,
+            requested_target_bb: target,
+            requested_pot_fraction: self.options.target_pot_fraction,
+            attained_pot_fraction: nash / pot,
+            probability_residual: residual,
+            conservation_residual_bb: conservation,
+            qualified,
+        };
+        let Some(identity) = identity else {
+            return Ok(Err(quality));
+        };
         let snapshot = Snapshot {
             schema_version: 1,
             algorithm,
@@ -709,26 +727,13 @@ impl RiverSolve {
             combo_action_cells: self.average.len(),
             estimated_peak_bytes: self.estimate,
             ev_basis: "incremental-from-study-root",
-            quality: Quality {
-                profile_value_bb: profile,
-                best_response_value_bb: br,
-                response_gain_bb: gains,
-                nash_conv_bb: nash,
-                exploitability_bb: nash / 2.0,
-                starting_pot_bb: pot,
-                requested_target_bb: target,
-                requested_pot_fraction: self.options.target_pot_fraction,
-                attained_pot_fraction: nash / pot,
-                probability_residual: residual,
-                conservation_residual_bb: conservation,
-                qualified: nash <= target,
-            },
+            quality,
         };
         if snapshot.quality.qualified {
             self.profile_action_values = captured_values;
         }
         self.snapshot = Some(snapshot.clone());
-        Ok(snapshot)
+        Ok(Ok(snapshot))
     }
     pub fn snapshot(&self) -> Option<&Snapshot> {
         self.snapshot.as_ref()
@@ -747,6 +752,26 @@ impl RiverSolve {
         )
     }
 }
+fn action_probabilities(
+    policy: &[f64],
+    actions: usize,
+    action: usize,
+) -> impl Iterator<Item = f64> + '_ {
+    policy[action..].iter().step_by(actions).copied()
+}
+
+fn mask_reach(reach: &[f64], valid: &[bool], out: &mut [f64]) {
+    for (next, (&weight, &legal)) in out.iter_mut().zip(reach.iter().zip(valid)) {
+        *next = if legal { weight } else { 0.0 };
+    }
+}
+
+fn accumulate(value: &mut [f64], child: &[f64]) {
+    for (value, &child) in value.iter_mut().zip(child) {
+        *value += child;
+    }
+}
+
 fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
     for r in regrets {
         *r *= if *r >= 0.0 { positive } else { 0.5 };
@@ -758,6 +783,43 @@ fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "wasm")]
+    #[test]
+    fn checkpoint_reports_exact_quality_and_only_freezes_qualified_strategies() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.stacks = [1_000, 1_000];
+        let mut solve = RiverSolve::new(spec, SolveOptions::default()).unwrap();
+        solve.step(1).unwrap();
+        let progress = solve.checkpoint().unwrap().unwrap_err();
+        assert!(!progress.qualified);
+        assert!(solve.snapshot().is_none());
+        let full = solve.check().unwrap();
+        assert_eq!(
+            serde_json::to_string(&progress).unwrap(),
+            serde_json::to_string(&full.quality).unwrap()
+        );
+
+        let snapshot = (0..8)
+            .find_map(|_| {
+                solve.step(64).unwrap();
+                solve.checkpoint().unwrap().ok()
+            })
+            .expect("short river fixture must qualify");
+        let view = solve.view(&snapshot.strategy_key, &[]).unwrap();
+        let full = solve.check().unwrap();
+        assert_eq!(
+            serde_json::to_string(&snapshot).unwrap(),
+            serde_json::to_string(&full).unwrap()
+        );
+        assert_eq!(
+            serde_json::to_string(&view).unwrap(),
+            serde_json::to_string(&solve.view(&full.strategy_key, &[]).unwrap()).unwrap()
+        );
+    }
+
     #[test]
     fn qualification_reuses_exact_root_profile_values_and_invalidates_them_on_training() {
         let data: serde_json::Value =
@@ -1054,7 +1116,7 @@ mod tests {
                 .collect();
         }
         let mut baseline = None;
-        for threads in [1, 3, 7] {
+        for threads in [1, 3, 7, 9] {
             let pool = rayon::ThreadPoolBuilder::new()
                 .num_threads(threads)
                 .build()

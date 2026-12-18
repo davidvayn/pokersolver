@@ -1,4 +1,4 @@
-import type { CoreAction, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import type { CoreAction, PostflopGameSpec, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
@@ -18,7 +18,7 @@ export function validateRuntime(value: unknown): asserts value is RiverRuntime {
   requireData(object(value), 'missing runtime');
   const r = value as RiverRuntime;
   requireData(finite(r.elapsedMs) && r.elapsedMs >= 0 && integer(r.allocatorPeakBytes) && integer(r.wasmMemoryBytes), 'runtime counters');
-  if (r.computeThreads !== undefined) requireData([1,4,8].includes(r.computeThreads), 'compute lanes');
+  if (r.computeThreads !== undefined) requireData([1,4,8,10].includes(r.computeThreads), 'compute lanes');
   if (r.phases !== undefined) requireData(object(r.phases) && ['assetInitializationMs','preparationMs','trainingMs','qualificationMs','firstViewMs'].every(k => {
     const v = r.phases![k as keyof typeof r.phases]; return finite(v) && v >= 0;
   }), 'phase timings');
@@ -29,7 +29,19 @@ export function validateSnapshot(value: unknown, game: PostflopGameSpec, options
   requireData(typeof s.algorithm === 'string' && s.algorithm.length > 0 && typeof s.layout === 'string', 'algorithm/layout');
   requireData([s.iterations,s.nodes,s.geometryNodes,s.boardContexts,s.boardKernels,s.comboActionCells,s.estimatedPeakBytes].every(integer) && s.iterations > 0 && s.nodes > 0, 'snapshot counters');
   requireData(s.estimatedPeakBytes <= options.memoryBudgetBytes && s.iterations <= 10_000_000, 'declared resource limits');
-  requireData(object(s.quality), 'missing quality'); const q = s.quality;
+  validateQuality(s.quality, game, options, qualified);
+}
+
+export function validateCheckpoint(value: unknown, game: PostflopGameSpec, options: RiverOptions): asserts value is RiverCheckpoint {
+  requireData(object(value), 'missing checkpoint');
+  const c = value as RiverCheckpoint;
+  requireData(isKey(c.gameKey) && integer(c.iterations) && c.iterations > 0 && c.iterations <= 10_000_000, 'checkpoint identity');
+  validateQuality(c.quality, game, options, false);
+  requireData(!c.quality.qualified && !('strategyKey' in c), 'unexpected intermediate strategy');
+}
+
+function validateQuality(q: RiverSnapshot['quality'], game: PostflopGameSpec, options: RiverOptions, qualified: boolean) {
+  requireData(object(q), 'missing quality');
   requireData(pair(q.profileValueBb, finite) && pair(q.bestResponseValueBb, finite) && pair(q.responseGainBb, v => finite(v) && v >= 0), 'response values');
   requireData([q.nashConvBb,q.exploitabilityBb,q.startingPotBb,q.requestedTargetBb,q.requestedPotFraction,q.attainedPotFraction,q.probabilityResidual,q.conservationResidualBb].every(v => finite(v) && v >= 0), 'quality values');
   const pot = (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1]) / game.unitsPerBb;

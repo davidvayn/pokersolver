@@ -1,6 +1,6 @@
 import * as portable from './pkg/postflop_core.js';
 import { chooseSolverPlan, decodeSolverPlan } from './backend';
-import type { CoreReply, CoreRequest, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
+import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 import { shouldCheckPolicy } from './quality';
@@ -10,7 +10,7 @@ import type { PreviewRequest, PreviewReply } from './preview';
 // replacement or unmount, including during synchronous WASM preparation/checks.
 let engine: Pick<typeof portable, 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'> = portable;
 let session: InstanceType<typeof portable.RiverSession> | null = null;
-let computeThreads: 1 | 4 | 8 = 1;
+let computeThreads: 1 | 4 | 8 | 10 = 1;
 let largeTree = false;
 let jobId = 0;
 let gameKey: string | null = null;
@@ -39,9 +39,9 @@ function advance() {
     // Short early checks, then bounded evaluation intervals. No wall
     // clock deadline discards the solve or silently changes its target.
     const checking = shouldCheckPolicy(iteration, largeTree);
-    let snapshot: RiverSnapshot | null = null;
-    if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.check()); phases.qualificationMs += performance.now() - mark; }
-    if (snapshot?.quality.qualified) {
+    let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
+    if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
+    if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
       strategyKey = snapshot.strategyKey;
       views = new FrozenViews(gameKey!, strategyKey, (key,path) => session!.view(key,path), viewQuota);
       mark = performance.now(); const view = views.read(strategyKey, []); phases.firstViewMs = performance.now() - mark;
@@ -82,10 +82,12 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     phases.assetInitializationMs = performance.now() - mark;
     const encoded = JSON.stringify({ game: request.game, options: request.options });
     mark = performance.now();
-    const shared = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
-      && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]));
+    const threadedSupport = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
+      && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]))
+      // Only the threaded module uses SIMD. Check i8x16.splat before importing it.
+      && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11]));
     const plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
-      request.game.board.length, shared, self.navigator.hardwareConcurrency);
+      request.game.board.length, threadedSupport, self.navigator.hardwareConcurrency);
     if (request.kind === 'preview') {
       // No thread pool or policy allocation. A solve always runs its own check.
       const inspect: CoreRequest = { schemaVersion: 1, op: 'inspect', game: request.game };

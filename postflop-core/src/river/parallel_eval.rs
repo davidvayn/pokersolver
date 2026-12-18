@@ -1,33 +1,22 @@
 //! Exact information-set evaluation: split only public chance branches, then
 //! reduce in their original order. Each worker owns its bounded scratch pool.
-use super::{scratch::ParallelFrame, RiverSolve};
+use super::{mask_reach, scratch::ParallelFrame, RiverSolve};
 
 impl RiverSolve {
-    pub(super) fn evaluate_chance(
+    pub(super) fn evaluate_chance<const CERTIFYING: bool>(
         &self,
         id: usize,
         p: usize,
-        opponent: &[f64],
+        weighted: &[f64],
         values: &mut [f64],
-        responses: Option<&mut [f64]>,
+        responses: &mut [f64],
         workers: &mut [ParallelFrame],
         tail_depth: usize,
     ) {
         let children = &self.nodes[id].children;
         let width = self.game.spec.ranges[p].len();
         let lanes = workers.len();
-        let chance = (48 - self.nodes[id].state.board.len()) as f64;
-        // A scratch response slice is available even for profile-only calls;
-        // the flag controls whether it is read or recursively populated.
-        let certifying = responses.is_some();
-        let mut unused = Vec::new();
-        let responses = match responses {
-            Some(v) => v,
-            None => {
-                unused.resize(values.len(), 0.0);
-                &mut unused
-            }
-        };
+        let response_width = if CERTIFYING { width } else { 0 };
         rayon::in_place_scope(|scope| {
             let mut start = 0;
             let mut output = values;
@@ -38,28 +27,23 @@ impl RiverSolve {
                 start = stop;
                 let (values, rest) = output.split_at_mut(children.len() * width);
                 output = rest;
-                let (responses, rest) = response_output.split_at_mut(children.len() * width);
+                let (responses, rest) =
+                    response_output.split_at_mut(children.len() * response_width);
                 response_output = rest;
                 let mut run = move || {
+                    let mut responses = &mut *responses;
                     let depth = worker.evaluation.len() - tail_depth;
-                    for ((&child, value), response) in children
-                        .iter()
-                        .zip(values.chunks_mut(width))
-                        .zip(responses.chunks_mut(width))
-                    {
+                    let reach = &mut worker.other[..weighted.len()];
+                    for (&child, value) in children.iter().zip(values.chunks_exact_mut(width)) {
+                        let (response, rest) = responses.split_at_mut(response_width);
+                        responses = rest;
                         let kernel = self.kernel(self.nodes[child].context);
-                        for (h, w) in opponent.iter().enumerate() {
-                            worker.other[h] = if kernel.valid[1 - p][h] {
-                                w / chance
-                            } else {
-                                0.0
-                            };
-                        }
-                        self.evaluate_into(
+                        mask_reach(weighted, &kernel.valid[1 - p], reach);
+                        self.evaluate_into::<CERTIFYING>(
                             child,
                             p,
-                            &worker.other[..opponent.len()],
-                            if certifying { Some(response) } else { None },
+                            reach,
+                            response,
                             value,
                             &mut worker.evaluation[depth..],
                             None,

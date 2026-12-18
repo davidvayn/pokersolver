@@ -19,6 +19,31 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     f.send({kind:'complete',snapshot:testSnapshot(testGame(),options),view:testView(),runtime:testRuntime});
     expect(f.events.at(-1)?.kind).toBe('complete');f.client.dispose();
   });
+  it('validates intermediate quality without allowing an unqualified strategy to be served', () => {
+    const { quality } = testSnapshot();
+    const pot = quality.startingPotBb;
+    const checkpoint = {
+      gameKey: testKey, iterations: 8,
+      quality: { ...quality, qualified: false, nashConvBb: 0.2, exploitabilityBb: 0.1,
+        attainedPotFraction: 0.2 / pot, responseGainBb: [0.1, 0.1],
+        bestResponseValueBb: quality.profileValueBb.map(v => v + 0.1) },
+    };
+    const progress = { kind: 'progress', iterations: 8, snapshot: checkpoint, runtime: testRuntime };
+    const f = setup();
+    f.start();
+    f.send(progress);
+    expect(f.events.at(-1)?.kind).toBe('progress');
+    expect(() => f.client.view([])).toThrow();
+    f.complete();
+    expect(f.events.at(-1)?.kind).toBe('complete');
+    for (const patch of [{ gameKey: 'f'.repeat(64) }, { iterations: 7 }, { strategyKey: testKey },
+      { quality }, { quality: { ...checkpoint.quality, requestedPotFraction: 0.02 } }]) {
+      f.start();
+      f.send({ ...progress, snapshot: { ...checkpoint, ...patch } });
+      expect(f.events.at(-1)?.kind).toBe('error');
+    }
+    f.client.dispose();
+  });
   it('warns without cancelling or relaxing the requested target',()=>{
     vi.useFakeTimers();const f=setup();f.start();vi.advanceTimersByTime(10001);
     expect(f.events.at(-1)?.kind).toBe('overrun');expect(f.ports[0].terminate).not.toHaveBeenCalled();

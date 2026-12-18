@@ -168,6 +168,11 @@ both requested and attained error; qualification at 2% is not qualification at
 
 `lib/postflop/types.ts` versions start/progress/completion/view/error messages.
 The client rejects stale jobs, changed game/strategy keys and out-of-order views.
+The worker's `checkpoint()` reports the game, update count and full quality
+for policies still above target. Only a qualified checkpoint produces a
+strategy key and allows views. Direct `check()` retains its full snapshot
+contract, including the strategy key for offline comparison of misses.
+
 Cancel/replacement/unmount destroy the actual worker/WASM instance. The main-thread
 ten-second warning continues solving at unchanged quality; it is not a deadline.
 Construction, checks and each bounded update remain interruptible by termination.
@@ -250,7 +255,7 @@ Shared exact private support and session-local board-set strength/blocker kernel
 remove redundant storage/evaluation without changing the game. No suit symmetry,
 hand bucketing, f64 quantization or policy-state merging is applied.
 
-Implementation-specific `postflop_solver_plan(json, 0|4|8)` preflight includes
+Implementation-specific `postflop_solver_plan(json, 0|4|8|10)` preflight includes
 all retained root rows across ordered arrivals (including subsequently blocked
 rows), exact node capacity, shared geometry,
 public metadata, exact board kernels and scratch before allocating strategy
@@ -259,7 +264,7 @@ Optional bounded chance-branch execution shares immutable data and splits only
 disjoint policy slices; original child-order summation preserves exact keys and
 response results. Extra per-lane scratch is included in the chosen plan. Browser
 feature/budget checks retain serial execution when the pool is ineligible;
-asset/init failures remain errors. Runtime `computeThreads` is 1, 4 or 8.
+asset/init failures remain errors. Runtime `computeThreads` is 1, 4, 8 or 10.
 See [build and execution details](../../postflop-core/README.md#exact-bounded-execution-backends).
 Snapshot diagnostics distinguish `nodes`, `geometryNodes`, ordered
 `boardContexts` and cached `boardKernels`. Native/worker phase timers distinguish

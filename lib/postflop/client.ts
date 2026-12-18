@@ -1,5 +1,5 @@
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
-import { isKey, requireData, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
+import { isKey, requireData, validateCheckpoint, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
@@ -46,7 +46,7 @@ export class RiverClient {
             requireData(Number.isSafeInteger(message.iterations) && message.iterations >= this.lastIteration && message.iterations <= 10_000_000, 'iteration count');
             this.lastIteration = message.iterations;
             validateRuntime(message.runtime);
-            if (message.snapshot !== null) { validateSnapshot(message.snapshot, game, options); requireData(message.snapshot.gameKey === this.key && message.snapshot.iterations === message.iterations, 'progress identity'); }
+            if (message.snapshot !== null) { validateCheckpoint(message.snapshot, game, options); requireData(message.snapshot.gameKey === this.key && message.snapshot.iterations === message.iterations, 'progress identity'); }
           } else if (message.kind === 'complete') {
             validateSnapshot(message.snapshot, game, options, true); validateRuntime(message.runtime);
             requireData(message.snapshot.gameKey === this.key, 'snapshot game');

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const nightly = 'nightly-2025-11-15'; // Version tested by upstream wasm-bindgen-rayon.
 const flags = [
-  '-C target-feature=+atomics,+bulk-memory', '-C link-arg=--shared-memory',
+  '-C target-feature=+atomics,+bulk-memory,+simd128', '-C link-arg=--shared-memory',
   '-C link-arg=--max-memory=4294967296', '-C link-arg=--import-memory',
   ...['__wasm_init_tls','__tls_size','__tls_align','__tls_base'].map(name => `-C link-arg=--export=${name}`),
 ].join(' ');

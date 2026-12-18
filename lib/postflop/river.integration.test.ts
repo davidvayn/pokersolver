@@ -176,7 +176,16 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.020001, memoryBudgetBytes: 536870912 } }))).toThrow();
     expect(() => new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 0.005, memoryBudgetBytes: 16777216 } }))).toThrow();
     const unfinished = new wasm.RiverSession(JSON.stringify({ game, options: { targetPotFraction: 1e-15, memoryBudgetBytes: 536870912 } }));
-    try { expect(() => unfinished.check()).toThrow(); unfinished.step(1); const s: RiverSnapshot = JSON.parse(unfinished.check()); expect(s.quality.qualified).toBe(false); expect(() => unfinished.view(s.strategyKey, '[]')).toThrow(); } finally { unfinished.free(); }
+    try {
+      expect(() => unfinished.checkpoint()).toThrow();
+      expect(() => unfinished.check()).toThrow();
+      unfinished.step(1);
+      const intermediate = JSON.parse(unfinished.checkpoint());
+      const s: RiverSnapshot = JSON.parse(unfinished.check());
+      expect(s.quality.qualified).toBe(false);
+      expect(intermediate).toEqual({ gameKey: s.gameKey, iterations: s.iterations, quality: s.quality });
+      expect(() => unfinished.view(s.strategyKey, '[]')).toThrow();
+    } finally { unfinished.free(); }
   });
 
   it('independently audits an open three-street game and keeps betting after a non-all-in call', () => {
