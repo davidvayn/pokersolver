@@ -27,6 +27,7 @@ pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
 pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
+pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_RUNOUT_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-runout-f64-v1";
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -36,8 +37,20 @@ pub enum TrainingSchedule {
     Classic,
     WideFlop,
     WideFlopRunout,
+    WideFlopDense,
 }
 impl TrainingSchedule {
+    // The original runout schedule walked chance above 32. Its reduction
+    // order is part of previously recorded strategy keys.
+    fn uses_tables(self, game: &ValidatedGame) -> bool {
+        let limit = match self {
+            Self::WideFlopRunout => 32,
+            Self::WideFlopDense => runout::MAX_WIDTH,
+            _ => return false,
+        };
+        game.spec.ranges.iter().all(|r| r.len() <= limit)
+    }
+
     fn is_weighted(self) -> bool {
         self != Self::Classic
     }
@@ -180,7 +193,7 @@ impl RiverSolve {
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
         let mut estimate = layout::peak(&game, &census, workers)?;
-        if schedule == TrainingSchedule::WideFlopRunout {
+        if schedule.uses_tables(&game) {
             let widths = game.spec.ranges.each_ref().map(Vec::len);
             estimate = runout::peak(widths, census.tree_nodes)
                 .and_then(|extra| estimate.checked_add(extra))
@@ -256,7 +269,7 @@ impl RiverSolve {
                 })
             })
             .collect();
-        let training_runouts = if schedule == TrainingSchedule::WideFlopRunout {
+        let training_runouts = if schedule.uses_tables(&game) {
             runout::Runouts::compile(&game, &nodes, &boards, &hands, &context_kernel)
         } else {
             None
@@ -391,7 +404,10 @@ impl RiverSolve {
             // transient opening strategies. Retain more positive regret once
             // the wager responses have settled. Use identical f64 operations
             // across platforms, without a fractional variable exponent.
-            let power = if self.schedule == TrainingSchedule::WideFlopRunout {
+            let power = if matches!(
+                self.schedule,
+                TrainingSchedule::WideFlopRunout | TrainingSchedule::WideFlopDense
+            ) {
                 let scaled = t / 16.0;
                 t * (1.0 + scaled * scaled)
             } else {
@@ -724,6 +740,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopDense => WIDE_FLOP_DENSE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopRunout => WIDE_FLOP_RUNOUT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlop => WIDE_FLOP_ALGORITHM,
             3 => FLOP_ALGORITHM,

@@ -18,6 +18,8 @@
 
 ## Evidence and formats
 
+- [64- and 128-hand DCFR measurements](solver/dcfr-wide-2026-12-19.md)
+  compares fresh browser workers, memory budgets and exact qualification.
 - [Dense traversal and all-in runouts](solver/dcfr-runouts-2026-12-19.md)
   records 32-hand browser timings, best responses, memory and replay checks.
 - [Batched showdowns and weighted flop training](solver/batched-showdowns-2026-12-18.md)

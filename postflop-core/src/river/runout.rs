@@ -3,7 +3,8 @@ use super::{kernel::Hands, tree::Node};
 use crate::{game::ValidatedGame, payoff, rules::Phase};
 use std::collections::HashMap;
 
-const MAX_WIDTH: usize = 32;
+pub(super) const MAX_WIDTH: usize = 128;
+const SMALL_WIDTH: usize = 32;
 const MAX_KERNELS: usize = 50;
 const NO_KERNEL: u8 = u8::MAX;
 const FLOP_SLOT: usize = 52;
@@ -29,10 +30,50 @@ pub(super) fn peak(widths: [usize; 2], tree_nodes: u64) -> Option<u64> {
     if widths.iter().any(|&width| width > MAX_WIDTH) {
         return Some(0);
     }
-    let bytes_per_pair = SLOT_COUNT * size_of::<Outcomes>() + MAX_KERNELS * 2 * size_of::<f64>();
-    // The node index stores one byte per node. Payoff keys, map gaps, and
-    // container allocations also fit in the fixed allowance.
+    let mut bytes_per_pair =
+        SLOT_COUNT * size_of::<Outcomes>() + MAX_KERNELS * 2 * size_of::<f64>();
+    if widths.iter().any(|&width| width > SMALL_WIDTH) {
+        bytes_per_pair += size_of::<bool>();
+    }
+    // The node index stores one byte per node. Payoff keys, map gaps, the
+    // bounded lists of river kernel IDs and small-width compatibility flags
+    // fit in the fixed allowance on both native and WASM.
     tree_nodes.checked_add((widths[0] * widths[1] * bytes_per_pair + 32 * 1024) as u64)
+}
+
+fn count_turn(
+    counts: &mut [Outcomes],
+    rivers: &[u16],
+    hands: &[Hands],
+    compatible: &[bool],
+    width: usize,
+) {
+    let mut live = [(0, 0); MAX_WIDTH];
+    for &id in rivers {
+        let river = &hands[usize::from(id)];
+        let mut len = 0;
+        for j in 0..width {
+            if let Some(rank) = river.rank_if_valid(1, j) {
+                live[len] = (j, rank);
+                len += 1;
+            }
+        }
+        for (i, (row, compatible)) in counts
+            .chunks_exact_mut(width)
+            .zip(compatible.chunks_exact(width))
+            .enumerate()
+        {
+            let Some(a) = river.rank_if_valid(0, i) else {
+                continue;
+            };
+            for &(j, b) in &live[..len] {
+                if compatible[j] {
+                    let outcome = usize::from(a >= b) + usize::from(a > b);
+                    row[j][outcome] += 1;
+                }
+            }
+        }
+    }
 }
 
 impl Runouts {
@@ -102,32 +143,37 @@ impl Runouts {
             .iter()
             .flat_map(|a| support.combos[1].iter().map(move |&b| !a.overlaps(b)))
             .collect();
-        let mut counts = vec![[0; 3]; SLOT_COUNT * pair_count];
+        let mut rivers: [Vec<u16>; FLOP_SLOT] = std::array::from_fn(|_| Vec::with_capacity(48));
         for (context, board) in boards.iter().enumerate().filter(|(_, b)| b.len() == 5) {
-            // The ordered context table has both a->b and b->a. Each goes
-            // into its own turn slot and contributes once to the flop.
-            let turn_slot = board[3] as usize * pair_count;
-            let flop_slot = FLOP_SLOT * pair_count;
-            let river = &hands[context_kernel[context]];
-            for i in 0..width0 {
-                let Some(a) = river.rank_if_valid(0, i) else {
-                    continue;
-                };
-                for j in 0..width1 {
-                    let pair = i * width1 + j;
-                    if !pairs[pair] {
-                        continue;
+            rivers[board[3] as usize].push(u16::try_from(context_kernel[context]).ok()?);
+        }
+        let mut counts = vec![[0; 3]; SLOT_COUNT * pair_count];
+        let (turns, flop) = counts.split_at_mut(FLOP_SLOT * pair_count);
+        let parallel = cfg!(feature = "parallel")
+            && pair_count > SMALL_WIDTH * SMALL_WIDTH
+            && super::layout::workers() > 0;
+        #[cfg(feature = "parallel")]
+        if parallel {
+            use rayon::prelude::*;
+            turns
+                .par_chunks_exact_mut(pair_count)
+                .zip(rivers.par_iter())
+                .for_each(|(slot, rivers)| count_turn(slot, rivers, hands, &pairs, width1));
+        }
+        if !parallel {
+            for (slot, rivers) in turns.chunks_exact_mut(pair_count).zip(&rivers) {
+                count_turn(slot, rivers, hands, &pairs, width1);
+            }
+        }
+        // An ordered runout contributes once to its turn and once to the
+        // flop. Summing integer counts preserves both directions of each
+        // final board and makes independent turn slots safe to count in parallel.
+        if keys.iter().any(|key| boards[key.context].len() == 3) {
+            for turn in turns.chunks_exact(pair_count) {
+                for (total, &outcomes) in flop.iter_mut().zip(turn) {
+                    for k in 0..3 {
+                        total[k] += outcomes[k];
                     }
-                    let Some(b) = river.rank_if_valid(1, j) else {
-                        continue;
-                    };
-                    let outcome = match a.cmp(&b) {
-                        std::cmp::Ordering::Less => 0,
-                        std::cmp::Ordering::Equal => 1,
-                        std::cmp::Ordering::Greater => 2,
-                    };
-                    counts[turn_slot + pair][outcome] += 1;
-                    counts[flop_slot + pair][outcome] += 1;
                 }
             }
         }
@@ -183,24 +229,45 @@ impl Runouts {
         if index == NO_KERNEL {
             return false;
         }
+        let (reach, tail) = opponent.as_chunks::<4>();
+        let mut live = [0; MAX_WIDTH / 4];
+        let mut len = 0;
+        if opponent.len() > SMALL_WIDTH {
+            for (j, mass) in reach.iter().enumerate() {
+                if mass.iter().any(|&w| w != 0.0) {
+                    live[len] = j;
+                    len += 1;
+                }
+            }
+        }
+        let sparse = opponent.len() > SMALL_WIDTH && len < reach.len() / 2;
         for (value, weights) in out
             .iter_mut()
             .zip(self.matrices[index as usize][p].chunks_exact(opponent.len()))
         {
-            let weights = weights.as_chunks::<4>();
-            let reach = opponent.as_chunks::<4>();
+            let (weights, trailing) = weights.as_chunks::<4>();
             // Four independent accumulators bound the dependency chain and
-            // allow vectorization on the typical 32-combo row.
+            // allow vectorization. Adding a zero product to an accumulator
+            // starting at +0.0 leaves its bits unchanged.
             let mut accum = [0.0; 4];
-            for (weight, mass) in weights.0.iter().zip(reach.0) {
-                for k in 0..4 {
-                    accum[k] += weight[k] * mass[k];
+            if sparse {
+                for &j in &live[..len] {
+                    let weight = &weights[j];
+                    let mass = &reach[j];
+                    for k in 0..4 {
+                        accum[k] += weight[k] * mass[k];
+                    }
+                }
+            } else {
+                for (weight, mass) in weights.iter().zip(reach) {
+                    for k in 0..4 {
+                        accum[k] += weight[k] * mass[k];
+                    }
                 }
             }
-            *value = weights
-                .1
+            *value = trailing
                 .iter()
-                .zip(reach.1)
+                .zip(tail)
                 .fold(accum.into_iter().sum(), |sum, (weight, mass)| {
                     sum + weight * mass
                 });
@@ -213,7 +280,7 @@ impl Runouts {
 mod tests {
     use super::*;
     use crate::{
-        cards::Combo,
+        cards::{all_combos, Combo},
         game::ComboWeight,
         river::{RiverSolve, SolveOptions, TrainingSchedule},
         rules::Size,
@@ -243,8 +310,7 @@ mod tests {
         out
     }
 
-    #[test]
-    fn ordered_runout_matrices_match_original_scalar_chance_walk() {
+    fn test_game() -> crate::GameSpec {
         let fixtures: serde_json::Value =
             serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
         let mut spec: crate::GameSpec =
@@ -257,6 +323,12 @@ mod tests {
             street.bets = [vec![Size::To { chips: 1000 }], vec![]];
             street.raises = [vec![], vec![]];
         }
+        spec
+    }
+
+    #[test]
+    fn ordered_runout_matrices_match_original_scalar_chance_walk() {
+        let mut spec = test_game();
         let make_range = |pairs: &[(u8, u8)]| {
             pairs
                 .iter()
@@ -303,5 +375,63 @@ mod tests {
             }
         }
         assert!(checked_streets.into_iter().all(|count| count > 0));
+    }
+
+    #[test]
+    fn wide_asymmetric_runouts_match_the_original_walk_with_dense_and_sparse_reach() {
+        let mut spec = test_game();
+        for street in &mut spec.betting.streets {
+            street.bets = [vec![], vec![]];
+        }
+        let combos: Vec<_> = all_combos()
+            .into_iter()
+            .filter(|c| c.cards().iter().all(|card| !spec.board.contains(card)))
+            .collect();
+        spec.ranges = std::array::from_fn(|p| {
+            (0..[64, MAX_WIDTH][p])
+                .map(|i| ComboWeight {
+                    combo_key: combos[((i + p * 17) * 313) % combos.len()].key() as u16,
+                    weight: 1.0 + (i % 7) as f64,
+                })
+                .collect()
+        });
+        let solver = RiverSolve::with_schedule(
+            spec,
+            SolveOptions::default(),
+            TrainingSchedule::WideFlopDense,
+        )
+        .unwrap();
+        let runouts = solver.training_runouts.as_ref().unwrap();
+        for prefix in [3, 4] {
+            let (id, _) = runouts
+                .nodes
+                .iter()
+                .enumerate()
+                .find(|&(id, &matrix)| {
+                    matrix != NO_KERNEL && solver.nodes[id].state.board.len() == prefix
+                })
+                .unwrap();
+            for p in 0..2 {
+                let own = solver.game.spec.ranges[p].len();
+                let other = solver.game.spec.ranges[1 - p].len();
+                for sparse in [false, true] {
+                    let reach: Vec<_> = (0..other)
+                        .map(|j| {
+                            if !sparse || j % 29 == 0 {
+                                (j % 7 + 1) as f64 / other as f64
+                            } else {
+                                -0.0
+                            }
+                        })
+                        .collect();
+                    let expected = original_walk(&solver, id, p, &reach);
+                    let mut actual = vec![0.0; own];
+                    assert!(runouts.values(id, p, &reach, &mut actual));
+                    for (a, b) in actual.into_iter().zip(expected) {
+                        assert!((a - b).abs() < 2e-11, "{prefix} {p} {sparse} {a} {b}");
+                    }
+                }
+            }
+        }
     }
 }

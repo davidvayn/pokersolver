@@ -12,7 +12,7 @@ import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView } from './ty
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
 interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
 interface Dump { game: PostflopGameSpec; snapshot: RiverSnapshot; nodes: AuditNode[] }
-function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout') {
+function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense') {
   const result = spawnSync('postflop-core/target/release/river', [], { input: JSON.stringify({ game, iterations, dump, trainingSchedule }), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 120_000 });
   if (result.error) throw result.error;
   expect(result.status, result.stderr).toBe(0);
@@ -83,6 +83,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
   });
   it.each([
     ['wide-flop', 'exact-flop-turn-river-weighted-dcfr-f64-v1'],
+    ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
   ] as const)('versions %s independently and preserves full flop evaluation and replay', (schedule, algorithm) => {
     const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
@@ -109,7 +110,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     }
     const classic = run();
     expect(run('classic')).toEqual(classic);
-    if (schedule === 'wide-flop-runout') {
+    if (schedule !== 'wide-flop') {
       const previous = run('wide-flop');
       expect(weighted.estimatedPeakBytes).toBeGreaterThan(previous.estimatedPeakBytes);
       expect(weighted.strategyKey).not.toBe(previous.strategyKey);

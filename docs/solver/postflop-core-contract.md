@@ -267,15 +267,25 @@ chance walk handles uncached histories, wider inputs, and any inability
 to verify all runout counts. The frozen best-response evaluator never
 uses these tables.
 
+The flop-only `"wide-flop-dense"` variant uses algorithm
+`exact-flop-turn-river-weighted-dcfr-dense-f64-v1`. It extends the same
+discounts and conditional all-in tables through 128 hands per seat. Wider
+inputs still use the original chance walk. The previous runout algorithm
+retains its 32-hand cap, including when explicitly replayed on larger games.
+Integer turn-outcome counts may be computed in parallel. The four-lane
+matrix reduction may omit blocks of four exact zero reaches.
+
 The browser selects weighted training for all-in-enabled flops with at
 least 16 live combos per side and both stacks at least ten times the
-current pot. If both widths are at most 32 and the runout plan fits at
-the original lane count, it chooses the new variant. Otherwise it keeps
-`"wide-flop"`. Both preview and start perform the same preflight. The
-runout variant checks after 64 updates and waits another 64 after a miss,
+current pot. It tries `"wide-flop-runout"` through 32 and `"wide-flop-dense"`
+at 33–128, using the larger live range. Above 128, or if the projected
+tables do not fit at the original lane count, it keeps `"wide-flop"`.
+Both preview and start perform the same preflight. Each runout variant
+checks after 64 updates and waits another 64 after a miss,
 shortening the interval to 32 when NashConv is at most 1.4 times the
 target and 16 at or below 1.1 times. Only an actual pass serves a policy.
-See [browser measurements and replay](dcfr-runouts-2026-12-19.md).
+See browser measurements and replay for [16–32 hands](dcfr-runouts-2026-12-19.md)
+and [64–128 hands](dcfr-wide-2026-12-19.md).
 
 One average policy covers the complete configured game. Chance integration uses
 **1/45** for the turn and then **1/44** for the river per compatible private deal.

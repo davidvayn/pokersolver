@@ -30,8 +30,8 @@ worker previews the legal opening actions and planned working memory. Editing
 the tree invalidates the strategy. Qualification also retains up to 512 KiB
 of immediate decision action values for the frozen policy. Chance arrivals
 and deeper uncached decisions still use the full view evaluator.
-On eligible deep flops with 16–32 live hands per side, the worker can
-[reuse exact all-in payouts during training](dcfr-runouts-2026-12-19.md).
+On eligible deep flops with 16–128 live hands per side, the worker can
+[reuse exact all-in payouts during training](dcfr-wide-2026-12-19.md).
 It checks the added memory before selecting this versioned schedule and
 keeps the full card-by-card evaluator for qualification and navigation.
 

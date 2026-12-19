@@ -100,8 +100,8 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     const encode = (trainingSchedule: string) =>
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     let sessionInput = wideFlop ? encode('wide-flop') : encoded;
-    if (wideFlop && plan.fits && plan.maximumPrivateRows <= 32) {
-      const candidate = encode('wide-flop-runout');
+    if (wideFlop && plan.fits && plan.maximumPrivateRows <= 128) {
+      const candidate = encode(plan.maximumPrivateRows <= 32 ? 'wide-flop-runout' : 'wide-flop-dense');
       const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
       if (tables.gameKey !== plan.gameKey || tables.memoryBudgetBytes !== plan.memoryBudgetBytes) {
         throw new Error('Runout planning changed the game or budget');

@@ -1,7 +1,9 @@
 //! A river opening with at most two wagers and no raises. All betting after
 //! the two check decisions is a final fold/call pair.
 use super::super::tree::Shape;
-use super::{accumulate, normalize_rows, scratch, update_fixed_rows, ActionReaches, Training};
+use super::{
+    accumulate, fixed_opponent_reaches, normalize_rows, scratch, update_fixed_rows, Training,
+};
 use crate::rules::{Action, Phase, State};
 use std::sync::Arc;
 
@@ -66,21 +68,21 @@ impl Training<'_> {
         let start = n.offset - self.base;
         let rows = start..start + len;
         let factors = self.discount.map(|d| d.at(n));
-        let policy = &mut frame.policy[..len];
-        normalize_rows(
-            &mut self.regrets[rows.clone()],
-            &mut self.average[rows.clone()],
-            policy,
-            actions,
-            if ours { None } else { factors },
-        );
         let (next, rest) = tail.split_first_mut().expect("river block depth");
         let check = n.children[0];
         let check_node = &self.nodes[check];
         if ours {
             let values = &mut frame.children[..actions * width];
             let (checked, wagered) = values.split_at_mut(width);
-            if OPENING {
+            let policy = if OPENING {
+                let policy = &mut frame.policy[..len];
+                normalize_rows(
+                    &mut self.regrets[rows.clone()],
+                    &mut self.average[rows.clone()],
+                    policy,
+                    actions,
+                    None,
+                );
                 // Opposing fold/call responds only to opponent reach. The
                 // check line can return the decision to us, so carry our
                 // check probability there for later averaging.
@@ -90,16 +92,20 @@ impl Training<'_> {
                     _ => first_reach::<3>(own, policy, reach),
                 }
                 self.river_after_check(check, p, reach, opponent, checked, next, rest);
+                &policy[..]
             } else {
+                // Our reach matters only at this node. Read its policy
+                // during the update, after computing the action values.
                 self.terminal_value(check_node, p, opponent, checked, &mut next.masses[..width]);
-            }
+                &[]
+            };
             for (&child, wagered) in n.children[1..].iter().zip(wagered.chunks_exact_mut(width)) {
                 self.final_pair(child, p, own, opponent, wagered, next);
             }
             let regrets = &mut self.regrets[rows.clone()];
             let average = &mut self.average[rows];
             match actions {
-                2 => update_fixed_rows::<2, 4>(
+                2 => update_fixed_rows::<2, 4, OPENING>(
                     own,
                     policy,
                     values,
@@ -109,7 +115,7 @@ impl Training<'_> {
                     &n.regret_weights,
                     factors,
                 ),
-                _ => update_fixed_rows::<3, 6>(
+                _ => update_fixed_rows::<3, 6, OPENING>(
                     own,
                     policy,
                     values,
@@ -121,22 +127,23 @@ impl Training<'_> {
                 ),
             }
         } else {
-            let mut reaches = ActionReaches::new(
-                opponent,
-                policy,
-                actions,
-                [&mut frame.own, &mut frame.other, &mut frame.masses],
-            );
+            let reaches = [
+                &mut frame.own[..opponent.len()],
+                &mut frame.other[..opponent.len()],
+                &mut frame.masses[..opponent.len()],
+            ];
+            let regrets = &mut self.regrets[rows.clone()];
+            let average = &mut self.average[rows];
+            match actions {
+                2 => fixed_opponent_reaches::<2>(opponent, regrets, average, reaches, factors),
+                _ => fixed_opponent_reaches::<3>(opponent, regrets, average, reaches, factors),
+            }
+            let reaches =
+                [&frame.own, &frame.other, &frame.masses].map(|reach| &reach[..opponent.len()]);
             if OPENING {
-                self.river_after_check(check, p, own, reaches.get(0), value, next, rest);
+                self.river_after_check(check, p, own, reaches[0], value, next, rest);
             } else {
-                self.terminal_value(
-                    check_node,
-                    p,
-                    reaches.get(0),
-                    value,
-                    &mut next.masses[..width],
-                );
+                self.terminal_value(check_node, p, reaches[0], value, &mut next.masses[..width]);
             }
             // Preserve the first addition from the general opponent decision.
             for check in value.iter_mut() {
@@ -144,8 +151,7 @@ impl Training<'_> {
             }
             let child_value = &mut frame.children[..width];
             let own_zero = own.iter().all(|&w| w == 0.0);
-            for (a, &child) in n.children.iter().enumerate().skip(1) {
-                let opponent = reaches.get(a);
+            for (&child, &opponent) in n.children[1..].iter().zip(&reaches[1..]) {
                 if own_zero && opponent.iter().all(|&w| w == 0.0) {
                     self.skip_river_child(child, child_value);
                 } else {

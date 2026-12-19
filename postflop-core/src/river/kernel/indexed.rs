@@ -3,6 +3,9 @@
 //! order even for cards shared by many holdings.
 use super::Hands;
 
+const COMPACT: usize = 256;
+const WIDE: usize = 512;
+
 struct Row {
     own: u8,
     same: u8,
@@ -11,55 +14,77 @@ struct Row {
     lower: [u8; 2],
     tied: [u8; 2],
     tie: u8,
+    // The ninth bits of all, lower, tied and tie, in that order.
+    upper: u8,
+}
+
+impl Row {
+    #[inline]
+    fn slot<const SLOTS: usize>(&self, low: u8, bit: usize) -> usize {
+        let high = if SLOTS == WIDE {
+            (usize::from(self.upper) >> bit & 1) << 8
+        } else {
+            0
+        };
+        high | usize::from(low)
+    }
 }
 
 pub(super) struct Indexed {
     rows: Box<[Row]>,
-    sums: Box<[[u8; 2]]>,
-    mass_sums: u8,
+    sums: Box<[u16]>,
+    mass_sums: usize,
     blocked: [u64; 2],
 }
 
 struct Builder {
     width: usize,
-    sums: Vec<[u8; 2]>,
-    previous: [(u8, u8); 256],
+    sums: Vec<(u16, u8)>,
+    previous: [(u8, u16); WIDE],
 }
 impl Builder {
-    fn cards(&mut self, slots: &mut [u8; 52], h: super::Ranked) -> Option<()> {
+    fn cards(&mut self, slots: &mut [u16; 52], h: super::Ranked) -> Option<()> {
         for c in h.combo.cards() {
             let slot = &mut slots[c as usize];
             *slot = self.add(*slot, (h.id() + 1) as u8)?;
         }
         Some(())
     }
-    fn add(&mut self, a: u8, b: u8) -> Option<u8> {
+    fn add(&mut self, a: u16, b: u8) -> Option<u16> {
         if a == 0 {
-            return Some(b);
+            return Some(u16::from(b));
         }
         // Lower and tied sums often repeat a canonical card prefix.
         let (rhs, slot) = self.previous[a as usize];
         if rhs == b {
             return Some(slot);
         }
-        self.sums.push([a, b]);
-        let next = (self.width + self.sums.len()).try_into().ok()?;
-        self.previous[a as usize] = (b, next);
-        Some(next)
+        let next = self.width + self.sums.len() + 1;
+        if next >= WIDE {
+            return None;
+        }
+        self.sums.push((a, b));
+        self.previous[a as usize] = (b, next as u16);
+        Some(next as u16)
     }
 }
 
 impl Indexed {
+    #[inline]
+    pub(super) fn is_wide(&self, width: usize) -> bool {
+        width + self.sums.len() >= COMPACT
+    }
+
     pub(super) fn compile(h: &Hands, p: usize) -> Option<Box<Self>> {
         let q = 1 - p;
         let width = h.combos[q].len();
-        if width > 127 || h.combos[p].len() > 255 || h.narrow[p].is_some() {
+        if width > 128 || h.combos[p].len() > 255 || h.narrow[p].is_some() {
             return None;
         }
         let mut b = Builder {
             width,
             sums: Vec::new(),
-            previous: [(0, 0); 256],
+            previous: [(0, 0); WIDE],
         };
         let mut all = [0; 52];
         let mut blocked = [0; 2];
@@ -73,7 +98,7 @@ impl Indexed {
                 blocked[j / 64] |= 1u64 << (j % 64);
             }
         }
-        let mass_sums = b.sums.len() as u8;
+        let mass_sums = b.sums.len();
         let mut rows = Vec::with_capacity(h.sorted[p].len());
         let mut lower = [0; 52];
         let mut cursor = 0;
@@ -93,28 +118,53 @@ impl Indexed {
             for hand in &h.sorted[p][own..group.own_end as usize] {
                 let i = hand.id();
                 let cards = hand.combo.cards();
+                let all = cards.map(|c| all[c as usize]);
+                let lower = cards.map(|c| lower[c as usize]);
+                let tied = cards.map(|c| tied[c as usize]);
+                let high = |slot: u16, bit| ((slot >> 8) as u8) << bit;
                 rows.push(Row {
                     own: i as u8,
                     same: h.same[p][i].map_or(0, |j| (j + 1) as u8),
-                    all: cards.map(|c| all[c as usize]),
+                    all: all.map(|slot| slot as u8),
                     start: cursor as u8,
-                    lower: cards.map(|c| lower[c as usize]),
-                    tied: cards.map(|c| tied[c as usize]),
-                    tie,
+                    lower: lower.map(|slot| slot as u8),
+                    tied: tied.map(|slot| slot as u8),
+                    tie: tie as u8,
+                    upper: high(all[0], 0)
+                        | high(all[1], 1)
+                        | high(lower[0], 2)
+                        | high(lower[1], 3)
+                        | high(tied[0], 4)
+                        | high(tied[1], 5)
+                        | high(tie, 6),
                 });
             }
             own = group.own_end as usize;
         }
         // The base hand data uses at most 16 of the 32 bytes per row.
         // Each direction may also use part of the board metadata allowance.
-        if size_of::<Self>() + size_of_val(rows.as_slice()) + size_of_val(b.sums.as_slice())
+        if size_of::<Self>() + size_of_val(rows.as_slice()) + b.sums.len() * size_of::<u16>()
             > 16 * h.combos[p].len() + 256
         {
             return None;
         }
+        let wide = width + b.sums.len() >= COMPACT;
+        let sums = b
+            .sums
+            .into_iter()
+            // The right operand is always an original reach slot, numbered
+            // 1–128. Wide steps store it zero-based to fit it in seven bits.
+            .map(|(a, b)| {
+                if wide {
+                    a | (u16::from(b - 1) << 9)
+                } else {
+                    u16::from_le_bytes([a as u8, b])
+                }
+            })
+            .collect();
         Some(Box::new(Self {
             rows: rows.into_boxed_slice(),
-            sums: b.sums.into_boxed_slice(),
+            sums,
             mass_sums,
             blocked,
         }))
@@ -125,6 +175,7 @@ impl Indexed {
         let full = match reach.len() {
             32 => <&[f64; 32]>::try_from(reach).unwrap().iter().sum::<f64>(),
             64 => <&[f64; 64]>::try_from(reach).unwrap().iter().sum::<f64>(),
+            128 => <&[f64; 128]>::try_from(reach).unwrap().iter().sum::<f64>(),
             _ => reach.iter().sum::<f64>(),
         };
         // Chance traversal normally zeros board-blocked hands. In that case
@@ -158,17 +209,34 @@ impl Indexed {
         out: &mut [f64],
         masses: &mut [f64],
     ) {
+        if self.is_wide(reach.len()) {
+            self.fold_impl::<WIDE>(h, p, reach, payoff, out, masses);
+        } else {
+            self.fold_impl::<COMPACT>(h, p, reach, payoff, out, masses);
+        }
+    }
+
+    fn fold_impl<const SLOTS: usize>(
+        &self,
+        h: &Hands,
+        p: usize,
+        reach: &[f64],
+        payoff: f64,
+        out: &mut [f64],
+        masses: &mut [f64],
+    ) {
         masses.fill(0.0);
         let (total, _) = self.totals(&h.valid[1 - p], reach);
         if total == 0.0 {
             return;
         }
-        let mut w = [0.; 256];
-        Self::fill_slots(reach, &self.sums[..self.mass_sums as usize], &mut w);
+        let mut w = [0.; SLOTS];
+        Self::fill_slots(reach, &self.sums[..self.mass_sums], &mut w);
         for row in &self.rows {
             let i = row.own as usize;
             let [a, b] = row.all;
-            let m = total - w[a as usize] - w[b as usize] + w[row.same as usize];
+            let m = total - w[row.slot::<SLOTS>(a, 0)] - w[row.slot::<SLOTS>(b, 1)]
+                + w[row.same as usize];
             masses[i] = if m <= total * 1e-4 {
                 h.direct_mass(p, i, reach)
             } else {
@@ -183,15 +251,37 @@ impl Indexed {
     }
 
     #[inline]
-    fn fill_slots(reach: &[f64], sums: &[[u8; 2]], w: &mut [f64; 256]) {
+    fn fill_slots<const SLOTS: usize>(reach: &[f64], sums: &[u16], w: &mut [f64; SLOTS]) {
         let start = reach.len() + 1;
         w[1..start].copy_from_slice(reach);
-        for (k, &[a, b]) in sums.iter().enumerate() {
-            w[start + k] = w[a as usize] + w[b as usize];
+        for (k, &sum) in sums.iter().enumerate() {
+            let (a, b) = if SLOTS == WIDE {
+                (usize::from(sum) & (WIDE - 1), usize::from(sum >> 9) + 1)
+            } else {
+                let [a, b] = sum.to_le_bytes();
+                (usize::from(a), usize::from(b))
+            };
+            w[start + k] = w[a] + w[b];
         }
     }
 
     pub(super) fn values(
+        &self,
+        h: &Hands,
+        p: usize,
+        reach: &[f64],
+        pay: [f64; 3],
+        out: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        if self.is_wide(reach.len()) {
+            self.values_impl::<WIDE>(h, p, reach, pay, out, masses);
+        } else {
+            self.values_impl::<COMPACT>(h, p, reach, pay, out, masses);
+        }
+    }
+
+    fn values_impl<const SLOTS: usize>(
         &self,
         h: &Hands,
         p: usize,
@@ -205,9 +295,9 @@ impl Indexed {
         if total == 0.0 {
             return;
         }
-        let mut w = [0.; 256];
+        let mut w = [0.; SLOTS];
         Self::fill_slots(reach, &self.sums, &mut w);
-        let mut prefix = [0.0; 128];
+        let mut prefix = [0.0; 129];
         for (k, hand) in h.sorted[q].iter().enumerate() {
             prefix[k + 1] = prefix[k] + w[hand.id() + 1];
         }
@@ -218,10 +308,11 @@ impl Indexed {
         for row in &self.rows {
             let i = row.own as usize;
             let same = w[row.same as usize];
-            let remove = |mass: f64, [a, b]: [u8; 2], same: f64| {
-                (mass - w[a as usize] - w[b as usize] + same).max(0.0)
+            let remove = |mass: f64, [a, b]: [u8; 2], bit, same: f64| {
+                (mass - w[row.slot::<SLOTS>(a, bit)] - w[row.slot::<SLOTS>(b, bit + 1)] + same)
+                    .max(0.0)
             };
-            let mut m = remove(total, row.all, same);
+            let mut m = remove(total, row.all, 0, same);
             if m <= total * 1e-4 {
                 m = h.direct_mass(p, i, reach)
             }
@@ -230,8 +321,9 @@ impl Indexed {
                 h.direct_value(p, i, reach, pay)
             } else {
                 m * pay[0]
-                    + remove(prefix[row.start as usize], row.lower, 0.0) * (pay[2] - pay[0])
-                    + remove(w[row.tie as usize], row.tied, same) * (pay[1] - pay[0])
+                    + remove(prefix[row.start as usize], row.lower, 2, 0.0) * (pay[2] - pay[0])
+                    + remove(w[row.slot::<SLOTS>(row.tie, 6)], row.tied, 4, same)
+                        * (pay[1] - pay[0])
             };
         }
         if masses.iter().all(|&m| m == 0.0) {

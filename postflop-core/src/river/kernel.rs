@@ -224,9 +224,12 @@ mod tests {
             (64, 64),
             (96, 96),
             (128, 33),
+            (128, 128),
+            (129, 129),
             (512, 512),
         ] {
             let support = bench::support(width, other);
+            let mut wide_plan_directions = 0;
             for board in [[48, 37, 22, 3, 15], [48, 37, 22, 49, 50], [0, 4, 8, 12, 16]] {
                 let hands = Hands::new(support.clone(), &board);
                 for p in 0..2 {
@@ -235,8 +238,15 @@ mod tests {
                     if width == 32 {
                         assert!(hands.indexed[p].is_some());
                     }
-                    if n >= 96 && board[0] == 48 {
+                    if n > 128 {
                         assert!(hands.indexed[p].is_none());
+                    }
+                    if n == 128
+                        && hands.indexed[p]
+                            .as_ref()
+                            .is_some_and(|plan| plan.is_wide(n))
+                    {
+                        wide_plan_directions += 1;
                     }
                     let live = hands.sorted[q][0].id();
                     for mode in 0..7 {
@@ -271,6 +281,13 @@ mod tests {
                         }
                     }
                 }
+            }
+            // A 33-row direction has too little row storage to index 128
+            // opposing hands. Exercise that fallback as well as packed rows.
+            if width == 128 && other == 33 {
+                assert_eq!(wide_plan_directions, 0);
+            } else if width == 128 {
+                assert!(wide_plan_directions > 0, "width={width}/{other}");
             }
         }
     }
@@ -781,17 +798,16 @@ impl Hands {
                 .map(|c| !board.contains(&c.high) && !board.contains(&c.low))
                 .collect()
         });
+        let river = <&[u8; 5]>::try_from(board).ok();
         let ranks: [Box<[u32]>; 2] = std::array::from_fn(|p| {
             combos[p]
                 .iter()
                 .enumerate()
-                .map(|(i, c)| {
-                    if board.len() != 5 || !valid[p][i] {
+                .map(|(i, combo)| {
+                    let Some(&[a, b, c, d, e]) = river.filter(|_| valid[p][i]) else {
                         return 0;
-                    }
-                    let mut cards = board.to_vec();
-                    cards.extend(c.cards());
-                    evaluator::evaluate(&cards)
+                    };
+                    evaluator::evaluate(&[a, b, c, d, e, combo.high, combo.low])
                 })
                 .collect()
         });

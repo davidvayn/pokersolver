@@ -42,6 +42,7 @@ pub fn fixture(name: &str) -> Option<GameSpec> {
         "flop-scale-high-r32" => ("flop-fresh-high", 32, 2),
         "flop-scale-high-r16-d100" => ("flop-fresh-high", 16, 100),
         "flop-scale-high-r32-d100" => ("flop-fresh-high", 32, 100),
+        "flop-scale-high-r128-d100" => ("flop-fresh-high", 128, 100),
         "flop-scale-high-r64-d100" => ("flop-fresh-high", 64, 100),
         _ => return None,
     };
@@ -103,6 +104,8 @@ mod tests {
             ("flop-scale-high-r8-d100", 8, 56),
             ("flop-scale-high-r16-d100", 16, 235),
             ("flop-scale-high-r32-d100", 32, 943),
+            ("flop-scale-high-r64-d100", 64, 3745),
+            ("flop-scale-high-r128-d100", 128, 14934),
             ("flop-scale-monotone-r4-d20", 4, 13),
         ] {
             let game = fixture(name).unwrap().validate().unwrap().spec;
