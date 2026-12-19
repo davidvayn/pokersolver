@@ -1,0 +1,309 @@
+//! A river opening with at most two wagers and no raises. All betting after
+//! the two check decisions is a final fold/call pair.
+use super::super::tree::Shape;
+use super::{accumulate, normalize_rows, scratch, update_fixed_rows, ActionReaches, Training};
+use crate::rules::{Action, Phase, State};
+use std::sync::Arc;
+
+// Inspect the shared betting shape once, before expanding public histories.
+pub(in super::super) fn supports_river_block(
+    state: &State,
+    actions: &[Action],
+    children: &[Arc<Shape>],
+) -> bool {
+    fn check_and_wagers(actions: &[Action], children: &[Arc<Shape>]) -> bool {
+        (2..=3).contains(&actions.len())
+            && actions[0].kind == "check"
+            && actions[1..].iter().all(|a| a.kind == "bet")
+            && children[1..].iter().all(|wager| {
+                matches!(&wager.children[..], [fold, call]
+                    if fold.state.phase == Phase::Fold && call.state.phase == Phase::Showdown)
+            })
+    }
+
+    if state.board.len() != 5
+        || state.phase != Phase::Decision
+        || state.acted.iter().any(|&acted| acted)
+        || !check_and_wagers(actions, children)
+    {
+        return false;
+    }
+    let checked = &children[0];
+    checked.state.phase == Phase::Decision
+        && check_and_wagers(&checked.actions, &checked.children)
+        && checked.children[0].state.phase == Phase::Showdown
+}
+
+impl Training<'_> {
+    pub(super) fn river_block(
+        &mut self,
+        id: usize,
+        p: usize,
+        own: &[f64],
+        opponent: &[f64],
+        value: &mut [f64],
+        frame: &mut scratch::Frame,
+        tail: &mut [scratch::Frame],
+    ) {
+        self.river_choice::<true>(id, p, own, opponent, value, frame, tail);
+    }
+
+    fn river_choice<const OPENING: bool>(
+        &mut self,
+        id: usize,
+        p: usize,
+        own: &[f64],
+        opponent: &[f64],
+        value: &mut [f64],
+        frame: &mut scratch::Frame,
+        tail: &mut [scratch::Frame],
+    ) {
+        let n = &self.nodes[id];
+        let ours = n.state.to_act == Some(p as u8);
+        let width = own.len();
+        let actions = n.children.len();
+        let len = actions * if ours { width } else { opponent.len() };
+        let start = n.offset - self.base;
+        let rows = start..start + len;
+        let factors = self.discount.map(|d| d.at(n));
+        let policy = &mut frame.policy[..len];
+        normalize_rows(
+            &mut self.regrets[rows.clone()],
+            &mut self.average[rows.clone()],
+            policy,
+            actions,
+            if ours { None } else { factors },
+        );
+        let (next, rest) = tail.split_first_mut().expect("river block depth");
+        let check = n.children[0];
+        let check_node = &self.nodes[check];
+        if ours {
+            let values = &mut frame.children[..actions * width];
+            let (checked, wagered) = values.split_at_mut(width);
+            if OPENING {
+                // Opposing fold/call responds only to opponent reach. The
+                // check line can return the decision to us, so carry our
+                // check probability there for later averaging.
+                let reach = &mut frame.own[..width];
+                match actions {
+                    2 => first_reach::<2>(own, policy, reach),
+                    _ => first_reach::<3>(own, policy, reach),
+                }
+                self.river_after_check(check, p, reach, opponent, checked, next, rest);
+            } else {
+                self.terminal_value(check_node, p, opponent, checked, &mut next.masses[..width]);
+            }
+            for (&child, wagered) in n.children[1..].iter().zip(wagered.chunks_exact_mut(width)) {
+                self.final_pair(child, p, own, opponent, wagered, next);
+            }
+            let regrets = &mut self.regrets[rows.clone()];
+            let average = &mut self.average[rows];
+            match actions {
+                2 => update_fixed_rows::<2, 4>(
+                    own,
+                    policy,
+                    values,
+                    regrets,
+                    average,
+                    value,
+                    &n.regret_weights,
+                    factors,
+                ),
+                _ => update_fixed_rows::<3, 6>(
+                    own,
+                    policy,
+                    values,
+                    regrets,
+                    average,
+                    value,
+                    &n.regret_weights,
+                    factors,
+                ),
+            }
+        } else {
+            let mut reaches = ActionReaches::new(
+                opponent,
+                policy,
+                actions,
+                [&mut frame.own, &mut frame.other, &mut frame.masses],
+            );
+            if OPENING {
+                self.river_after_check(check, p, own, reaches.get(0), value, next, rest);
+            } else {
+                self.terminal_value(
+                    check_node,
+                    p,
+                    reaches.get(0),
+                    value,
+                    &mut next.masses[..width],
+                );
+            }
+            // Preserve the first addition from the general opponent decision.
+            for check in value.iter_mut() {
+                *check += 0.0;
+            }
+            let child_value = &mut frame.children[..width];
+            let own_zero = own.iter().all(|&w| w == 0.0);
+            for (a, &child) in n.children.iter().enumerate().skip(1) {
+                let opponent = reaches.get(a);
+                if own_zero && opponent.iter().all(|&w| w == 0.0) {
+                    self.skip_river_child(child, child_value);
+                } else {
+                    self.final_pair(child, p, own, opponent, child_value, next);
+                }
+                accumulate(value, child_value);
+            }
+        }
+    }
+
+    fn river_after_check(
+        &mut self,
+        id: usize,
+        p: usize,
+        own: &[f64],
+        opponent: &[f64],
+        value: &mut [f64],
+        frame: &mut scratch::Frame,
+        tail: &mut [scratch::Frame],
+    ) {
+        if own.iter().all(|&w| w == 0.0) && opponent.iter().all(|&w| w == 0.0) {
+            self.skip_river_child(id, value);
+        } else {
+            self.river_choice::<false>(id, p, own, opponent, value, frame, tail);
+        }
+    }
+
+    fn skip_river_child(&mut self, id: usize, value: &mut [f64]) {
+        value.fill(0.0);
+        if let Some(factors) = self.discount {
+            self.discount_skipped(id, factors);
+        }
+    }
+}
+
+fn first_reach<const ACTIONS: usize>(source: &[f64], policy: &[f64], reach: &mut [f64]) {
+    for ((&w, row), next) in source
+        .iter()
+        .zip(policy.as_chunks::<ACTIONS>().0)
+        .zip(reach)
+    {
+        *next = w * row[0];
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::{scratch, Discount, RiverSolve, SolveOptions, TrainingSchedule};
+    use crate::{
+        cards::all_combos,
+        game::{ComboWeight, GameSpec},
+        rules::Size,
+    };
+
+    #[test]
+    fn river_block_matches_general_training_with_either_schedule() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../data/postflop/reference-v1.json"))
+                .unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.betting.max_raises = Some(0);
+        spec.betting.streets[2].bets = [vec![Size::To { chips: 1_000 }], vec![]];
+        let combos = all_combos();
+        spec.ranges = std::array::from_fn(|seat| {
+            (0..combos.len())
+                .map(|i| combos[(503 * i + 271 * seat) % combos.len()])
+                .filter(|combo| combo.cards().iter().all(|c| !spec.board.contains(c)))
+                .take(32 - seat)
+                .enumerate()
+                .map(|(i, combo)| ComboWeight {
+                    combo_key: combo.key() as u16,
+                    weight: 1.0 + i as f64 / 32.0,
+                })
+                .collect()
+        });
+        let exact = |a: &[f64], b: &[f64]| {
+            assert_eq!(a.len(), b.len());
+            for (cell, (&a, &b)) in a.iter().zip(b).enumerate() {
+                assert_eq!(a.to_bits(), b.to_bits(), "cell {cell}: {a} vs {b}");
+            }
+        };
+        for schedule in [TrainingSchedule::Classic, TrainingSchedule::WideFlop] {
+            let setup = || {
+                // The same river geometry is used inside a wide-flop solve.
+                let mut solve =
+                    RiverSolve::with_schedule(spec.clone(), SolveOptions::default(), schedule)
+                        .unwrap();
+                assert!(solve.nodes[0].river_block);
+                assert!(solve.nodes[1..].iter().all(|n| !n.river_block));
+                for (cell, (regret, average)) in
+                    solve.regrets.iter_mut().zip(&mut solve.average).enumerate()
+                {
+                    *regret = (cell % 9) as f64 - 4.0;
+                    *average = (cell % 13) as f64 / 16.0;
+                }
+                solve
+            };
+            let mut block = setup();
+            let mut general = setup();
+            general.nodes[0].disable_river_block_for_test();
+            let mut block_frames = scratch::frames(&block.nodes, 32, false);
+            let mut general_frames = scratch::frames(&general.nodes, 32, false);
+            for case in 0..6 {
+                for seat in 0..2 {
+                    let mut own = vec![1.0; 32 - seat];
+                    let mut opponent = block.priors(1 - seat);
+                    match case {
+                        1 => own.fill(0.0),
+                        2 => opponent.fill(-0.0),
+                        3 => {
+                            own.fill(0.0);
+                            opponent.fill(0.0);
+                        }
+                        4 => {
+                            for w in own.iter_mut().step_by(2) {
+                                *w = 0.0;
+                            }
+                            for w in opponent.iter_mut().skip(1).step_by(3) {
+                                *w = 0.0;
+                            }
+                        }
+                        _ => {}
+                    }
+                    let discount = (seat == 1).then_some(Discount {
+                        positive: 0.625,
+                        negative: if schedule == TrainingSchedule::Classic {
+                            0.5
+                        } else {
+                            0.9
+                        },
+                        average: 0.375,
+                    });
+                    let mut expected = vec![0.0; own.len()];
+                    let mut actual = vec![0.0; own.len()];
+                    general.train(
+                        0,
+                        seat,
+                        &own,
+                        &opponent,
+                        &mut expected,
+                        &mut general_frames,
+                        discount,
+                    );
+                    block.train(
+                        0,
+                        seat,
+                        &own,
+                        &opponent,
+                        &mut actual,
+                        &mut block_frames,
+                        discount,
+                    );
+                    exact(&actual, &expected);
+                    exact(&block.regrets, &general.regrets);
+                    exact(&block.average, &general.average);
+                }
+            }
+        }
+    }
+}

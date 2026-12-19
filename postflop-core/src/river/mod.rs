@@ -5,6 +5,7 @@ mod layout;
 #[cfg(feature = "parallel")]
 mod parallel_eval;
 mod policy_hash;
+mod runout;
 mod scratch;
 mod training;
 mod tree;
@@ -26,6 +27,7 @@ pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
 pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
+pub const WIDE_FLOP_RUNOUT_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-runout-f64-v1";
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -33,6 +35,12 @@ pub enum TrainingSchedule {
     #[default]
     Classic,
     WideFlop,
+    WideFlopRunout,
+}
+impl TrainingSchedule {
+    fn is_weighted(self) -> bool {
+        self != Self::Classic
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -120,6 +128,7 @@ pub struct RiverSolve {
     boards: Vec<Vec<u8>>,
     hands: Vec<Hands>,
     context_kernel: Vec<usize>,
+    training_runouts: Option<runout::Runouts>,
     regrets: Vec<f64>,
     average: Vec<f64>,
     iterations: u32,
@@ -138,8 +147,7 @@ impl RiverSolve {
         }
         let request: SolveRequest =
             serde_json::from_str(json).map_err(|e| invalid("request", e.to_string()))?;
-        if request.training_schedule == TrainingSchedule::WideFlop && request.game.board.len() != 3
-        {
+        if request.training_schedule.is_weighted() && request.game.board.len() != 3 {
             return Err(invalid("schedule", "wide-flop requires a flop root"));
         }
         Ok(request)
@@ -152,6 +160,7 @@ impl RiverSolve {
         spec: GameSpec,
         options: &SolveOptions,
         workers: usize,
+        schedule: TrainingSchedule,
     ) -> Result<(ValidatedGame, crate::memory::MemoryPlan, u64), CoreError> {
         if !options.target_pot_fraction.is_finite()
             || options.target_pot_fraction <= 0.0
@@ -170,7 +179,13 @@ impl RiverSolve {
         }
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
-        let estimate = layout::peak(&game, &census, workers)?;
+        let mut estimate = layout::peak(&game, &census, workers)?;
+        if schedule == TrainingSchedule::WideFlopRunout {
+            let widths = game.spec.ranges.each_ref().map(Vec::len);
+            estimate = runout::peak(widths, census.tree_nodes)
+                .and_then(|extra| estimate.checked_add(extra))
+                .ok_or_else(|| invalid("memory-budget", "runout matrix estimate overflowed"))?;
+        }
         Ok((game, census, estimate))
     }
     pub fn plan(json: &str, workers: usize) -> Result<SolvePlan, CoreError> {
@@ -181,7 +196,12 @@ impl RiverSolve {
             ));
         }
         let request = Self::request(json)?;
-        let (game, census, estimate) = Self::prepare(request.game, &request.options, workers)?;
+        let (game, census, estimate) = Self::prepare(
+            request.game,
+            &request.options,
+            workers,
+            request.training_schedule,
+        )?;
         Ok(SolvePlan {
             schema_version: 1,
             game_key: game.key,
@@ -203,7 +223,7 @@ impl RiverSolve {
         schedule: TrainingSchedule,
     ) -> Result<Self, CoreError> {
         let workers = layout::workers();
-        let (game, census, estimate) = Self::prepare(spec, &options, workers)?;
+        let (game, census, estimate) = Self::prepare(spec, &options, workers, schedule)?;
         if estimate > options.memory_budget_bytes {
             return Err(invalid("memory-budget",format!("projected {estimate} bytes exceeds explicit budget {}; no actions or hands were removed",options.memory_budget_bytes)));
         }
@@ -225,7 +245,7 @@ impl RiverSolve {
         let mut hands = Vec::new();
         // Session-local exact board-set cache, not a suit/policy symmetry. The
         // ordered contexts and all history-specific policy rows remain separate.
-        let context_kernel = boards
+        let context_kernel: Vec<usize> = boards
             .iter()
             .map(|b| {
                 let mask = b.iter().fold(0u64, |m, c| m | (1u64 << c));
@@ -236,6 +256,11 @@ impl RiverSolve {
                 })
             })
             .collect();
+        let training_runouts = if schedule == TrainingSchedule::WideFlopRunout {
+            runout::Runouts::compile(&game, &nodes, &boards, &hands, &context_kernel)
+        } else {
+            None
+        };
         let array = || -> Result<Vec<f64>, CoreError> {
             let mut v = Vec::new();
             v.try_reserve_exact(cells)
@@ -253,6 +278,7 @@ impl RiverSolve {
             boards,
             hands,
             context_kernel,
+            training_runouts,
             regrets: array()?,
             average: array()?,
             iterations: 0,
@@ -361,16 +387,25 @@ impl RiverSolve {
         let ones = vec![1.0; value.len()];
         for _ in 0..count {
             let t = (self.iterations + 1) as f64;
-            let power = t * t.sqrt();
+            // Start with approximately linear discount power to forget the
+            // transient opening strategies. Retain more positive regret once
+            // the wager responses have settled. Use identical f64 operations
+            // across platforms, without a fractional variable exponent.
+            let power = if self.schedule == TrainingSchedule::WideFlopRunout {
+                let scaled = t / 16.0;
+                t * (1.0 + scaled * scaled)
+            } else {
+                t * t.sqrt()
+            };
             let linear = t / (t + 1.0);
             let factors = Discount {
                 positive: power / (power + 1.0),
-                negative: if self.schedule == TrainingSchedule::WideFlop {
+                negative: if self.schedule.is_weighted() {
                     0.9
                 } else {
                     0.5
                 },
-                average: if self.schedule == TrainingSchedule::WideFlop {
+                average: if self.schedule.is_weighted() {
                     linear.powi(4)
                 } else {
                     linear.powi(2)
@@ -409,6 +444,7 @@ impl RiverSolve {
             nodes: &self.nodes,
             hands: &self.hands,
             context_kernel: &self.context_kernel,
+            runouts: self.training_runouts.as_ref(),
             regrets: &mut self.regrets,
             average: &mut self.average,
             base: 0,
@@ -688,6 +724,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopRunout => WIDE_FLOP_RUNOUT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlop => WIDE_FLOP_ALGORITHM,
             3 => FLOP_ALGORITHM,
             4 => TURN_ALGORITHM,
@@ -822,6 +859,10 @@ fn accumulate(value: &mut [f64], child: &[f64]) {
     }
 }
 
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+use training::simd::discount_rows as discount;
+
+#[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
 fn discount(regrets: &mut [f64], average: &mut [f64], factors: Discount) {
     for r in regrets {
         *r *= if *r >= 0.0 {

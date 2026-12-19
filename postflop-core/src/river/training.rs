@@ -1,14 +1,37 @@
 //! Disjoint subtree training borrows; immutable geometry/kernels are shared.
-use super::{kernel::Hands, scratch, tree::Node, Discount, RiverSolve};
+use super::{kernel::Hands, runout::Runouts, scratch, tree::Node, Discount, RiverSolve};
 use crate::{game::ValidatedGame, rules::Phase};
 
 mod final_pair;
+mod river_block;
+pub(super) use river_block::supports_river_block;
+
+#[inline]
+fn normalize_rows(
+    regrets: &mut [f64],
+    average: &mut [f64],
+    policy: &mut [f64],
+    actions: usize,
+    discount: Option<Discount>,
+) {
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    if let Some(factors) = discount {
+        if simd::normalize_and_discount(regrets, average, policy, actions, factors) {
+            return;
+        }
+    }
+    RiverSolve::normalize(regrets, policy, actions);
+    if let Some(factors) = discount {
+        super::discount(regrets, average, factors);
+    }
+}
 
 pub(super) struct Training<'a> {
     pub game: &'a ValidatedGame,
     pub nodes: &'a [Node],
     pub hands: &'a [Hands],
     pub context_kernel: &'a [usize],
+    pub runouts: Option<&'a Runouts>,
     pub regrets: &'a mut [f64],
     pub average: &'a mut [f64],
     pub base: usize,
@@ -87,14 +110,26 @@ impl Training<'_> {
             }
             return;
         }
+        if n.river_block {
+            self.river_block(id, p, own, opponent, value, frame, tail);
+            return;
+        }
         if n.state.phase == Phase::Chance {
             value.fill(0.0);
             let chance = (48 - n.state.board.len()) as f64;
             // A chance subtree without decision cells only deals out to
             // showdown. Terminal payoffs depend solely on opposing reach.
             let terminal = n.offset == n.end_offset;
-            if terminal && opponent.iter().all(|&reach| reach == 0.0) {
-                return;
+            if terminal {
+                if opponent.iter().all(|&reach| reach == 0.0) {
+                    return;
+                }
+                if self
+                    .runouts
+                    .is_some_and(|runouts| runouts.values(id, p, opponent, value))
+                {
+                    return;
+                }
             }
             let flop_runout = terminal && n.state.board.len() == 3;
             // Exactly 45 turns / 44 rivers per compatible private deal. Every
@@ -172,7 +207,17 @@ impl Training<'_> {
         // needed; this is the same frozen-in-walk regret matching as before.
         let length = actions * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
-        RiverSolve::normalize(&self.regrets[offset..offset + length], policy, actions);
+        normalize_rows(
+            &mut self.regrets[offset..offset + length],
+            &mut self.average[offset..offset + length],
+            policy,
+            actions,
+            if actor != p {
+                self.discount.map(|d| d.at(n))
+            } else {
+                None
+            },
+        );
         if actor == p {
             let values = &mut frame.children[..actions * own.len()];
             let mut reaches = ActionReaches::new(
@@ -247,13 +292,6 @@ impl Training<'_> {
                 ),
             }
         } else {
-            if let Some(factors) = self.discount.map(|d| d.at(n)) {
-                super::discount(
-                    &mut self.regrets[offset..offset + length],
-                    &mut self.average[offset..offset + length],
-                    factors,
-                );
-            }
             let mut reaches = ActionReaches::new(
                 opponent,
                 policy,
@@ -351,6 +389,7 @@ impl Training<'_> {
         let (game, nodes, hands, context_kernel) =
             (self.game, self.nodes, self.hands, self.context_kernel);
         let discount = self.discount;
+        let runouts = self.runouts;
         // A turn branch contains a whole river tree. Fixed lane partitions
         // make every update wait for the slowest core. Hand out these large
         // branches on demand; cheaper river branches stay batched. The queue
@@ -392,6 +431,7 @@ impl Training<'_> {
                         nodes,
                         hands,
                         context_kernel,
+                        runouts,
                         regrets: r,
                         average: a,
                         base,
@@ -593,62 +633,172 @@ pub(super) mod simd {
     use super::Discount;
     use core::arch::wasm32::*;
 
+    #[inline]
+    fn positive(x: v128, zero: v128) -> v128 {
+        v128_bitselect(x, zero, f64x2_ge(x, zero))
+    }
+
     // Pack two three-action rows as [a0 b0] [c0 a1] [b1 c1].
-    // Sum the actions in scalar order within each hand, then divide the
-    // original cells by their own row total. Leave an odd tail to scalar.
-    pub(in super::super) fn normalize_ternary(source: &[f64], out: &mut [f64]) {
+    // Sum actions in scalar order and divide each cell by its hand's total.
+    #[inline]
+    fn ternary_policy([a, b, c]: [v128; 3]) -> [v128; 3] {
         let zero = f64x2_splat(0.0);
         let third = f64x2_splat(1.0 / 3.0);
+        let [a, b, c] = [a, b, c].map(|x| positive(x, zero));
+        let total = f64x2_add(
+            f64x2_add(i64x2_shuffle::<0, 3>(a, b), i64x2_shuffle::<1, 2>(a, c)),
+            i64x2_shuffle::<0, 3>(b, c),
+        );
+        let norm = |x, t| v128_bitselect(f64x2_div(x, t), third, f64x2_gt(t, zero));
+        [
+            norm(a, i64x2_shuffle::<0, 0>(total, total)),
+            norm(b, total),
+            norm(c, i64x2_shuffle::<1, 1>(total, total)),
+        ]
+    }
+
+    #[inline]
+    fn load_ternary_pair(rows: &[f64; 6]) -> [v128; 3] {
+        let cells = rows.as_chunks::<2>().0;
+        [load(&cells[0]), load(&cells[1]), load(&cells[2])]
+    }
+
+    #[inline]
+    fn store_ternary_pair(rows: &mut [f64; 6], [a, b, c]: [v128; 3]) {
+        let cells = rows.as_chunks_mut::<2>().0;
+        store(&mut cells[0], a);
+        store(&mut cells[1], b);
+        store(&mut cells[2], c);
+    }
+
+    fn normalize_ternary_tail(source: &[f64], out: &mut [f64]) {
+        let sum = source.iter().map(|x| x.max(0.0)).sum::<f64>();
+        for (v, &x) in out.iter_mut().zip(source) {
+            *v = if sum > 0.0 {
+                x.max(0.0) / sum
+            } else {
+                1.0 / 3.0
+            };
+        }
+    }
+
+    pub(in super::super) fn normalize_ternary(source: &[f64], out: &mut [f64]) {
         let (pairs, last) = source.as_chunks::<6>();
         let (dest, tail) = out.as_chunks_mut::<6>();
         for (r, dst) in pairs.iter().zip(dest) {
-            let positive = |pair| {
-                let x = load(pair);
-                v128_bitselect(x, zero, f64x2_ge(x, zero))
-            };
-            let cells = r.as_chunks::<2>().0;
-            let a = positive(&cells[0]);
-            let b = positive(&cells[1]);
-            let c = positive(&cells[2]);
-            let total = f64x2_add(
-                f64x2_add(i64x2_shuffle::<0, 3>(a, b), i64x2_shuffle::<1, 2>(a, c)),
-                i64x2_shuffle::<0, 3>(b, c),
-            );
-            let norm = |x, t| v128_bitselect(f64x2_div(x, t), third, f64x2_gt(t, zero));
-            let dst = dst.as_chunks_mut::<2>().0;
-            store(&mut dst[0], norm(a, i64x2_shuffle::<0, 0>(total, total)));
-            store(&mut dst[1], norm(b, total));
-            store(&mut dst[2], norm(c, i64x2_shuffle::<1, 1>(total, total)));
+            store_ternary_pair(dst, ternary_policy(load_ternary_pair(r)));
         }
         if !last.is_empty() {
-            let sum = last.iter().map(|x| x.max(0.0)).sum::<f64>();
-            for (v, &x) in tail.iter_mut().zip(last) {
-                *v = if sum > 0.0 {
-                    x.max(0.0) / sum
-                } else {
-                    1.0 / 3.0
-                };
-            }
+            normalize_ternary_tail(last, tail);
         }
     }
 
     // The two actions in each row share their denominator. Keep x / total
     // on both lanes (no reciprocal) and the same uniform zero-row fallback.
-    pub(in super::super) fn normalize_binary(source: &[f64], out: &mut [f64]) {
+    #[inline]
+    fn binary_policy(r: v128) -> v128 {
         let zero = f64x2_splat(0.0);
         let half = f64x2_splat(0.5);
+        let x = positive(r, zero);
+        let total = f64x2_add(x, i64x2_shuffle::<1, 0>(x, x));
+        v128_bitselect(f64x2_div(x, total), half, f64x2_gt(total, zero))
+    }
+
+    pub(in super::super) fn normalize_binary(source: &[f64], out: &mut [f64]) {
         for (row, dst) in source
             .as_chunks::<2>()
             .0
             .iter()
             .zip(out.as_chunks_mut::<2>().0)
         {
-            let r = load(row);
-            let x = v128_bitselect(r, zero, f64x2_ge(r, zero));
-            let total = f64x2_add(x, i64x2_shuffle::<1, 0>(x, x));
-            let sigma = v128_bitselect(f64x2_div(x, total), half, f64x2_gt(total, zero));
-            store(dst, sigma);
+            store(dst, binary_policy(load(row)));
         }
+    }
+
+    #[inline]
+    fn discount_regret(value: v128, positive: v128, negative: v128) -> v128 {
+        let scale = v128_bitselect(positive, negative, f64x2_ge(value, f64x2_splat(0.0)));
+        f64x2_mul(value, scale)
+    }
+
+    fn discount_regret_tail(regrets: &mut [f64], factors: Discount) {
+        for r in regrets {
+            *r *= if *r >= 0.0 {
+                factors.positive
+            } else {
+                factors.negative
+            };
+        }
+    }
+
+    fn discount_average(average: &mut [f64], factor: f64) {
+        let scale = f64x2_splat(factor);
+        let (pairs, tail) = average.as_chunks_mut::<2>();
+        for pair in pairs {
+            let discounted = f64x2_mul(load(pair), scale);
+            store(pair, discounted);
+        }
+        for cell in tail {
+            *cell *= factor;
+        }
+    }
+
+    pub(in super::super) fn discount_rows(
+        regrets: &mut [f64],
+        average: &mut [f64],
+        factors: Discount,
+    ) {
+        let positive = f64x2_splat(factors.positive);
+        let negative = f64x2_splat(factors.negative);
+        let (pairs, tail) = regrets.as_chunks_mut::<2>();
+        for pair in pairs {
+            let discounted = discount_regret(load(pair), positive, negative);
+            store(pair, discounted);
+        }
+        discount_regret_tail(tail, factors);
+        discount_average(average, factors.average);
+    }
+
+    // The final walk reads the undiscounted policy. Use each original regret
+    // for normalization and discount before moving to the next row.
+    pub(super) fn normalize_and_discount(
+        regrets: &mut [f64],
+        average: &mut [f64],
+        out: &mut [f64],
+        actions: usize,
+        factors: Discount,
+    ) -> bool {
+        debug_assert_eq!(regrets.len(), out.len());
+        let positive = f64x2_splat(factors.positive);
+        let negative = f64x2_splat(factors.negative);
+        match actions {
+            2 => {
+                let (rows, tail) = regrets.as_chunks_mut::<2>();
+                for (r, dst) in rows.iter_mut().zip(out.as_chunks_mut::<2>().0) {
+                    let original = load(r);
+                    store(dst, binary_policy(original));
+                    store(r, discount_regret(original, positive, negative));
+                }
+                discount_regret_tail(tail, factors);
+            }
+            3 => {
+                let (pairs, last) = regrets.as_chunks_mut::<6>();
+                let (dest, tail) = out.as_chunks_mut::<6>();
+                for (r, dst) in pairs.iter_mut().zip(dest) {
+                    let original = load_ternary_pair(r);
+                    store_ternary_pair(dst, ternary_policy(original));
+                    let discounted = original.map(|r| discount_regret(r, positive, negative));
+                    store_ternary_pair(r, discounted);
+                }
+                if !last.is_empty() {
+                    normalize_ternary_tail(last, tail);
+                    discount_regret_tail(last, factors);
+                }
+            }
+            _ => return false,
+        }
+        discount_average(average, factors.average);
+        true
     }
 
     #[inline]
@@ -781,8 +931,7 @@ pub(super) mod simd {
                 );
                 let mut avg = f64x2_add(load(&average[k]), f64x2_mul(reach_per_cell[k], sigma[k]));
                 if let Some((positive, negative, factor)) = factors {
-                    let scale = v128_bitselect(positive, negative, f64x2_ge(r, zero));
-                    r = f64x2_mul(r, scale);
+                    r = discount_regret(r, positive, negative);
                     avg = f64x2_mul(avg, factor);
                 }
                 store(&mut regrets[k], r);

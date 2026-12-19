@@ -138,8 +138,9 @@ The portable core's generated identities and mathematical contract are unchanged
 
 `RiverSolve` / `RiverSession` solve the entire configured **river** betting tree
 with alternating DCFR(1.5,0,2), exact private combos, f64 regrets/averages and
-normalized policy rows, and full trajectory recall. Terminal kernels sweep hand strength with
-exact card-blocker marginals; no dense private-pair matrix is retained. Betting
+normalized policy rows, and full trajectory recall. River terminal kernels sweep hand strength with exact card-blocker
+marginals. The separate flop training variant below can cache all-in
+payouts across future boards. Betting
 and payout rules remain the shared M1 seams. M3/M4 extend this same implementation
 to turn and flop roots respectively, as described below.
 
@@ -255,12 +256,30 @@ walks, discount positive regret by `t^1.5 / (1 + t^1.5)`, negative regret by
 decision-specific discounts. Every qualification walk uses actual chip
 payoffs and both full best responses against the frozen average.
 
-See [browser measurements and selection criteria](batched-showdowns-2026-12-18.md)
-for the worker's use of this schedule.
+The flop-only `"wide-flop-runout"` variant uses algorithm
+`exact-flop-turn-river-weighted-dcfr-runout-f64-v1`. It keeps the wide-flop
+weights and negative and average discounts. For positive regret it uses
+`power / (1 + power)` with `power = t * (1 + (t / 16)^2)`. During training
+it can replace chance-only all-in branches with exact per-pair expected
+payouts, changing summation order. It stores at most 50 tables per session,
+each covering both seats and at most 32 hands per seat. The original
+chance walk handles uncached histories, wider inputs, and any inability
+to verify all runout counts. The frozen best-response evaluator never
+uses these tables.
+
+The browser selects weighted training for all-in-enabled flops with at
+least 16 live combos per side and both stacks at least ten times the
+current pot. If both widths are at most 32 and the runout plan fits at
+the original lane count, it chooses the new variant. Otherwise it keeps
+`"wide-flop"`. Both preview and start perform the same preflight. The
+runout variant checks after 64 updates and waits another 64 after a miss,
+shortening the interval to 32 when NashConv is at most 1.4 times the
+target and 16 at or below 1.1 times. Only an actual pass serves a policy.
+See [browser measurements and replay](dcfr-runouts-2026-12-19.md).
 
 One average policy covers the complete configured game. Chance integration uses
 **1/45** for the turn and then **1/44** for the river per compatible private deal.
-Each arrival excludes private hands containing a board card. In all-in
+Each arrival excludes private hands containing a board card. In uncached all-in
 training branches with no decisions left, the final board mask removes
 both runout cards after the two chance divisions. Future decisions stay below
 their public arrivals in the tree; earlier best responses integrate hidden

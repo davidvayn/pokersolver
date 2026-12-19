@@ -1,4 +1,4 @@
-import type { PostflopGameSpec } from './types';
+import type { PostflopGameSpec, RiverSnapshot } from './types';
 
 /** A stopping tolerance, never a different betting tree or continuation model.
  * The core/audit default stays at 0.5%; only a new interactive study starts fast. */
@@ -44,4 +44,11 @@ export function shouldCheckPolicy(iteration: number, largeTree = false, wideFlop
   if (largeTree && iteration === 12) return true;
   return iteration === 1 || iteration === 8 || iteration === 16 || iteration === 24
     || iteration === 32 || iteration === 48 || (iteration >= 64 && iteration % 32 === 0);
+}
+
+// Near the requested limit another full block of 64 updates can overshoot.
+// This only schedules the next exact evaluation. No result is extrapolated.
+export function nextRunoutCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
+  const ratio = quality.nashConvBb / quality.requestedTargetBb;
+  return iteration + (ratio <= 1.1 ? 16 : ratio <= 1.4 ? 32 : 64);
 }

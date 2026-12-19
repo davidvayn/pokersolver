@@ -3,7 +3,7 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { shouldCheckPolicy, useWideFlopSchedule } from './quality';
+import { nextRunoutCheck, shouldCheckPolicy, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -13,6 +13,7 @@ let session: InstanceType<typeof portable.RiverSession> | null = null;
 let computeThreads: 1 | 4 | 8 | 10 = 1;
 let largeTree = false;
 let wideFlop = false;
+let nextCheck: number | null = null;
 let jobId = 0;
 let gameKey: string | null = null;
 let strategyKey: string | null = null;
@@ -39,7 +40,7 @@ function advance() {
     phases.trainingMs += performance.now() - mark;
     // Short early checks, then bounded evaluation intervals. No wall
     // clock deadline discards the solve or silently changes its target.
-    const checking = shouldCheckPolicy(iteration, largeTree, wideFlop);
+    const checking = nextCheck === null ? shouldCheckPolicy(iteration, largeTree, wideFlop) : iteration === nextCheck;
     let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
@@ -49,6 +50,9 @@ function advance() {
       lastDecision = view;
       send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
       return;
+    }
+    if (snapshot && nextCheck !== null) {
+      nextCheck = nextRunoutCheck(iteration, snapshot.quality);
     }
     if (checking || performance.now() - lastProgress >= 500) {
       send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
@@ -87,8 +91,27 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]))
       // Only the threaded module uses SIMD. Check i8x16.splat before importing it.
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11]));
-    const plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
+    let plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
       request.game.board.length, threadedSupport, self.navigator.hardwareConcurrency);
+    // Try all-in tables at the original plan's lane count. The extra
+    // storage must never displace lanes or exclude a previously legal solve.
+    // Preview and start perform exactly the same budget check.
+    wideFlop = useWideFlopSchedule(request.game);
+    const encode = (trainingSchedule: string) =>
+      JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
+    let sessionInput = wideFlop ? encode('wide-flop') : encoded;
+    if (wideFlop && plan.fits && plan.maximumPrivateRows <= 32) {
+      const candidate = encode('wide-flop-runout');
+      const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
+      if (tables.gameKey !== plan.gameKey || tables.memoryBudgetBytes !== plan.memoryBudgetBytes) {
+        throw new Error('Runout planning changed the game or budget');
+      }
+      if (tables.fits) {
+        sessionInput = candidate;
+        plan = tables;
+        nextCheck = 64;
+      }
+    }
     if (request.kind === 'preview') {
       // No thread pool or policy allocation. A solve always runs its own check.
       const inspect: CoreRequest = { schemaVersion: 1, op: 'inspect', game: request.game };
@@ -113,10 +136,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     }
     engine.postflop_reset_allocation_peak();
     mark = performance.now();
-    wideFlop = useWideFlopSchedule(request.game);
-    session = new engine.RiverSession(wideFlop
-      ? JSON.stringify({ game: request.game, options: request.options, trainingSchedule: 'wide-flop' })
-      : encoded);
+    session = new engine.RiverSession(sessionInput);
     // Keep navigation reuse small; this quota is separate from WASM allocation
     // diagnostics and is released with the task-owned worker on replacement.
     viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));

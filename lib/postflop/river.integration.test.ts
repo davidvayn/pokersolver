@@ -12,7 +12,7 @@ import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView } from './ty
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
 interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
 interface Dump { game: PostflopGameSpec; snapshot: RiverSnapshot; nodes: AuditNode[] }
-function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop') {
+function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout') {
   const result = spawnSync('postflop-core/target/release/river', [], { input: JSON.stringify({ game, iterations, dump, trainingSchedule }), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 120_000 });
   if (result.error) throw result.error;
   expect(result.status, result.stderr).toBe(0);
@@ -81,13 +81,16 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       } finally { session.free(); }
     }
   });
-  it('versions weighted training independently and preserves full flop evaluation and replay', () => {
+  it.each([
+    ['wide-flop', 'exact-flop-turn-river-weighted-dcfr-f64-v1'],
+    ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
+  ] as const)('versions %s independently and preserves full flop evaluation and replay', (schedule, algorithm) => {
     const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
-    expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: 'wide-flop'}))).toThrow(/flop root/);
+    expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: schedule}))).toThrow(/flop root/);
     game.board = [0, 5, 10]; game.stacks = [1000,1000];
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
     const iterations = 128;
-    const result = native(game, iterations, true, 'wide-flop');
+    const result = native(game, iterations, true, schedule);
     const oracle = audit(result.dump!);
     const run = (trainingSchedule?: string) => {
       const session = new wasm.RiverSession(JSON.stringify({game, trainingSchedule}));
@@ -97,15 +100,22 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
         return JSON.parse(session.check()) as RiverSnapshot;
       } finally { session.free(); }
     };
-    const weighted = run('wide-flop');
+    const weighted = run(schedule);
     expect(weighted).toEqual(result.snapshot);
-    expect(weighted.algorithm).toBe('exact-flop-turn-river-weighted-dcfr-f64-v1');
+    expect(weighted.algorithm).toBe(algorithm);
     for (const p of [0,1]) {
       expect(weighted.quality.profileValueBb[p]).toBeCloseTo(oracle.profile[p], 8);
       expect(weighted.quality.bestResponseValueBb[p]).toBeCloseTo(oracle.response[p], 8);
     }
     const classic = run();
     expect(run('classic')).toEqual(classic);
+    if (schedule === 'wide-flop-runout') {
+      const previous = run('wide-flop');
+      expect(weighted.estimatedPeakBytes).toBeGreaterThan(previous.estimatedPeakBytes);
+      expect(weighted.strategyKey).not.toBe(previous.strategyKey);
+      const options = { targetPotFraction: 0.005, memoryBudgetBytes: previous.estimatedPeakBytes };
+      expect(() => new wasm.RiverSession(JSON.stringify({ game, options, trainingSchedule: schedule }))).toThrow(/memory-budget|projected/);
+    }
     expect(weighted.gameKey).toBe(classic.gameKey);
     expect(weighted.comboActionCells).toBe(classic.comboActionCells);
     expect(weighted.strategyKey).not.toBe(classic.strategyKey);

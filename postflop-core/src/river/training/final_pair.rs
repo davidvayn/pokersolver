@@ -33,7 +33,13 @@ impl Training<'_> {
             return;
         }
         let policy = &mut frame.policy[..len];
-        super::RiverSolve::normalize(regrets, policy, 2);
+        super::normalize_rows(
+            regrets,
+            average,
+            policy,
+            2,
+            if actor != p { self.discount } else { None },
+        );
         if actor == p {
             let values = &mut frame.children[..2 * width];
             let (fold, call) = values.split_at_mut(width);
@@ -60,9 +66,6 @@ impl Training<'_> {
             {
                 *f = w * sf;
                 *c = w * sc;
-            }
-            if let Some(factors) = self.discount {
-                discount(regrets, average, factors);
             }
             let child = &mut frame.children[..width];
             kernel.values_into(p, fold, fold_pay, false, value, masses);

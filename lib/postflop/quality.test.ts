@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextRunoutCheck, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 
@@ -27,6 +27,12 @@ describe('interactive solve quality', () => {
     const short = [...hands.slice(1), {comboKey: 0, weight: 0}, {comboKey: 1323, weight: 1}];
     expect(useWideFlopSchedule({...game, ranges: [short, hands]})).toBe(false);
     expect(useWideFlopSchedule({...game, ranges: [hands, short]})).toBe(false);
+  });
+  it('checks a nearly qualified runout policy sooner without moving the target', () => {
+    const check = (nashConvBb: number) => nextRunoutCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
+    expect(check(0.0105)).toBe(144);
+    expect(check(0.012)).toBe(160);
+    expect(check(0.02)).toBe(192);
   });
   it('starts a new study at an explicitly selectable quick tolerance', () => {
     const transport = {start() {}, view() {}, cancel() {}, dispose() {}};

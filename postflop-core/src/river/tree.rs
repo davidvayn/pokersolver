@@ -14,7 +14,8 @@ pub(super) struct Shape {
     pub state: State,
     pub actions: Vec<Action>,
     pub payoffs: [[f64; 3]; 2],
-    children: Vec<Arc<Shape>>,
+    pub(super) children: Vec<Arc<Shape>>,
+    pub river_block: bool,
 }
 pub(super) struct Node {
     shape: Arc<Shape>,
@@ -23,6 +24,12 @@ pub(super) struct Node {
     pub end_offset: usize,
     pub context: usize,
     pub cards: Vec<u8>,
+}
+#[cfg(test)]
+impl Node {
+    pub(super) fn disable_river_block_for_test(&mut self) {
+        Arc::get_mut(&mut self.shape).unwrap().river_block = false;
+    }
 }
 impl Deref for Node {
     type Target = Shape;
@@ -83,16 +90,17 @@ pub(super) fn build(
         // preserve the sign of each action's cumulative regret.
         let regret_weights = actions
             .iter()
-            .map(|a| match (schedule, a.kind) {
-                (super::TrainingSchedule::WideFlop, "bet" | "raise") => (1.0
-                    + a.target.unwrap() as f64 / s.pot() as f64)
+            .map(|a| match (schedule.is_weighted(), a.kind) {
+                (true, "bet" | "raise") => (1.0 + a.target.unwrap() as f64 / s.pot() as f64)
                     .sqrt()
                     .recip(),
-                (super::TrainingSchedule::WideFlop, "call") => 0.125,
+                (true, "call") => 0.125,
                 _ => 1.0,
             })
             .collect();
+        let river_block = super::training::supports_river_block(&s, &actions, &children);
         Ok(Arc::new(Shape {
+            river_block,
             regret_weights,
             depth,
             state: s,

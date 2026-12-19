@@ -769,6 +769,10 @@ impl Support {
     }
 }
 impl Hands {
+    pub(super) fn rank_if_valid(&self, p: usize, row: usize) -> Option<u32> {
+        self.valid[p][row].then_some(self.ranks[p][row])
+    }
+
     pub fn new(support: Arc<Support>, board: &[u8]) -> Self {
         let combos = &support.combos;
         let valid: [Box<[bool]>; 2] = std::array::from_fn(|p| {
