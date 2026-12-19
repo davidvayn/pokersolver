@@ -18,6 +18,8 @@
 
 ## Evidence and formats
 
+- [Wide terminal payoffs](solver/terminal-payoffs-2026-12-18.md) reports
+  native costs by reach density, browser flop timing and scalar river checks.
 - [Accepted saved studies](solver/accepted-solutions.md): all 37 identities,
   original quality gates and recorded measurements.
 - [Saved-study contract](solver/solved-spot-library.md): solve, verify and playback.

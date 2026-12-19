@@ -47,8 +47,9 @@ pub(super) fn peak(
         // per-allocation allowance and bookkeeping; geometry is shared separately.
         let public = census.tree_nodes.checked_mul(256)?;
         let geometry = census.visited_histories.checked_mul(2048)?;
-        // <=32 bytes/hand/kernel covers validity, ranks, sorted indices and sort
-        // workspace. Metadata covers ordered boards, unordered kernels, maps and
+        // Up to 16 bytes/hand for validity, rank, ranked combo and group,
+        // plus 16 for optional indexed marginal sums. Board metadata covers
+        // fixed plan allowances, ordered boards, unordered kernels, maps and
         // capacity growth; neither policies nor histories are merged.
         let hands = support
             .checked_mul(32)?

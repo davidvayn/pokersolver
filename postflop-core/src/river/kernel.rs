@@ -7,19 +7,42 @@ use crate::{
 };
 use std::{ops::Deref, sync::Arc};
 
+mod indexed;
+
 pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
     masks: [Vec<u64>; 2],
+    max_blocked: [usize; 2],
     same: [Vec<Option<usize>>; 2],
 }
 pub(super) struct Hands {
     support: Arc<Support>,
     board_mask: u64,
-    pub valid: [Vec<bool>; 2],
-    ranks: [Vec<u32>; 2],
-    sorted: [Vec<usize>; 2],
+    pub valid: [Box<[bool]>; 2],
+    ranks: [Box<[u32]>; 2],
+    sorted: [Box<[Ranked]>; 2],
+    groups: [Box<[Group]>; 2],
+    indexed: [Option<Box<indexed::Indexed>>; 2],
     narrow: [Option<Box<NarrowSweep>>; 2],
 }
+// A full deck has only 1326 private combinations. Equal ranks stay in
+// canonical order so both marginal and tie additions are reproducible.
+#[derive(Clone, Copy)]
+struct Ranked {
+    index: u16,
+    combo: Combo,
+}
+impl Ranked {
+    fn id(self) -> usize {
+        self.index as usize
+    }
+}
+struct Group {
+    own_end: u16,
+    lower_end: u16,
+    tie_end: u16,
+}
+
 // With at most two opposing holdings per card, a card marginal is
 // at most one addition. Precompute the indices and rank boundaries once
 // per board. The sentinel selects a trailing zero in the local reach array.
@@ -56,7 +79,10 @@ struct NarrowSweep {
 }
 
 // Two optional plans share the existing 1 KiB board metadata allowance.
-const _: () = assert!(std::mem::size_of::<NarrowSweep>() <= 512);
+const _: () = {
+    assert!(size_of::<NarrowSweep>() <= 512);
+    assert!(size_of::<bool>() + size_of::<u32>() + size_of::<Ranked>() + size_of::<Group>() <= 16);
+};
 
 impl NarrowSweep {
     fn compile(hands: &Hands, p: usize) -> Option<Self> {
@@ -65,8 +91,9 @@ impl NarrowSweep {
             return None;
         }
         let mut index = [[ABSENT; 2]; 52];
-        for &j in &hands.sorted[q] {
-            for c in hands.combos[q][j].cards() {
+        for hand in &hands.sorted[q] {
+            let j = hand.id();
+            for c in hand.combo.cards() {
                 let slots = &mut index[c as usize];
                 if slots[1] != ABSENT {
                     return None;
@@ -102,8 +129,8 @@ impl NarrowSweep {
                     low: low.map(|j| filter(j, Equal)),
                     same,
                 },
-                start: hands.sorted[q].partition_point(|&j| hands.ranks[q][j] < rank) as u8,
-                end: hands.sorted[q].partition_point(|&j| hands.ranks[q][j] <= rank) as u8,
+                start: hands.sorted[q].partition_point(|h| hands.ranks[q][h.id()] < rank) as u8,
+                end: hands.sorted[q].partition_point(|h| hands.ranks[q][h.id()] <= rank) as u8,
             }
         });
         Some(Self { rows })
@@ -131,18 +158,12 @@ impl NarrowSweep {
         if total == 0.0 {
             return;
         }
-        let compatible = |i: usize| {
-            let blocked = hands.masks[p][i] | hands.board_mask;
-            reach
-                .iter()
-                .enumerate()
-                .filter(move |(j, _)| hands.masks[q][*j] & blocked == 0)
-        };
         masses.fill(0.0);
-        for &i in &hands.sorted[p] {
+        for hand in &hands.sorted[p] {
+            let i = hand.id();
             let m = self.rows[i].all.remove(total, &w);
             masses[i] = if m <= total * 1e-4 {
-                compatible(i).map(|(_, w)| *w).sum()
+                hands.direct_mass(p, i, reach)
             } else {
                 m
             };
@@ -159,30 +180,23 @@ impl NarrowSweep {
         // The generic sweep adds lower ranks in strength order. Ties
         // start at zero for each group, so never subtract two prefixes.
         let mut prefix = [0.0; NARROW + 1];
-        for (k, &j) in hands.sorted[q].iter().enumerate() {
+        for (k, hand) in hands.sorted[q].iter().enumerate() {
+            let j = hand.id();
             prefix[k + 1] = prefix[k] + w[j];
         }
         let small = reach.iter().sum::<f64>() * 1e-4;
-        for &i in &hands.sorted[p] {
+        for hand in &hands.sorted[p] {
+            let i = hand.id();
             let row = self.rows[i];
             let m = masses[i];
             if m > 0.0 && m <= small {
-                out[i] = compatible(i)
-                    .map(|(j, w)| {
-                        let result = match hands.ranks[p][i].cmp(&hands.ranks[q][j]) {
-                            std::cmp::Ordering::Less => 0,
-                            std::cmp::Ordering::Equal => 1,
-                            std::cmp::Ordering::Greater => 2,
-                        };
-                        w * payoffs[result]
-                    })
-                    .sum();
+                out[i] = hands.direct_value(p, i, reach, payoffs);
                 continue;
             }
             let start = row.start as usize;
             let tied = hands.sorted[q][start..row.end as usize]
                 .iter()
-                .fold(0.0, |x, &j| x + w[j]);
+                .fold(0.0, |x, h| x + w[h.id()]);
             out[i] = m * payoffs[0]
                 + row.lower.remove(prefix[start], &w) * (payoffs[2] - payoffs[0])
                 + row.tied.remove(tied, &w) * (payoffs[1] - payoffs[0]);
@@ -200,6 +214,65 @@ impl Deref for Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn wide_showdowns_match_the_marginal_sweep_bit_for_bit() {
+        // Exercise both directions, card removal, repeated blockers, identical
+        // holdings, board ties, slot overflow and asymmetric supports.
+        for (width, other) in [
+            (32, 32),
+            (47, 63),
+            (64, 64),
+            (96, 96),
+            (128, 33),
+            (512, 512),
+        ] {
+            let support = bench::support(width, other);
+            for board in [[48, 37, 22, 3, 15], [48, 37, 22, 49, 50], [0, 4, 8, 12, 16]] {
+                let hands = Hands::new(support.clone(), &board);
+                for p in 0..2 {
+                    let q = 1 - p;
+                    let n = hands.combos[q].len();
+                    if width == 32 {
+                        assert!(hands.indexed[p].is_some());
+                    }
+                    if n >= 96 && board[0] == 48 {
+                        assert!(hands.indexed[p].is_none());
+                    }
+                    let live = hands.sorted[q][0].id();
+                    for mode in 0..7 {
+                        let mut reach: Vec<_> = (0..n)
+                            .map(|j| match mode {
+                                0 => ((j * 17 + 5) % 31) as f64 / 31.0,
+                                1 if j % 11 == 2 => 0.15,
+                                2 => 1e-300,
+                                3 => -0.0,
+                                4 if !hands.valid[q][j] => 1.0,
+                                5 if j == live => f64::from_bits(1),
+                                _ => 0.0,
+                            })
+                            .collect();
+                        if mode != 5 {
+                            reach[live] = if mode == 4 { 1e-12 } else { 0.7 };
+                        }
+                        for pay in [[-2.3, 0.0, 6.11], [-0.0, 0.25, 1.0], [3.5, -1.0, 0.0]] {
+                            let mut expected = vec![0.; hands.combos[p].len()];
+                            let mut masses = expected.clone();
+                            let mut got = vec![f64::NAN; expected.len()];
+                            let mut scratch = got.clone();
+                            hands.sweep(p, &reach, pay, true, &mut expected, &mut masses);
+                            hands.values_into(p, &reach, pay, true, &mut got, &mut scratch);
+                            for (actual, reference) in [(got, expected), (scratch, masses)] {
+                                for (i, (a, b)) in actual.iter().zip(reference).enumerate() {
+                                    assert_eq!(a.to_bits(),b.to_bits(),"{board:?} {width}/{other} p={p} mode={mode} i={i} pay={pay:?} {a} vs {b}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn narrow_blockers_match_general_sweep_bit_for_bit() {
         let data: serde_json::Value =
@@ -335,6 +408,7 @@ mod tests {
                             &mut scratch,
                         );
                         let sweep = hands.narrow[p].take();
+                        let indexed = hands.indexed[p].take();
                         for (actual, expected) in [
                             (fold, hands.values(p, &reach, [fold_value; 3], false)),
                             (call, hands.values(p, &reach, pay, true)),
@@ -348,6 +422,7 @@ mod tests {
                             );
                         }
                         hands.narrow[p] = sweep;
+                        hands.indexed[p] = indexed;
                     }
                 }
             }
@@ -673,7 +748,18 @@ impl Support {
                 .map(|c| (1u64 << c.high) | (1u64 << c.low))
                 .collect()
         });
+        // Two private cards can remove at most twice the largest card frequency.
+        let max_blocked = std::array::from_fn(|p| {
+            let mut counts = [0usize; 52];
+            for c in &combos[p] {
+                for card in c.cards() {
+                    counts[card as usize] += 1;
+                }
+            }
+            2 * counts.into_iter().max().unwrap_or(0)
+        });
         Self {
+            max_blocked,
             combos,
             masks,
             same,
@@ -683,13 +769,13 @@ impl Support {
 impl Hands {
     pub fn new(support: Arc<Support>, board: &[u8]) -> Self {
         let combos = &support.combos;
-        let valid: [Vec<bool>; 2] = std::array::from_fn(|p| {
+        let valid: [Box<[bool]>; 2] = std::array::from_fn(|p| {
             combos[p]
                 .iter()
                 .map(|c| !board.contains(&c.high) && !board.contains(&c.low))
                 .collect()
         });
-        let ranks: [Vec<u32>; 2] = std::array::from_fn(|p| {
+        let ranks: [Box<[u32]>; 2] = std::array::from_fn(|p| {
             combos[p]
                 .iter()
                 .enumerate()
@@ -703,21 +789,84 @@ impl Hands {
                 })
                 .collect()
         });
-        let sorted = std::array::from_fn(|p| {
-            let mut v: Vec<_> = (0..combos[p].len()).filter(|&i| valid[p][i]).collect();
-            v.sort_by_key(|&i| ranks[p][i]);
-            v
+        let sorted: [Box<[Ranked]>; 2] = std::array::from_fn(|p| {
+            let mut v: Vec<_> = (0..combos[p].len())
+                .filter(|&i| valid[p][i])
+                .map(|i| Ranked {
+                    index: i as u16,
+                    combo: combos[p][i],
+                })
+                .collect();
+            v.sort_by_key(|h| ranks[p][h.id()]);
+            v.into_boxed_slice()
+        });
+        let groups = std::array::from_fn(|p| {
+            let q = 1 - p;
+            let mut result = Vec::new();
+            let (mut end, mut cursor) = (0, 0);
+            while end < sorted[p].len() {
+                let rank = ranks[p][sorted[p][end].id()];
+                while end < sorted[p].len() && ranks[p][sorted[p][end].id()] == rank {
+                    end += 1;
+                }
+                while cursor < sorted[q].len() && ranks[q][sorted[q][cursor].id()] < rank {
+                    cursor += 1;
+                }
+                let lower_end = cursor as u16;
+                while cursor < sorted[q].len() && ranks[q][sorted[q][cursor].id()] == rank {
+                    cursor += 1;
+                }
+                result.push(Group {
+                    own_end: end as u16,
+                    lower_end,
+                    tie_end: cursor as u16,
+                });
+            }
+            result.into_boxed_slice()
         });
         let mut hands = Self {
             narrow: [None, None],
+            indexed: [None, None],
             support,
             board_mask: board.iter().fold(0, |mask, &card| mask | (1u64 << card)),
             valid,
             ranks,
             sorted,
+            groups,
         };
         hands.narrow = std::array::from_fn(|p| NarrowSweep::compile(&hands, p).map(Box::new));
+        if board.len() == 5 {
+            hands.indexed = std::array::from_fn(|p| indexed::Indexed::compile(&hands, p));
+        }
         hands
+    }
+    #[cold]
+    fn direct_mass(&self, player: usize, i: usize, reach: &[f64]) -> f64 {
+        let blocked = self.masks[player][i] | self.board_mask;
+        reach
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| self.masks[1 - player][*j] & blocked == 0)
+            .map(|(_, w)| *w)
+            .sum()
+    }
+
+    #[cold]
+    fn direct_value(&self, player: usize, i: usize, reach: &[f64], payoffs: [f64; 3]) -> f64 {
+        let q = 1 - player;
+        let blocked = self.masks[player][i] | self.board_mask;
+        reach
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| self.masks[q][*j] & blocked == 0)
+            .map(|(j, w)| {
+                w * payoffs[match self.ranks[player][i].cmp(&self.ranks[q][j]) {
+                    std::cmp::Ordering::Less => 0,
+                    std::cmp::Ordering::Equal => 1,
+                    std::cmp::Ordering::Greater => 2,
+                }]
+            })
+            .sum()
     }
     pub fn masses(&self, player: usize, reach: &[f64]) -> Vec<f64> {
         let mut out = vec![0.0; self.combos[player].len()];
@@ -742,20 +891,12 @@ impl Hands {
                 // Near-total blocker cancellation must not create a phantom
                 // posterior or amplify ulps into conditional action EVs.
                 if mass <= total.total * 1e-4 {
-                    let blocked = self.masks[player][i] | self.board_mask;
                     let counts = support.get_or_insert_with(|| {
                         ExactZeros::new(&self.combos[1 - player], &self.valid[1 - player], reach)
                     });
                     counts
                         .mass(c, self.same[player][i].map(|j| reach[j]))
-                        .unwrap_or_else(|| {
-                            self.combos[1 - player]
-                                .iter()
-                                .enumerate()
-                                .filter(|(j, _)| self.masks[1 - player][*j] & blocked == 0)
-                                .map(|(j, _)| reach[j])
-                                .sum()
-                        })
+                        .unwrap_or_else(|| self.direct_mass(player, i, reach))
                 } else {
                     mass
                 }
@@ -779,7 +920,7 @@ impl Hands {
         out
     }
     /// Fold and call share the opponent's reach at a final own decision.
-    /// Both showdown sweeps write the exact compatible mass of each hand.
+    /// All showdown paths write the exact compatible mass of each hand.
     /// Clear scratch first because a zero-reach leaf can return early.
     pub(super) fn fold_call_into(
         &self,
@@ -804,6 +945,48 @@ impl Hands {
         }
     }
 
+    // With a single live opponent there are only three possible positive-mass
+    // outcomes. Keep the sweep's multiply / add order, including rounding.
+    fn single(
+        &self,
+        p: usize,
+        j: usize,
+        w: f64,
+        pay: [f64; 3],
+        out: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        let q = 1 - p;
+        if !self.valid[q][j] {
+            return;
+        }
+        let blocked = self.masks[q][j] | self.board_mask;
+        let rank = self.ranks[q][j];
+        let loss = w * pay[0];
+        // The +0.0 terms reproduce the final zero tie contribution even
+        // when a loss or a rounded win is negative zero.
+        let win = loss + w * (pay[2] - pay[0]) + 0.0;
+        let tie = loss + w * (pay[1] - pay[0]);
+        let loss = loss + 0.0;
+        for (((v, m), &mask), &own) in out
+            .iter_mut()
+            .zip(masses)
+            .zip(&self.masks[p])
+            .zip(&self.ranks[p])
+        {
+            let live = mask & blocked == 0;
+            *m = if live { w } else { 0.0 };
+            let payoff = if own > rank {
+                win
+            } else if own == rank {
+                tie
+            } else {
+                loss
+            };
+            *v = if live { payoff } else { 0.0 };
+        }
+    }
+
     pub fn values_into(
         &self,
         player: usize,
@@ -814,13 +997,49 @@ impl Hands {
         masses: &mut [f64],
     ) {
         out.fill(0.0);
-        if reach.iter().all(|w| *w == 0.0) || payoffs.iter().all(|v| *v == 0.0) {
+        let Some(first) = reach.iter().position(|w| w.to_bits() != 0) else {
+            return;
+        };
+        if payoffs.iter().all(|v| *v == 0.0) {
             return;
         }
         if let Some(sweep) = &self.narrow[player] {
             sweep.values(self, player, reach, payoffs, showdown, out, masses);
             return;
         }
+        if showdown {
+            let q = 1 - player;
+            // With more valid rows than two cards could block, every own
+            // hand has at least one compatible opponent. In particular the
+            // exact sum for a blocked singleton is +0.0, never an empty -0.0.
+            if reach.len() >= 32
+                && self.sorted[q].len() > self.max_blocked[q]
+                && payoffs[0] < payoffs[1]
+                && payoffs[0] < payoffs[2]
+                && reach[first] > 0.0
+                && reach[first + 1..].iter().all(|w| w.to_bits() == 0)
+            {
+                self.single(player, first, reach[first], payoffs, out, masses);
+                return;
+            }
+            if let Some(plan) = &self.indexed[player] {
+                plan.values(self, player, reach, payoffs, out, masses);
+                return;
+            }
+        }
+        self.sweep(player, reach, payoffs, showdown, out, masses);
+    }
+
+    // General fallback for arbitrary ranges. The caller zeros the output.
+    fn sweep(
+        &self,
+        player: usize,
+        reach: &[f64],
+        payoffs: [f64; 3],
+        showdown: bool,
+        out: &mut [f64],
+        masses: &mut [f64],
+    ) {
         self.masses_into(player, reach, masses);
         if masses.iter().all(|m| *m == 0.0) {
             return;
@@ -832,65 +1051,43 @@ impl Hands {
             return;
         }
         let q = 1 - player;
-        let total: f64 = reach.iter().sum();
+        let small = reach.iter().sum::<f64>() * 1e-4;
         let mut lower = Marginal::zero();
         let mut tie = Marginal::zero();
-        let mut previous_ties = 0..0;
         let mut cursor = 0;
         let mut k = 0;
-        while k < self.sorted[player].len() {
-            let rank = self.ranks[player][self.sorted[player][k]];
-            while cursor < self.sorted[q].len() && self.ranks[q][self.sorted[q][cursor]] < rank {
-                let j = self.sorted[q][cursor];
-                lower.add(self.combos[q][j], reach[j]);
-                cursor += 1;
+        // The next lower prefix includes the current ties in sorted order.
+        for group in &self.groups[player] {
+            let start = group.lower_end as usize;
+            for h in &self.sorted[q][cursor..start] {
+                lower.add(h.combo, reach[h.id()]);
             }
-            // Reset only cards touched by the preceding tied rank. Clearing a
-            // 52-card marginal for every own rank dominated narrow-range leaves.
-            // Each new group still adds weights in exactly the original order.
-            tie.total = 0.0;
-            for at in previous_ties.clone() {
-                let c = self.combos[q][self.sorted[q][at]];
-                tie.cards[c.high as usize] = 0.0;
-                tie.cards[c.low as usize] = 0.0;
+            cursor = start;
+            let tied = &self.sorted[q][start..group.tie_end as usize];
+            for h in tied {
+                tie.add(h.combo, reach[h.id()]);
             }
-            let mut end = cursor;
-            while end < self.sorted[q].len() && self.ranks[q][self.sorted[q][end]] == rank {
-                let j = self.sorted[q][end];
-                tie.add(self.combos[q][j], reach[j]);
-                end += 1;
-            }
-            previous_ties = cursor..end;
-            while k < self.sorted[player].len()
-                && self.ranks[player][self.sorted[player][k]] == rank
-            {
-                let i = self.sorted[player][k];
-                let c = self.combos[player][i];
-                // Identical holdings always tie, and require the +same correction.
+            for h in &self.sorted[player][k..group.own_end as usize] {
+                let i = h.id();
+                let m = masses[i];
                 let same = self.same[player][i].map_or(0.0, |j| reach[j]);
-                out[i] = masses[i] * payoffs[0]
-                    + lower.compatible(c, 0.0) * (payoffs[2] - payoffs[0])
-                    + tie.compatible(c, same) * (payoffs[1] - payoffs[0]);
-                k += 1;
+                out[i] = if m > 0.0 && m <= small {
+                    self.direct_value(player, i, reach, payoffs)
+                } else {
+                    m * payoffs[0]
+                        + lower.compatible(h.combo, 0.0) * (payoffs[2] - payoffs[0])
+                        + tie.compatible(h.combo, same) * (payoffs[1] - payoffs[0])
+                };
             }
-        }
-        for i in 0..self.combos[player].len() {
-            if self.valid[player][i] && masses[i] > 0.0 && masses[i] <= total * 1e-4 {
-                let blocked = self.masks[player][i] | self.board_mask;
-                out[i] = self.combos[q]
-                    .iter()
-                    .enumerate()
-                    .filter(|(j, _)| self.masks[q][*j] & blocked == 0)
-                    .map(|(j, _)| {
-                        reach[j]
-                            * payoffs[match self.ranks[player][i].cmp(&self.ranks[q][j]) {
-                                std::cmp::Ordering::Less => 0,
-                                std::cmp::Ordering::Equal => 1,
-                                std::cmp::Ordering::Greater => 2,
-                            }]
-                    })
-                    .sum();
+            k = group.own_end as usize;
+            tie.total = 0.;
+            for h in tied {
+                tie.cards[h.combo.high as usize] = 0.;
+                tie.cards[h.combo.low as usize] = 0.;
             }
         }
     }
 }
+
+#[cfg(test)]
+mod bench;
