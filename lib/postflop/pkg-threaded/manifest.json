@@ -63,7 +63,7 @@
     },
     {
       "path": "postflop-core/src/river/kernel.rs",
-      "sha256": "e799b8687ba895800ae3995002160a3bb007ccaa603e5222461e445c99f5865f"
+      "sha256": "591e99fa2956f6918e7029ef451f636aa83bf56820c6b7354f6642d4dbf3ab6a"
     },
     {
       "path": "postflop-core/src/river/kernel/bench.rs",
@@ -71,15 +71,15 @@
     },
     {
       "path": "postflop-core/src/river/kernel/indexed.rs",
-      "sha256": "235dfe53c7e568a08c7891c1b492718ea60be2419f65641a33dd99a0f9d36668"
+      "sha256": "cc0fe3a50a1b02c0ba405fb01ec379804c968258b7b18a659833fbd53977448d"
     },
     {
       "path": "postflop-core/src/river/layout.rs",
-      "sha256": "311470c237bb863e3473f5eddd2f68d3da1a7ecf4ab708ab62e163ed115ab661"
+      "sha256": "07d7bc3623fb037a31861efa8f1a61fe924c533d2c5bd50bde405856c635fc67"
     },
     {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "b3a8db962eb5f4d2283f1b310e32b415be89b87378b8f91f61888dbb2cbb7974"
+      "sha256": "4d74fd103d7e2e036279a49fec969ce8209ec4a63d98c962fe1f9cd85bf7558a"
     },
     {
       "path": "postflop-core/src/river/parallel_eval.rs",
@@ -95,11 +95,15 @@
     },
     {
       "path": "postflop-core/src/river/training.rs",
-      "sha256": "ef56dc58a9cd1c625445ec0ad02d17fe7320a596a48d5f6bcc1be2a92215c739"
+      "sha256": "2314f7f5e7766e9d4ba382bdc807019caee769f30fda98c34ef63397e7fb9acc"
+    },
+    {
+      "path": "postflop-core/src/river/training/final_pair.rs",
+      "sha256": "21c7bd37eaed64c9808cdb395bd327992ae5c4e882b6e18e32d9b449cc7320d7"
     },
     {
       "path": "postflop-core/src/river/tree.rs",
-      "sha256": "ff95818bb9453286eb033df948cb640054589362ca4fc28448b84e9a5bdabd00"
+      "sha256": "41f73cf7598ca75cfa25e87946662041990f1b90e9d5cbef2618962cc2f98268"
     },
     {
       "path": "postflop-core/src/river/view.rs",
@@ -133,7 +137,7 @@
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm",
-      "sha256": "607a36dddbc938b1961a747424879c1c55dd43fb79ac39682390318943bbbae7"
+      "sha256": "182d95f61ca3c74f48aa0f404741e9bc7882b8c2d6a25fcbf0dfffb93a8b1aca"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm.d.ts",

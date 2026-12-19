@@ -255,15 +255,17 @@ mod tests {
                             reach[live] = if mode == 4 { 1e-12 } else { 0.7 };
                         }
                         for pay in [[-2.3, 0.0, 6.11], [-0.0, 0.25, 1.0], [3.5, -1.0, 0.0]] {
-                            let mut expected = vec![0.; hands.combos[p].len()];
-                            let mut masses = expected.clone();
-                            let mut got = vec![f64::NAN; expected.len()];
-                            let mut scratch = got.clone();
-                            hands.sweep(p, &reach, pay, true, &mut expected, &mut masses);
-                            hands.values_into(p, &reach, pay, true, &mut got, &mut scratch);
-                            for (actual, reference) in [(got, expected), (scratch, masses)] {
-                                for (i, (a, b)) in actual.iter().zip(reference).enumerate() {
-                                    assert_eq!(a.to_bits(),b.to_bits(),"{board:?} {width}/{other} p={p} mode={mode} i={i} pay={pay:?} {a} vs {b}");
+                            for showdown in [true, false] {
+                                let mut expected = vec![0.; hands.combos[p].len()];
+                                let mut masses = expected.clone();
+                                let mut got = vec![f64::NAN; expected.len()];
+                                let mut scratch = got.clone();
+                                hands.sweep(p, &reach, pay, showdown, &mut expected, &mut masses);
+                                hands.values_into(p, &reach, pay, showdown, &mut got, &mut scratch);
+                                for (actual, reference) in [(got, expected), (scratch, masses)] {
+                                    for (i, (a, b)) in actual.iter().zip(reference).enumerate() {
+                                        assert_eq!(a.to_bits(),b.to_bits(),"{board:?} {width}/{other} p={p} mode={mode} i={i} pay={pay:?} {a} vs {b}");
+                                    }
                                 }
                             }
                         }
@@ -1026,6 +1028,9 @@ impl Hands {
                 plan.values(self, player, reach, payoffs, out, masses);
                 return;
             }
+        } else if let Some(plan) = &self.indexed[player] {
+            plan.fold(self, player, reach, payoffs[0], out, masses);
+            return;
         }
         self.sweep(player, reach, payoffs, showdown, out, masses);
     }

@@ -1,3 +1,5 @@
+import type { PostflopGameSpec } from './types';
+
 /** A stopping tolerance, never a different betting tree or continuation model.
  * The core/audit default stays at 0.5%; only a new interactive study starts fast. */
 export const DEFAULT_STUDY_TARGET = 0.02;
@@ -9,10 +11,32 @@ export const STUDY_QUALITY_PRESETS = [
   { value: '0.0001', label: 'Fine · 0.01% of starting pot' },
 ];
 
+// Large all-ins are the volatile actions addressed by the weighted schedule.
+// This selection affects training only. Every solve still certifies the full game.
+export function useWideFlopSchedule(game: PostflopGameSpec): boolean {
+  return game.board.length === 3 && game.betting.includeAllIn
+    && Math.min(...game.stacks) >= 10 * (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1])
+    && game.ranges.every(range => {
+      // The planner has validated keys and uniqueness. Match its removal of
+      // zero-weight and board-blocked hands before choosing a schedule.
+      let live = 0;
+      for (const { comboKey, weight } of range) {
+        if (weight === 0) continue;
+        const high = Math.floor((1 + Math.sqrt(1 + 8 * comboKey)) / 2);
+        const low = comboKey - high * (high - 1) / 2;
+        if (!game.board.includes(high) && !game.board.includes(low) && ++live >= 16) return true;
+      }
+      return false;
+    });
+}
+
 /** Avoid stepping straight from 8 to 32 on rapidly converging large trees.
  * A check freezes/evaluates the actual policy; it cannot change training or
  * relax the requested target. Keep later checks bounded to amortize BR work. */
-export function shouldCheckPolicy(iteration: number, largeTree = false): boolean {
+export function shouldCheckPolicy(iteration: number, largeTree = false, wideFlop = false): boolean {
+  // Wide trees have expensive full best-response walks. Certify every
+  // 64 updates from the start, without changing the requested tolerance.
+  if (largeTree && wideFlop) return iteration > 0 && iteration % 64 === 0;
   // On multi-million-cell layouts these full response/hash traversals cost
   // seconds. Spend the first 12 updates training, rather than certifying two
   // transient opening averages. No policy is served during that warm-up.

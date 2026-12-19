@@ -9,6 +9,7 @@ use crate::{
 use std::{collections::HashMap, ops::Deref, sync::Arc};
 
 pub(super) struct Shape {
+    pub regret_weights: Box<[f64]>,
     pub depth: usize,
     pub state: State,
     pub actions: Vec<Action>,
@@ -33,8 +34,14 @@ impl Deref for Node {
 pub(super) fn build(
     g: &ValidatedGame,
     capacity: usize,
+    schedule: super::TrainingSchedule,
 ) -> Result<(Vec<Node>, Vec<Vec<u8>>, usize), CoreError> {
-    fn geometry(g: &ValidatedGame, s: State, depth: usize) -> Result<Arc<Shape>, CoreError> {
+    fn geometry(
+        g: &ValidatedGame,
+        s: State,
+        depth: usize,
+        schedule: super::TrainingSchedule,
+    ) -> Result<Arc<Shape>, CoreError> {
         let actions = s.actions(&g.spec.betting);
         let mut payoffs = [[0.0; 3]; 2];
         if matches!(s.phase, Phase::Fold | Phase::Showdown) {
@@ -53,15 +60,40 @@ pub(super) fn build(
         }
         let mut children = Vec::new();
         for a in &actions {
-            children.push(geometry(g, s.play(&a.id, &g.spec.betting)?, depth + 1)?);
+            children.push(geometry(
+                g,
+                s.play(&a.id, &g.spec.betting)?,
+                depth + 1,
+                schedule,
+            )?);
         }
         if s.phase == Phase::Chance {
             let card = (0..52u8)
                 .find(|c| !s.board.contains(c))
                 .expect("incomplete public board");
-            children.push(geometry(g, s.deal(card, &g.spec.betting)?, depth + 1)?);
+            children.push(geometry(
+                g,
+                s.deal(card, &g.spec.betting)?,
+                depth + 1,
+                schedule,
+            )?);
         }
+        // Scale regret increments for volatile wagers, never chip payoffs,
+        // reach or the best-response calculation. Fixed positive weights
+        // preserve the sign of each action's cumulative regret.
+        let regret_weights = actions
+            .iter()
+            .map(|a| match (schedule, a.kind) {
+                (super::TrainingSchedule::WideFlop, "bet" | "raise") => (1.0
+                    + a.target.unwrap() as f64 / s.pot() as f64)
+                    .sqrt()
+                    .recip(),
+                (super::TrainingSchedule::WideFlop, "call") => 0.125,
+                _ => 1.0,
+            })
+            .collect();
         Ok(Arc::new(Shape {
+            regret_weights,
             depth,
             state: s,
             actions,
@@ -123,7 +155,7 @@ pub(super) fn build(
             Ok(id)
         }
     }
-    let root = geometry(g, g.root(), 0)?;
+    let root = geometry(g, g.root(), 0, schedule)?;
     let mut nodes = Vec::new();
     nodes
         .try_reserve_exact(capacity)

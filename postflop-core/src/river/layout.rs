@@ -132,8 +132,12 @@ mod tests {
             let spec: GameSpec = serde_json::from_value(fixture["game"].clone()).unwrap();
             let game = spec.validate().unwrap();
             let census = crate::memory::estimate(&game);
-            let (nodes, _, cells) =
-                super::super::tree::build(&game, census.tree_nodes as usize).unwrap();
+            let (nodes, _, cells) = super::super::tree::build(
+                &game,
+                census.tree_nodes as usize,
+                super::super::TrainingSchedule::Classic,
+            )
+            .unwrap();
             assert!(cells as u64 <= census.retained_cells);
             assert!(nodes.len() as u64 <= census.tree_nodes);
             assert_eq!(nodes.capacity() as u64, census.tree_nodes);

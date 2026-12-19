@@ -238,10 +238,31 @@ browser evidence belongs in the plan, not a claim that all M6 timing gates pass.
 
 ## M4 joint flop/turn/river extension
 
-A three-card root uses algorithm `exact-flop-turn-river-dcfr-1.5-0-2-f64-v1`.
+A three-card root defaults to `exact-flop-turn-river-dcfr-1.5-0-2-f64-v1`.
+Native and WASM session requests can omit `trainingSchedule` or send
+`"classic"` to replay it. Only a flop request can opt into `"wide-flop"`,
+with a distinct fingerprint `exact-flop-turn-river-weighted-dcfr-f64-v1`.
+The game key, actions, exact cards, EV basis, memory gate and qualification
+test are shared. Update counts and trained policies can differ.
+
+For wide-flop training, multiply instantaneous regret by 1/8 for calls,
+by `1 / sqrt(1 + target / pot)` for bets or raises (target is the street
+total in chips, pot is before the action), and by 1 otherwise. These positive
+weights apply only to the training update. After each pair of alternating
+walks, discount positive regret by `t^1.5 / (1 + t^1.5)`, negative regret by
+0.9 facing a wager or 0.5 otherwise, and the own-reach average by
+`(t / (t + 1))^4`, with one-based t. Even unreachable rows receive their
+decision-specific discounts. Every qualification walk uses actual chip
+payoffs and both full best responses against the frozen average.
+
+See [browser measurements and selection criteria](batched-showdowns-2026-12-18.md)
+for the worker's use of this schedule.
+
 One average policy covers the complete configured game. Chance integration uses
 **1/45** for the turn and then **1/44** for the river per compatible private deal.
-Both private holdings are masked at each arrival. Future decisions stay below
+Each arrival excludes private hands containing a board card. In all-in
+training branches with no decisions left, the final board mask removes
+both runout cards after the two chance divisions. Future decisions stay below
 their public arrivals in the tree; earlier best responses integrate hidden
 future cards before maximizing. The existing `card:<integer>` path events and
 qualified-key/cancellation contracts are unchanged.

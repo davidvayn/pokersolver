@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, shouldCheckPolicy, STUDY_QUALITY_PRESETS } from './quality';
+import { DEFAULT_STUDY_TARGET, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
+import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 
 describe('interactive solve quality', () => {
@@ -8,6 +9,24 @@ describe('interactive solve quality', () => {
       .toEqual([1,8,16,24,32,48,64,96,128]);
     expect(Array.from({length: 130}, (_, i) => i).filter(i => shouldCheckPolicy(i, true)))
       .toEqual([12,16,24,32,48,64,96,128]);
+    expect(Array.from({length: 258}, (_, i) => i).filter(i => shouldCheckPolicy(i, true, true)))
+      .toEqual([64,128,192,256]);
+  });
+  it('selects the wide schedule only for deep all-in flops with two live wide ranges', () => {
+    const game = benchmarkGame('flop-rainbow');
+    const hands = Array.from({length: 16}, (_, comboKey) => ({comboKey, weight: 1}));
+    game.ranges = [hands, hands];
+    game.board = [48,37,22];
+    game.betting.includeAllIn = true;
+    game.stacks = [20000, 100000]; game.potBeforeStreet = 2000; game.streetBets = [0,0];
+    expect(useWideFlopSchedule(game)).toBe(true);
+    expect(useWideFlopSchedule({...game, board: [...game.board, 10]})).toBe(false);
+    expect(useWideFlopSchedule({...game, betting: {...game.betting, includeAllIn: false}})).toBe(false);
+    expect(useWideFlopSchedule({...game, streetBets: [0,1]})).toBe(false);
+    expect(useWideFlopSchedule({...game, stacks: [100000,19999]})).toBe(false);
+    const short = [...hands.slice(1), {comboKey: 0, weight: 0}, {comboKey: 1323, weight: 1}];
+    expect(useWideFlopSchedule({...game, ranges: [short, hands]})).toBe(false);
+    expect(useWideFlopSchedule({...game, ranges: [hands, short]})).toBe(false);
   });
   it('starts a new study at an explicitly selectable quick tolerance', () => {
     const transport = {start() {}, view() {}, cancel() {}, dispose() {}};

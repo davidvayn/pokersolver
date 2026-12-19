@@ -25,6 +25,23 @@ pub use view::{RiverRow, RiverView};
 pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
 pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
+pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrainingSchedule {
+    #[default]
+    Classic,
+    WideFlop,
+}
+
+#[derive(Clone, Copy)]
+struct Discount {
+    positive: f64,
+    negative: f64,
+    average: f64,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SolveOptions {
@@ -42,6 +59,8 @@ impl Default for SolveOptions {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SolveRequest {
+    #[serde(default)]
+    pub training_schedule: TrainingSchedule,
     pub game: GameSpec,
     #[serde(default)]
     pub options: SolveOptions,
@@ -95,6 +114,7 @@ pub struct SolvePlan {
     pub maximum_private_rows: usize,
 }
 pub struct RiverSolve {
+    schedule: TrainingSchedule,
     pub(super) game: ValidatedGame,
     nodes: Vec<Node>,
     boards: Vec<Vec<u8>>,
@@ -118,11 +138,15 @@ impl RiverSolve {
         }
         let request: SolveRequest =
             serde_json::from_str(json).map_err(|e| invalid("request", e.to_string()))?;
+        if request.training_schedule == TrainingSchedule::WideFlop && request.game.board.len() != 3
+        {
+            return Err(invalid("schedule", "wide-flop requires a flop root"));
+        }
         Ok(request)
     }
     pub fn from_json(json: &str) -> Result<Self, CoreError> {
         let request = Self::request(json)?;
-        Self::new(request.game, request.options)
+        Self::with_schedule(request.game, request.options, request.training_schedule)
     }
     fn prepare(
         spec: GameSpec,
@@ -171,6 +195,13 @@ impl RiverSolve {
         })
     }
     pub fn new(spec: GameSpec, options: SolveOptions) -> Result<Self, CoreError> {
+        Self::with_schedule(spec, options, TrainingSchedule::Classic)
+    }
+    fn with_schedule(
+        spec: GameSpec,
+        options: SolveOptions,
+        schedule: TrainingSchedule,
+    ) -> Result<Self, CoreError> {
         let workers = layout::workers();
         let (game, census, estimate) = Self::prepare(spec, &options, workers)?;
         if estimate > options.memory_budget_bytes {
@@ -182,7 +213,7 @@ impl RiverSolve {
                 "public-node bound exceeds target address space",
             )
         })?;
-        let (nodes, boards, cells) = tree::build(&game, capacity)?;
+        let (nodes, boards, cells) = tree::build(&game, capacity, schedule)?;
         if cells as u64 > census.retained_cells || nodes.len() as u64 > census.tree_nodes {
             return Err(invalid(
                 "memory-budget",
@@ -216,6 +247,7 @@ impl RiverSolve {
         let scratch = scratch::frames(&nodes, rows, workers > 0);
         let parallel_scratch = scratch::parallel_frames(&nodes, rows, workers);
         Ok(Self {
+            schedule,
             game,
             nodes,
             boards,
@@ -254,6 +286,7 @@ impl RiverSolve {
     // let the compiler unroll the common check/bet and fold/call/raise rows.
     #[inline]
     fn normalize(source: &[f64], out: &mut [f64], count: usize) {
+        #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
         #[inline]
         fn fixed<const N: usize>(source: &[f64], out: &mut [f64]) {
             for (row, dst) in source
@@ -276,6 +309,9 @@ impl RiverSolve {
             2 => training::simd::normalize_binary(source, out),
             #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
             2 => fixed::<2>(source, out),
+            #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+            3 => training::simd::normalize_ternary(source, out),
+            #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
             3 => fixed::<3>(source, out),
             _ => {
                 for (row, dst) in source.chunks_exact(count).zip(out.chunks_exact_mut(count)) {
@@ -326,7 +362,20 @@ impl RiverSolve {
         for _ in 0..count {
             let t = (self.iterations + 1) as f64;
             let power = t * t.sqrt();
-            let factors = (power / (power + 1.0), (t / (t + 1.0)).powi(2));
+            let linear = t / (t + 1.0);
+            let factors = Discount {
+                positive: power / (power + 1.0),
+                negative: if self.schedule == TrainingSchedule::WideFlop {
+                    0.9
+                } else {
+                    0.5
+                },
+                average: if self.schedule == TrainingSchedule::WideFlop {
+                    linear.powi(4)
+                } else {
+                    linear.powi(2)
+                },
+            };
             // The second walk is the last reader of each undiscounted row.
             for p in 0..2 {
                 self.train(
@@ -352,7 +401,7 @@ impl RiverSolve {
         opponent: &[f64],
         value: &mut [f64],
         scratch: &mut [scratch::Frame],
-        discount: Option<(f64, f64)>,
+        discount: Option<Discount>,
     ) {
         training::Training {
             discount,
@@ -639,6 +688,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlop => WIDE_FLOP_ALGORITHM,
             3 => FLOP_ALGORITHM,
             4 => TURN_ALGORITHM,
             _ => ALGORITHM,
@@ -772,12 +822,16 @@ fn accumulate(value: &mut [f64], child: &[f64]) {
     }
 }
 
-fn discount(regrets: &mut [f64], average: &mut [f64], positive: f64, avg: f64) {
+fn discount(regrets: &mut [f64], average: &mut [f64], factors: Discount) {
     for r in regrets {
-        *r *= if *r >= 0.0 { positive } else { 0.5 };
+        *r *= if *r >= 0.0 {
+            factors.positive
+        } else {
+            factors.negative
+        };
     }
     for a in average {
-        *a *= avg;
+        *a *= factors.average;
     }
 }
 #[cfg(test)]
@@ -1166,7 +1220,15 @@ mod tests {
     fn dcfr_discounts_both_signs_and_average() {
         let mut r = [4.0, -4.0];
         let mut a = [2.0, 6.0];
-        super::discount(&mut r, &mut a, 0.75, 0.25);
+        super::discount(
+            &mut r,
+            &mut a,
+            Discount {
+                positive: 0.75,
+                negative: 0.5,
+                average: 0.25,
+            },
+        );
         assert_eq!(r, [3.0, -2.0]);
         assert_eq!(a, [0.5, 1.5]);
     }
@@ -1178,7 +1240,7 @@ mod tests {
             serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
         game.board.truncate(4);
         game.stacks = [2000, 2000];
-        let run = |fused: bool, zero: bool| {
+        let run = |fused: bool, zero: bool, negative: f64| {
             let mut s = RiverSolve::new(game.clone(), SolveOptions::default()).unwrap();
             s.step(5).unwrap();
             let mut own = vec![1.0; s.game.spec.ranges[1].len()];
@@ -1189,7 +1251,11 @@ mod tests {
             }
             let mut values = vec![0.0; own.len()];
             let mut scratch = std::mem::take(&mut s.scratch);
-            let factors = (0.83, 0.79);
+            let factors = Discount {
+                positive: 0.83,
+                negative,
+                average: 0.79,
+            };
             s.train(
                 0,
                 1,
@@ -1200,7 +1266,21 @@ mod tests {
                 fused.then_some(factors),
             );
             if !fused {
-                super::discount(&mut s.regrets, &mut s.average, factors.0, factors.1);
+                for n in &s.nodes {
+                    let Some(actor) = n.state.to_act else {
+                        continue;
+                    };
+                    let end = n.offset + n.actions.len() * s.game.spec.ranges[actor as usize].len();
+                    let response = n.actions.iter().any(|a| a.kind == "call");
+                    super::discount(
+                        &mut s.regrets[n.offset..end],
+                        &mut s.average[n.offset..end],
+                        Discount {
+                            negative: if response { negative } else { 0.5 },
+                            ..factors
+                        },
+                    );
+                }
             }
             values
                 .into_iter()
@@ -1210,7 +1290,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         for zero in [true, false] {
-            assert!(run(true, zero) == run(false, zero));
+            for negative in [0.5, 0.9] {
+                assert!(run(true, zero, negative) == run(false, zero, negative));
+            }
         }
     }
 

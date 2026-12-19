@@ -18,6 +18,8 @@
 
 ## Evidence and formats
 
+- [Batched showdowns and weighted flop training](solver/batched-showdowns-2026-12-18.md)
+  compares the 32-hand benchmark and additional boards at the Standard target.
 - [Wide terminal payoffs](solver/terminal-payoffs-2026-12-18.md) reports
   native costs by reach density, browser flop timing and scalar river checks.
 - [Accepted saved studies](solver/accepted-solutions.md): all 37 identities,

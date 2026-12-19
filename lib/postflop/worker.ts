@@ -3,7 +3,7 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { shouldCheckPolicy } from './quality';
+import { shouldCheckPolicy, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -12,6 +12,7 @@ let engine: Pick<typeof portable, 'RiverSession' | 'postflop_allocation_stats' |
 let session: InstanceType<typeof portable.RiverSession> | null = null;
 let computeThreads: 1 | 4 | 8 | 10 = 1;
 let largeTree = false;
+let wideFlop = false;
 let jobId = 0;
 let gameKey: string | null = null;
 let strategyKey: string | null = null;
@@ -38,7 +39,7 @@ function advance() {
     phases.trainingMs += performance.now() - mark;
     // Short early checks, then bounded evaluation intervals. No wall
     // clock deadline discards the solve or silently changes its target.
-    const checking = shouldCheckPolicy(iteration, largeTree);
+    const checking = shouldCheckPolicy(iteration, largeTree, wideFlop);
     let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
@@ -112,7 +113,10 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     }
     engine.postflop_reset_allocation_peak();
     mark = performance.now();
-    session = new engine.RiverSession(encoded);
+    wideFlop = useWideFlopSchedule(request.game);
+    session = new engine.RiverSession(wideFlop
+      ? JSON.stringify({ game: request.game, options: request.options, trainingSchedule: 'wide-flop' })
+      : encoded);
     // Keep navigation reuse small; this quota is separate from WASM allocation
     // diagnostics and is released with the task-owned worker on replacement.
     viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));

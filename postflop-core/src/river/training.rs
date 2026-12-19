@@ -1,6 +1,8 @@
 //! Disjoint subtree training borrows; immutable geometry/kernels are shared.
-use super::{kernel::Hands, scratch, tree::Node, RiverSolve};
+use super::{kernel::Hands, scratch, tree::Node, Discount, RiverSolve};
 use crate::{game::ValidatedGame, rules::Phase};
+
+mod final_pair;
 
 pub(super) struct Training<'a> {
     pub game: &'a ValidatedGame,
@@ -12,9 +14,54 @@ pub(super) struct Training<'a> {
     pub base: usize,
     // Only the final traverser discounts policy rows, after reading the
     // undiscounted strategy and applying any updates from this iteration.
-    pub discount: Option<(f64, f64)>,
+    pub discount: Option<Discount>,
 }
+impl Discount {
+    // Keep more negative regret when facing a wager. The fold/call fast
+    // path is always a response, so it uses the original factors directly.
+    fn at(self, node: &Node) -> Self {
+        if node.state.street_bets[0] == node.state.street_bets[1] {
+            Self {
+                negative: 0.5,
+                ..self
+            }
+        } else {
+            self
+        }
+    }
+}
+
 impl Training<'_> {
+    fn discount_skipped(&mut self, id: usize, factors: Discount) {
+        let n = &self.nodes[id];
+        if factors.negative == 0.5 {
+            let range = n.offset - self.base..n.end_offset - self.base;
+            super::discount(
+                &mut self.regrets[range.clone()],
+                &mut self.average[range],
+                factors,
+            );
+            return;
+        }
+        // Preorder expansion makes each subtree a contiguous policy slice.
+        // A skipped mixed subtree still needs each decision's own factors.
+        for node in &self.nodes[id..] {
+            if node.offset >= n.end_offset {
+                break;
+            }
+            let Some(p) = node.state.to_act else {
+                continue;
+            };
+            let start = node.offset - self.base;
+            let end = start + node.actions.len() * self.game.spec.ranges[p as usize].len();
+            super::discount(
+                &mut self.regrets[start..end],
+                &mut self.average[start..end],
+                factors.at(node),
+            );
+        }
+    }
+
     fn kernel(&self, context: usize) -> &Hands {
         &self.hands[self.context_kernel[context]]
     }
@@ -35,26 +82,33 @@ impl Training<'_> {
         let n = &self.nodes[id];
         if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
             value.fill(0.0);
-            if let Some((positive, avg)) = self.discount {
-                let start = n.offset - self.base;
-                let end = n.end_offset - self.base;
-                super::discount(
-                    &mut self.regrets[start..end],
-                    &mut self.average[start..end],
-                    positive,
-                    avg,
-                );
+            if let Some(factors) = self.discount {
+                self.discount_skipped(id, factors);
             }
             return;
         }
         if n.state.phase == Phase::Chance {
             value.fill(0.0);
             let chance = (48 - n.state.board.len()) as f64;
+            // A chance subtree without decision cells only deals out to
+            // showdown. Terminal payoffs depend solely on opposing reach.
+            let terminal = n.offset == n.end_offset;
+            if terminal && opponent.iter().all(|&reach| reach == 0.0) {
+                return;
+            }
+            let flop_runout = terminal && n.state.board.len() == 3;
             // Exactly 45 turns / 44 rivers per compatible private deal. Every
             // child uses the same divisions, with a different private-card mask.
             let weighted_other = &mut frame.masses[..opponent.len()];
             for (weighted, &reach) in weighted_other.iter_mut().zip(opponent) {
                 *weighted = reach / chance;
+            }
+            if flop_runout {
+                // The final board mask also removes every holding blocked on
+                // the turn. Apply it after the two original divisions.
+                for weighted in weighted_other.iter_mut() {
+                    *weighted /= 44.0;
+                }
             }
             #[cfg(feature = "parallel")]
             if n.children.len() >= 8 && own.len() >= 8 {
@@ -66,6 +120,18 @@ impl Training<'_> {
                     }
                     return;
                 }
+            }
+            if terminal {
+                if flop_runout {
+                    let child_value = &mut frame.children[..own.len()];
+                    for &turn in &n.children {
+                        self.terminal_rivers(turn, p, weighted_other, child_value, &mut tail[0]);
+                        accumulate(value, child_value);
+                    }
+                } else {
+                    self.terminal_rivers(id, p, weighted_other, value, &mut tail[0]);
+                }
+                return;
             }
             let next_own = &mut frame.own[..own.len()];
             let next_other = &mut frame.other[..opponent.len()];
@@ -88,18 +154,18 @@ impl Training<'_> {
             return;
         }
         if n.state.phase != Phase::Decision {
-            self.kernel(n.context).values_into(
-                p,
-                opponent,
-                n.payoffs[p],
-                n.state.phase == Phase::Showdown,
-                value,
-                &mut frame.masses[..own.len()],
-            );
+            self.terminal_value(n, p, opponent, value, &mut frame.masses[..own.len()]);
             return;
         }
         let actor = n.state.to_act.unwrap() as usize;
         let actions = n.children.len();
+        if actions == 2
+            && self.nodes[n.children[0]].state.phase == Phase::Fold
+            && self.nodes[n.children[1]].state.phase == Phase::Showdown
+        {
+            self.final_pair(id, p, own, opponent, value, frame);
+            return;
+        }
         let offset = n.offset - self.base;
         // Each information set is visited once per traverser walk, and own
         // regret updates happen after all children. No normalized global copy is
@@ -107,38 +173,30 @@ impl Training<'_> {
         let length = actions * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
         RiverSolve::normalize(&self.regrets[offset..offset + length], policy, actions);
-        // At a final fold/call, own reach no longer affects either leaf.
-        // The two actions see exactly the same opposing reach when we act.
-        let final_pair = actions == 2
-            && self.nodes[n.children[0]].state.phase == Phase::Fold
-            && self.nodes[n.children[1]].state.phase == Phase::Showdown;
         if actor == p {
             let values = &mut frame.children[..actions * own.len()];
-            if final_pair {
-                let (fold, call) = values.split_at_mut(own.len());
-                let masses = &mut frame.masses[..own.len()];
-                self.kernel(n.context).fold_call_into(
-                    p,
-                    opponent,
-                    self.nodes[n.children[0]].payoffs[p][0],
-                    self.nodes[n.children[1]].payoffs[p],
-                    fold,
-                    call,
-                    masses,
-                );
-            } else {
-                let mut reaches = ActionReaches::new(
-                    own,
-                    policy,
-                    actions,
-                    [&mut frame.own, &mut frame.other, &mut frame.masses],
-                );
-                for (a, (&child, child_value)) in n
-                    .children
-                    .iter()
-                    .zip(values.chunks_exact_mut(own.len()))
-                    .enumerate()
-                {
+            let mut reaches = ActionReaches::new(
+                own,
+                policy,
+                actions,
+                [&mut frame.own, &mut frame.other, &mut frame.masses],
+            );
+            for (a, (&child, child_value)) in n
+                .children
+                .iter()
+                .zip(values.chunks_exact_mut(own.len()))
+                .enumerate()
+            {
+                let child_node = &self.nodes[child];
+                if matches!(child_node.state.phase, Phase::Fold | Phase::Showdown) {
+                    self.terminal_value(
+                        child_node,
+                        p,
+                        opponent,
+                        child_value,
+                        &mut tail[0].masses[..own.len()],
+                    );
+                } else {
                     self.train(
                         child,
                         p,
@@ -154,25 +212,46 @@ impl Training<'_> {
             // value and visit its contiguous regret and average cells together.
             let regrets = &mut self.regrets[offset..offset + length];
             let average = &mut self.average[offset..offset + length];
-            let discount = self.discount;
+            let discount = self.discount.map(|d| d.at(n));
             match actions {
                 2 => update_fixed_rows::<2, 4>(
-                    own, policy, values, regrets, average, value, discount,
+                    own,
+                    policy,
+                    values,
+                    regrets,
+                    average,
+                    value,
+                    &n.regret_weights,
+                    discount,
                 ),
                 3 => update_fixed_rows::<3, 6>(
-                    own, policy, values, regrets, average, value, discount,
+                    own,
+                    policy,
+                    values,
+                    regrets,
+                    average,
+                    value,
+                    &n.regret_weights,
+                    discount,
                 ),
                 _ => update_rows(
-                    own, policy, values, regrets, average, value, actions, discount,
+                    own,
+                    policy,
+                    values,
+                    regrets,
+                    average,
+                    value,
+                    actions,
+                    &n.regret_weights,
+                    discount,
                 ),
             }
         } else {
-            if let Some((positive, avg)) = self.discount {
+            if let Some(factors) = self.discount.map(|d| d.at(n)) {
                 super::discount(
                     &mut self.regrets[offset..offset + length],
                     &mut self.average[offset..offset + length],
-                    positive,
-                    avg,
+                    factors,
                 );
             }
             let mut reaches = ActionReaches::new(
@@ -184,12 +263,12 @@ impl Training<'_> {
             value.fill(0.0);
             let child_value = &mut frame.children[..own.len()];
             for (a, &child) in n.children.iter().enumerate() {
-                if final_pair {
-                    self.kernel(n.context).values_into(
+                let child_node = &self.nodes[child];
+                if matches!(child_node.state.phase, Phase::Fold | Phase::Showdown) {
+                    self.terminal_value(
+                        child_node,
                         p,
                         reaches.get(a),
-                        self.nodes[child].payoffs[p],
-                        a == 1,
                         child_value,
                         &mut tail[0].masses[..own.len()],
                     );
@@ -208,6 +287,47 @@ impl Training<'_> {
             }
         }
     }
+
+    #[inline]
+    fn terminal_value(
+        &self,
+        node: &Node,
+        p: usize,
+        opponent: &[f64],
+        value: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        self.kernel(node.context).values_into(
+            p,
+            opponent,
+            node.payoffs[p],
+            node.state.phase == Phase::Showdown,
+            value,
+            masses,
+        );
+    }
+
+    fn terminal_rivers(
+        &self,
+        id: usize,
+        p: usize,
+        weighted_other: &[f64],
+        value: &mut [f64],
+        frame: &mut scratch::Frame,
+    ) {
+        value.fill(0.0);
+        let masked = &mut frame.other[..weighted_other.len()];
+        let child_value = &mut frame.children[..value.len()];
+        let masses = &mut frame.masses[..value.len()];
+        for &id in &self.nodes[id].children {
+            let child = &self.nodes[id];
+            let kernel = self.kernel(child.context);
+            mask_reach(weighted_other, &kernel.valid[1 - p], masked);
+            kernel.values_into(p, masked, child.payoffs[p], true, child_value, masses);
+            accumulate(value, child_value);
+        }
+    }
+
     #[cfg(feature = "parallel")]
     fn chance(
         &mut self,
@@ -219,7 +339,10 @@ impl Training<'_> {
         workers: &mut [scratch::ParallelFrame],
         tail_depth: usize,
     ) {
-        let children = &self.nodes[id].children;
+        let n = &self.nodes[id];
+        let children = &n.children;
+        let terminal = n.offset == n.end_offset;
+        let dealing_turn = n.state.board.len() == 3;
         let first = self.nodes[children[0]].offset;
         let end = self.nodes[*children.last().unwrap()].end_offset;
         let mut regrets = &mut self.regrets[first - self.base..end - self.base];
@@ -232,7 +355,7 @@ impl Training<'_> {
         // make every update wait for the slowest core. Hand out these large
         // branches on demand; cheaper river branches stay batched. The queue
         // owns only the unclaimed slices, never a lock during traversal.
-        let batch = if nodes[id].state.board.len() == 3 {
+        let batch = if dealing_turn {
             1
         } else {
             children.len().div_ceil(lanes)
@@ -278,9 +401,30 @@ impl Training<'_> {
                     let own_scratch = &mut worker.own[..own.len()];
                     let other_scratch = &mut worker.other[..opponent.len()];
                     for (&child, value) in children.iter().zip(values.chunks_exact_mut(own.len())) {
-                        let kernel = &hands[context_kernel[nodes[child].context]];
-                        mask_reach(own, &kernel.valid[p], own_scratch);
+                        if terminal && dealing_turn {
+                            work.terminal_rivers(
+                                child,
+                                p,
+                                opponent,
+                                value,
+                                &mut worker.frames[depth],
+                            );
+                            continue;
+                        }
+                        let node = &nodes[child];
+                        let kernel = &hands[context_kernel[node.context]];
                         mask_reach(opponent, &kernel.valid[1 - p], other_scratch);
+                        if terminal {
+                            work.terminal_value(
+                                node,
+                                p,
+                                other_scratch,
+                                value,
+                                &mut worker.frames[depth].masses[..own.len()],
+                            );
+                            continue;
+                        }
+                        mask_reach(own, &kernel.valid[p], own_scratch);
                         work.train(
                             child,
                             p,
@@ -390,7 +534,8 @@ fn update_fixed_rows<const ACTIONS: usize, const PAIR: usize>(
     regrets: &mut [f64],
     average: &mut [f64],
     value: &mut [f64],
-    discount: Option<(f64, f64)>,
+    weights: &[f64],
+    discount: Option<Discount>,
 ) {
     let (first, rest) = children.split_at(own.len());
     let (second, third) = rest.split_at(own.len());
@@ -403,6 +548,7 @@ fn update_fixed_rows<const ACTIONS: usize, const PAIR: usize>(
         regrets,
         average,
         value,
+        weights,
         discount,
     );
     #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
@@ -433,18 +579,58 @@ fn update_fixed_rows<const ACTIONS: usize, const PAIR: usize>(
         }
         *value = expected;
         for a in 0..ACTIONS {
-            regrets[a] += child[a] - expected;
+            regrets[a] += (child[a] - expected) * weights[a];
             average[a] += reach * policy[a];
         }
-        if let Some((positive, avg)) = discount {
-            super::discount(regrets, average, positive, avg);
+        if let Some(factors) = discount {
+            super::discount(regrets, average, factors);
         }
     }
 }
 
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 pub(super) mod simd {
+    use super::Discount;
     use core::arch::wasm32::*;
+
+    // Pack two three-action rows as [a0 b0] [c0 a1] [b1 c1].
+    // Sum the actions in scalar order within each hand, then divide the
+    // original cells by their own row total. Leave an odd tail to scalar.
+    pub(in super::super) fn normalize_ternary(source: &[f64], out: &mut [f64]) {
+        let zero = f64x2_splat(0.0);
+        let third = f64x2_splat(1.0 / 3.0);
+        let (pairs, last) = source.as_chunks::<6>();
+        let (dest, tail) = out.as_chunks_mut::<6>();
+        for (r, dst) in pairs.iter().zip(dest) {
+            let positive = |pair| {
+                let x = load(pair);
+                v128_bitselect(x, zero, f64x2_ge(x, zero))
+            };
+            let cells = r.as_chunks::<2>().0;
+            let a = positive(&cells[0]);
+            let b = positive(&cells[1]);
+            let c = positive(&cells[2]);
+            let total = f64x2_add(
+                f64x2_add(i64x2_shuffle::<0, 3>(a, b), i64x2_shuffle::<1, 2>(a, c)),
+                i64x2_shuffle::<0, 3>(b, c),
+            );
+            let norm = |x, t| v128_bitselect(f64x2_div(x, t), third, f64x2_gt(t, zero));
+            let dst = dst.as_chunks_mut::<2>().0;
+            store(&mut dst[0], norm(a, i64x2_shuffle::<0, 0>(total, total)));
+            store(&mut dst[1], norm(b, total));
+            store(&mut dst[2], norm(c, i64x2_shuffle::<1, 1>(total, total)));
+        }
+        if !last.is_empty() {
+            let sum = last.iter().map(|x| x.max(0.0)).sum::<f64>();
+            for (v, &x) in tail.iter_mut().zip(last) {
+                *v = if sum > 0.0 {
+                    x.max(0.0) / sum
+                } else {
+                    1.0 / 3.0
+                };
+            }
+        }
+    }
 
     // The two actions in each row share their denominator. Keep x / total
     // on both lanes (no reciprocal) and the same uniform zero-row fallback.
@@ -487,11 +673,26 @@ pub(super) mod simd {
         regrets: &mut [f64],
         average: &mut [f64],
         value: &mut [f64],
-        discount: Option<(f64, f64)>,
+        weights: &[f64],
+        discount: Option<Discount>,
     ) -> usize {
         let zero = f64x2_splat(0.0);
-        let factors = discount
-            .map(|(positive, avg)| (f64x2_splat(positive), f64x2_splat(0.5), f64x2_splat(avg)));
+        let factors = discount.map(|d| {
+            (
+                f64x2_splat(d.positive),
+                f64x2_splat(d.negative),
+                f64x2_splat(d.average),
+            )
+        });
+        let weights = if ACTIONS == 3 {
+            [
+                f64x2(weights[0], weights[1]),
+                f64x2(weights[2], weights[0]),
+                f64x2(weights[1], weights[2]),
+            ]
+        } else {
+            [f64x2(weights[0], weights[1]); 3]
+        };
         for ((((&reach, policy), (regrets, average)), value), ((a, b), c)) in own
             .as_chunks::<2>()
             .0
@@ -576,7 +777,7 @@ pub(super) mod simd {
             for k in 0..ACTIONS {
                 let mut r = f64x2_add(
                     load(&regrets[k]),
-                    f64x2_sub(children[k], expected_per_cell[k]),
+                    f64x2_mul(f64x2_sub(children[k], expected_per_cell[k]), weights[k]),
                 );
                 let mut avg = f64x2_add(load(&average[k]), f64x2_mul(reach_per_cell[k], sigma[k]));
                 if let Some((positive, negative, factor)) = factors {
@@ -600,7 +801,8 @@ fn update_rows(
     average: &mut [f64],
     value: &mut [f64],
     actions: usize,
-    discount: Option<(f64, f64)>,
+    weights: &[f64],
+    discount: Option<Discount>,
 ) {
     let width = own.len();
     for (h, (&reach, value)) in own.iter().zip(value).enumerate() {
@@ -619,11 +821,11 @@ fn update_rows(
             .zip(policy)
             .enumerate()
         {
-            *regret += children[a * width + h] - expected;
+            *regret += (children[a * width + h] - expected) * weights[a];
             *average += reach * sigma;
         }
-        if let Some((positive, avg)) = discount {
-            super::discount(regrets, average, positive, avg);
+        if let Some(factors) = discount {
+            super::discount(regrets, average, factors);
         }
     }
 }
