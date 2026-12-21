@@ -275,6 +275,15 @@ retains its 32-hand cap, including when explicitly replayed on larger games.
 Integer turn-outcome counts may be computed in parallel. The four-lane
 matrix reduction may omit blocks of four exact zero reaches.
 
+The [river traversal optimizations](dcfr-traversal-2026-12-20.md)
+reuse per-lane scratch for blocker and rank sums. Indexed showdown rows
+can skip the tie term only when the original subtraction order yields
+zero. Final fold/call responses can reuse masses and accumulate directly
+into the parent. Threaded SIMD computes action probabilities for pairs
+of hands with separate denominators and a separate last row for odd widths.
+These changes leave update order, the configured game and frozen-policy
+identities intact.
+
 The browser selects weighted training for all-in-enabled flops with at
 least 16 live combos per side and both stacks at least ten times the
 current pot. It tries `"wide-flop-runout"` through 32 and `"wide-flop-dense"`

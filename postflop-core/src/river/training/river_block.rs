@@ -1,9 +1,7 @@
 //! A river opening with at most two wagers and no raises. All betting after
 //! the two check decisions is a final fold/call pair.
 use super::super::tree::Shape;
-use super::{
-    accumulate, fixed_opponent_reaches, normalize_rows, scratch, update_fixed_rows, Training,
-};
+use super::{fixed_opponent_reaches, normalize_rows, scratch, update_fixed_rows, Training};
 use crate::rules::{Action, Phase, State};
 use std::sync::Arc;
 
@@ -100,7 +98,7 @@ impl Training<'_> {
                 &[]
             };
             for (&child, wagered) in n.children[1..].iter().zip(wagered.chunks_exact_mut(width)) {
-                self.final_pair(child, p, own, opponent, wagered, next);
+                self.final_pair_opponent(child, p, opponent, wagered, next);
             }
             let regrets = &mut self.regrets[rows.clone()];
             let average = &mut self.average[rows];
@@ -149,15 +147,16 @@ impl Training<'_> {
             for check in value.iter_mut() {
                 *check += 0.0;
             }
-            let child_value = &mut frame.children[..width];
             let own_zero = own.iter().all(|&w| w == 0.0);
             for (&child, &opponent) in n.children[1..].iter().zip(&reaches[1..]) {
                 if own_zero && opponent.iter().all(|&w| w == 0.0) {
-                    self.skip_river_child(child, child_value);
+                    if let Some(factors) = self.discount {
+                        self.discount_skipped(child, factors);
+                    }
+                    // The running sum already absorbed its initial +0.0.
                 } else {
-                    self.final_pair(child, p, own, opponent, child_value, next);
+                    self.final_pair_own::<true>(child, p, own, opponent, value, next);
                 }
-                accumulate(value, child_value);
             }
         }
     }

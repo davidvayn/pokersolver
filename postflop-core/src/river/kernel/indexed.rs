@@ -2,9 +2,23 @@
 //! an opponent reach, or a sum of earlier slots. Keep the original addition
 //! order even for cards shared by many holdings.
 use super::Hands;
+use std::cell::RefCell;
 
 const COMPACT: usize = 256;
 const WIDE: usize = 512;
+
+struct Scratch {
+    slots: [f64; WIDE],
+    prefix: [f64; 129],
+}
+
+thread_local! {
+    // Terminal evaluation is synchronous and cannot recurse. Each lane can
+    // reuse its own scratch, writing every slot that the current plan reads.
+    static SCRATCH: RefCell<Scratch> = const {
+        RefCell::new(Scratch { slots: [0.0; WIDE], prefix: [0.0; 129] })
+    };
+}
 
 struct Row {
     own: u8,
@@ -33,7 +47,8 @@ impl Row {
 pub(super) struct Indexed {
     rows: Box<[Row]>,
     sums: Box<[u16]>,
-    mass_sums: usize,
+    mass_sums: u16,
+    zero_ties: u8,
     blocked: [u64; 2],
 }
 
@@ -100,6 +115,7 @@ impl Indexed {
         }
         let mass_sums = b.sums.len();
         let mut rows = Vec::with_capacity(h.sorted[p].len());
+        let mut zero_ties = 0;
         let mut lower = [0; 52];
         let mut cursor = 0;
         let mut own = 0;
@@ -121,10 +137,11 @@ impl Indexed {
                 let all = cards.map(|c| all[c as usize]);
                 let lower = cards.map(|c| lower[c as usize]);
                 let tied = cards.map(|c| tied[c as usize]);
+                let same = h.same[p][i].map_or(0, |j| (j + 1) as u8);
                 let high = |slot: u16, bit| ((slot >> 8) as u8) << bit;
-                rows.push(Row {
+                let row = Row {
                     own: i as u8,
-                    same: h.same[p][i].map_or(0, |j| (j + 1) as u8),
+                    same,
                     all: all.map(|slot| slot as u8),
                     start: cursor as u8,
                     lower: lower.map(|slot| slot as u8),
@@ -137,7 +154,19 @@ impl Indexed {
                         | high(tied[0], 4)
                         | high(tied[1], 5)
                         | high(tie, 6),
-                });
+                };
+                // The first card may cancel the whole group before the
+                // identical holding cancels the other card's marginal.
+                // With no first-card marginal, the second card can also
+                // cancel the whole group. Preserve this subtraction order.
+                rows.push(row);
+                if (tie == tied[0] && tied[1] == u16::from(same))
+                    || (tie == tied[1] && tied[0] == 0 && same == 0)
+                {
+                    let tail = rows.len() - 1;
+                    rows.swap(zero_ties, tail);
+                    zero_ties += 1;
+                }
             }
             own = group.own_end as usize;
         }
@@ -165,7 +194,8 @@ impl Indexed {
         Some(Box::new(Self {
             rows: rows.into_boxed_slice(),
             sums,
-            mass_sums,
+            mass_sums: mass_sums as u16,
+            zero_ties: zero_ties as u8,
             blocked,
         }))
     }
@@ -200,7 +230,7 @@ impl Indexed {
 
     // A fold needs only the initial card totals, before any rank prefixes.
     // Use the same compiled slots and cancellation fallback as the showdown.
-    pub(super) fn fold(
+    pub(super) fn fold<const ADD_TO_CALL: bool>(
         &self,
         h: &Hands,
         p: usize,
@@ -210,13 +240,13 @@ impl Indexed {
         masses: &mut [f64],
     ) {
         if self.is_wide(reach.len()) {
-            self.fold_impl::<WIDE>(h, p, reach, payoff, out, masses);
+            self.fold_impl::<WIDE, ADD_TO_CALL>(h, p, reach, payoff, out, masses);
         } else {
-            self.fold_impl::<COMPACT>(h, p, reach, payoff, out, masses);
+            self.fold_impl::<COMPACT, ADD_TO_CALL>(h, p, reach, payoff, out, masses);
         }
     }
 
-    fn fold_impl<const SLOTS: usize>(
+    fn fold_impl<const SLOTS: usize, const ADD_TO_CALL: bool>(
         &self,
         h: &Hands,
         p: usize,
@@ -225,25 +255,42 @@ impl Indexed {
         out: &mut [f64],
         masses: &mut [f64],
     ) {
-        masses.fill(0.0);
+        if !ADD_TO_CALL {
+            masses.fill(0.0);
+        }
         let (total, _) = self.totals(&h.valid[1 - p], reach);
-        if total == 0.0 {
+        if total == 0.0 || (ADD_TO_CALL && payoff == 0.0) {
+            if ADD_TO_CALL {
+                for v in out {
+                    *v += 0.0;
+                }
+            }
             return;
         }
-        let mut w = [0.; SLOTS];
-        Self::fill_slots(reach, &self.sums[..self.mass_sums], &mut w);
-        for row in &self.rows {
-            let i = row.own as usize;
-            let [a, b] = row.all;
-            let m = total - w[row.slot::<SLOTS>(a, 0)] - w[row.slot::<SLOTS>(b, 1)]
-                + w[row.same as usize];
-            masses[i] = if m <= total * 1e-4 {
-                h.direct_mass(p, i, reach)
-            } else {
-                m
-            };
-        }
-        if masses.iter().any(|&m| m != 0.) {
+        SCRATCH.with_borrow_mut(|scratch| {
+            let w = &mut scratch.slots;
+            Self::fill_slots::<SLOTS>(reach, &self.sums[..self.mass_sums as usize], w);
+            let small = total * 1e-4;
+            for row in &self.rows {
+                let i = row.own as usize;
+                let [a, b] = row.all;
+                let m = total - w[row.slot::<SLOTS>(a, 0)] - w[row.slot::<SLOTS>(b, 1)]
+                    + w[row.same as usize];
+                let mass = if m <= small {
+                    h.direct_mass(p, i, reach)
+                } else {
+                    m
+                };
+                if ADD_TO_CALL {
+                    // Only valid rows can have a nonzero call or fold value.
+                    // The initial +0 keeps even an all-zero fold positive.
+                    out[i] = (0.0 + mass * payoff) + out[i];
+                } else {
+                    masses[i] = mass;
+                }
+            }
+        });
+        if !ADD_TO_CALL && masses.iter().any(|&m| m != 0.) {
             for (v, &m) in out.iter_mut().zip(masses.iter()) {
                 *v = m * payoff;
             }
@@ -251,7 +298,7 @@ impl Indexed {
     }
 
     #[inline]
-    fn fill_slots<const SLOTS: usize>(reach: &[f64], sums: &[u16], w: &mut [f64; SLOTS]) {
+    fn fill_slots<const SLOTS: usize>(reach: &[f64], sums: &[u16], w: &mut [f64; WIDE]) {
         let start = reach.len() + 1;
         w[1..start].copy_from_slice(reach);
         for (k, &sum) in sums.iter().enumerate() {
@@ -295,17 +342,49 @@ impl Indexed {
         if total == 0.0 {
             return;
         }
-        let mut w = [0.; SLOTS];
-        Self::fill_slots(reach, &self.sums, &mut w);
-        let mut prefix = [0.0; 129];
-        for (k, hand) in h.sorted[q].iter().enumerate() {
-            prefix[k + 1] = prefix[k] + w[hand.id() + 1];
-        }
         // The direct-payoff threshold uses the full input, including any
         // board-blocked weights. The mass threshold uses only valid hands.
         let small = full * 1e-4;
+        let mass_small = total * 1e-4;
         masses.fill(0.0);
-        for row in &self.rows {
+        SCRATCH.with_borrow_mut(|Scratch { slots, prefix }| {
+            Self::fill_slots::<SLOTS>(reach, &self.sums, slots);
+            let mut sum = 0.0;
+            for (cell, hand) in prefix[1..].iter_mut().zip(&h.sorted[q]) {
+                sum += slots[hand.id() + 1];
+                *cell = sum;
+            }
+            let (zero_ties, tied) = self.rows.split_at(self.zero_ties as usize);
+            Self::showdown_rows::<SLOTS, false>(
+                zero_ties, h, p, reach, pay, out, masses, slots, prefix, total, small, mass_small,
+            );
+            Self::showdown_rows::<SLOTS, true>(
+                tied, h, p, reach, pay, out, masses, slots, prefix, total, small, mass_small,
+            );
+        });
+        if masses.iter().all(|&m| m == 0.0) {
+            out.fill(0.0);
+        }
+    }
+
+    fn showdown_rows<const SLOTS: usize, const TIES: bool>(
+        rows: &[Row],
+        h: &Hands,
+        p: usize,
+        reach: &[f64],
+        pay: [f64; 3],
+        out: &mut [f64],
+        masses: &mut [f64],
+        w: &[f64; WIDE],
+        prefix: &[f64; 129],
+        total: f64,
+        small: f64,
+        mass_small: f64,
+    ) {
+        let win = pay[2] - pay[0];
+        let tie = pay[1] - pay[0];
+        let empty_tie = 0.0 * tie;
+        for row in rows {
             let i = row.own as usize;
             let same = w[row.same as usize];
             let remove = |mass: f64, [a, b]: [u8; 2], bit, same: f64| {
@@ -313,7 +392,7 @@ impl Indexed {
                     .max(0.0)
             };
             let mut m = remove(total, row.all, 0, same);
-            if m <= total * 1e-4 {
+            if m <= mass_small {
                 m = h.direct_mass(p, i, reach)
             }
             masses[i] = m;
@@ -321,13 +400,71 @@ impl Indexed {
                 h.direct_value(p, i, reach, pay)
             } else {
                 m * pay[0]
-                    + remove(prefix[row.start as usize], row.lower, 2, 0.0) * (pay[2] - pay[0])
-                    + remove(w[row.slot::<SLOTS>(row.tie, 6)], row.tied, 4, same)
-                        * (pay[1] - pay[0])
+                    + remove(prefix[row.start as usize], row.lower, 2, 0.0) * win
+                    + if TIES {
+                        remove(w[row.slot::<SLOTS>(row.tie, 6)], row.tied, 4, same) * tie
+                    } else {
+                        empty_tie
+                    }
             };
         }
-        if masses.iter().all(|&m| m == 0.0) {
-            out.fill(0.0);
-        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{cards::Combo, game::ComboWeight, GameSpec};
+    use std::sync::Arc;
+
+    #[test]
+    fn second_blocker_does_not_remove_a_tie_rounding_residual() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../data/postflop/reference-v1.json"))
+                .unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        spec.board = vec![0, 4, 8, 12, 16];
+        let same = Combo::new(11, 10);
+        let tied = Combo::new(30, 10);
+        let stronger = Combo::new(31, 20);
+        let unit = |c: Combo| ComboWeight {
+            combo_key: c.key() as u16,
+            weight: 1.0,
+        };
+        spec.ranges = [
+            vec![unit(same)],
+            [same, tied, stronger]
+                .into_iter()
+                .chain(
+                    [1, 2, 3, 5, 6, 7, 9, 13, 14, 15, 17, 18, 19, 21, 22]
+                        .map(|card| Combo::new(20, card)),
+                )
+                .map(unit)
+                .collect(),
+        ];
+        let game = spec.validate().unwrap();
+        let hands = Hands::new(
+            Arc::new(super::super::Support::new(&game)),
+            &game.spec.board,
+        );
+        assert_eq!(hands.indexed[0].as_ref().unwrap().zero_ties, 0);
+
+        let identical_reach = 1e-20_f64;
+        let reach: Vec<_> = hands.combos[1]
+            .iter()
+            .map(|&c| match c {
+                c if c == same => identical_reach,
+                c if c == tied => 0.5,
+                c if c == stronger => 0.125,
+                _ => 0.0,
+            })
+            .collect();
+        let pay = [0.0, 1.0, 2.0];
+        let mut expected = [0.0];
+        hands.sweep(0, &reach, pay, true, &mut expected, &mut [0.0]);
+        let actual = hands.values(0, &reach, pay, true);
+        assert_eq!(expected[0].to_bits(), identical_reach.to_bits());
+        assert_eq!(actual[0].to_bits(), expected[0].to_bits());
     }
 }

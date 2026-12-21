@@ -625,11 +625,42 @@ fn update_fixed_rows<const ACTIONS: usize, const PAIR: usize, const HAS_POLICY: 
     let (first, rest) = children.split_at(own.len());
     let (second, third) = rest.split_at(own.len());
     let third = if ACTIONS == 3 { third } else { first };
-    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-    let done = simd::update_pairs::<ACTIONS, PAIR, HAS_POLICY>(
+    update_fixed_action_values::<ACTIONS, PAIR, HAS_POLICY, false, false>(
         own,
         policy,
         [first, second, third],
+        1.0,
+        regrets,
+        average,
+        value,
+        weights,
+        discount,
+    );
+}
+
+fn update_fixed_action_values<
+    const ACTIONS: usize,
+    const PAIR: usize,
+    const HAS_POLICY: bool,
+    const SCALE_FIRST: bool,
+    const ACCUMULATE: bool,
+>(
+    own: &[f64],
+    policy: &[f64],
+    [first, second, third]: [&[f64]; 3],
+    first_scale: f64,
+    regrets: &mut [f64],
+    average: &mut [f64],
+    value: &mut [f64],
+    weights: &[f64],
+    discount: Option<Discount>,
+) {
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let done = simd::update_pairs::<ACTIONS, PAIR, HAS_POLICY, SCALE_FIRST, ACCUMULATE>(
+        own,
+        policy,
+        [first, second, third],
+        first_scale,
         regrets,
         average,
         value,
@@ -665,12 +696,16 @@ fn update_fixed_rows<const ACTIONS: usize, const PAIR: usize, const HAS_POLICY: 
             RiverSolve::normalize(regrets, &mut row, ACTIONS);
             row
         };
-        let child = [a, b, c];
+        let child = [if SCALE_FIRST { a * first_scale } else { a }, b, c];
         let mut expected = 0.0;
         for a in 0..ACTIONS {
             expected += policy[a] * child[a];
         }
-        *value = expected;
+        if ACCUMULATE {
+            *value += expected;
+        } else {
+            *value = expected;
+        }
         for a in 0..ACTIONS {
             regrets[a] += (child[a] - expected) * weights[a];
             average[a] += reach * policy[a];
@@ -691,22 +726,28 @@ pub(super) mod simd {
         v128_bitselect(x, zero, f64x2_ge(x, zero))
     }
 
-    // Pack two three-action rows as [a0 b0] [c0 a1] [b1 c1].
-    // Sum actions in scalar order and divide each cell by its hand's total.
+    // Read two hand-major rows as [a0 b0] [c0 a1] [b1 c1].
+    // With one vector per action, all three actions share the total and mask.
     #[inline]
-    fn ternary_policy([a, b, c]: [v128; 3]) -> [v128; 3] {
+    fn ternary_action_policy([ab, ca, bc]: [v128; 3]) -> [v128; 3] {
         let zero = f64x2_splat(0.0);
         let third = f64x2_splat(1.0 / 3.0);
-        let [a, b, c] = [a, b, c].map(|x| positive(x, zero));
-        let total = f64x2_add(
-            f64x2_add(i64x2_shuffle::<0, 3>(a, b), i64x2_shuffle::<1, 2>(a, c)),
-            i64x2_shuffle::<0, 3>(b, c),
-        );
-        let norm = |x, t| v128_bitselect(f64x2_div(x, t), third, f64x2_gt(t, zero));
+        let [ab, ca, bc] = [ab, ca, bc].map(|x| positive(x, zero));
+        let a = i64x2_shuffle::<0, 3>(ab, ca);
+        let b = i64x2_shuffle::<1, 2>(ab, bc);
+        let c = i64x2_shuffle::<0, 3>(ca, bc);
+        let total = f64x2_add(f64x2_add(a, b), c);
+        let valid = f64x2_gt(total, zero);
+        [a, b, c].map(|x| v128_bitselect(f64x2_div(x, total), third, valid))
+    }
+
+    #[inline]
+    fn ternary_policy(rows: [v128; 3]) -> [v128; 3] {
+        let [a, b, c] = ternary_action_policy(rows);
         [
-            norm(a, i64x2_shuffle::<0, 0>(total, total)),
-            norm(b, total),
-            norm(c, i64x2_shuffle::<1, 1>(total, total)),
+            i64x2_shuffle::<0, 2>(a, b),
+            i64x2_shuffle::<0, 3>(c, a),
+            i64x2_shuffle::<1, 3>(b, c),
         ]
     }
 
@@ -783,20 +824,60 @@ pub(super) mod simd {
         discount: Option<Discount>,
     ) {
         let factors = discount.map(vector_discount);
-        for (((&w, r), a), (first, second)) in reach
+        let zero = f64x2_splat(0.0);
+        let half = f64x2_splat(0.5);
+        for (((w, regrets), average), (first, second)) in reach
+            .as_chunks::<2>()
+            .0
             .iter()
-            .zip(regrets.as_chunks_mut::<2>().0)
-            .zip(average.as_chunks_mut::<2>().0)
-            .zip(first.iter_mut().zip(second))
+            .zip(regrets.as_chunks_mut::<4>().0)
+            .zip(average.as_chunks_mut::<4>().0)
+            .zip(
+                first
+                    .as_chunks_mut::<2>()
+                    .0
+                    .iter_mut()
+                    .zip(second.as_chunks_mut::<2>().0),
+            )
         {
-            let original = load(r);
-            let next = f64x2_mul(f64x2_splat(w), binary_policy(original));
-            *first = f64x2_extract_lane::<0>(next);
-            *second = f64x2_extract_lane::<1>(next);
+            let regrets = regrets.as_chunks_mut::<2>().0;
+            let left = load(&regrets[0]);
+            let right = load(&regrets[1]);
+            let a = positive(i64x2_shuffle::<0, 2>(left, right), zero);
+            let b = positive(i64x2_shuffle::<1, 3>(left, right), zero);
+            let total = f64x2_add(a, b);
+            let valid = f64x2_gt(total, zero);
+            let w = load(w);
+            store(
+                first,
+                f64x2_mul(w, v128_bitselect(f64x2_div(a, total), half, valid)),
+            );
+            store(
+                second,
+                f64x2_mul(w, v128_bitselect(f64x2_div(b, total), half, valid)),
+            );
             if let Some((positive, negative, avg)) = factors {
-                let discounted_average = f64x2_mul(load(a), avg);
+                let average = average.as_chunks_mut::<2>().0;
+                store(&mut regrets[0], discount_regret(left, positive, negative));
+                store(&mut regrets[1], discount_regret(right, positive, negative));
+                for row in average {
+                    let discounted = f64x2_mul(load(row), avg);
+                    store(row, discounted);
+                }
+            }
+        }
+        if reach.len() % 2 != 0 {
+            let i = reach.len() - 1;
+            let r = regrets.last_chunk_mut::<2>().unwrap();
+            let avg = average.last_chunk_mut::<2>().unwrap();
+            let original = load(r);
+            let next = f64x2_mul(f64x2_splat(reach[i]), binary_policy(original));
+            first[i] = f64x2_extract_lane::<0>(next);
+            second[i] = f64x2_extract_lane::<1>(next);
+            if let Some((positive, negative, factor)) = factors {
                 store(r, discount_regret(original, positive, negative));
-                store(a, discounted_average);
+                let discounted = f64x2_mul(load(avg), factor);
+                store(avg, discounted);
             }
         }
     }
@@ -827,11 +908,11 @@ pub(super) mod simd {
             )
         {
             let original = load_ternary_pair(r);
-            let [x, y, z] = ternary_policy(original);
+            let [a_policy, b_policy, c_policy] = ternary_action_policy(original);
             let w = load(w);
-            store(first, f64x2_mul(w, i64x2_shuffle::<0, 3>(x, y)));
-            store(second, f64x2_mul(w, i64x2_shuffle::<1, 2>(x, z)));
-            store(third, f64x2_mul(w, i64x2_shuffle::<0, 3>(y, z)));
+            store(first, f64x2_mul(w, a_policy));
+            store(second, f64x2_mul(w, b_policy));
+            store(third, f64x2_mul(w, c_policy));
             if let Some((positive, negative, avg)) = factors {
                 let discounted_average = load_ternary_pair(a).map(|a| f64x2_mul(a, avg));
                 store_ternary_pair(r, original.map(|r| discount_regret(r, positive, negative)));
@@ -945,10 +1026,17 @@ pub(super) mod simd {
     // SIMD lanes are independent hands. Products, sums, and regret discounts
     // use the same operation order within each hand as the scalar update.
     #[inline]
-    pub(super) fn update_pairs<const ACTIONS: usize, const PAIR: usize, const HAS_POLICY: bool>(
+    pub(super) fn update_pairs<
+        const ACTIONS: usize,
+        const PAIR: usize,
+        const HAS_POLICY: bool,
+        const SCALE_FIRST: bool,
+        const ACCUMULATE: bool,
+    >(
         own: &[f64],
         policy: &[f64],
         [first, second, third]: [&[f64]; 3],
+        first_scale: f64,
         regrets: &mut [f64],
         average: &mut [f64],
         value: &mut [f64],
@@ -956,6 +1044,7 @@ pub(super) mod simd {
         discount: Option<Discount>,
     ) -> usize {
         let zero = f64x2_splat(0.0);
+        let first_scale = f64x2_splat(first_scale);
         let factors = discount.map(vector_discount);
         let weights = if ACTIONS == 3 {
             [
@@ -1005,7 +1094,11 @@ pub(super) mod simd {
             } else {
                 [binary_policy(original[0]), binary_policy(original[1]), zero]
             };
-            let a = load(a);
+            let a = if SCALE_FIRST {
+                f64x2_mul(load(a), first_scale)
+            } else {
+                load(a)
+            };
             let b = load(b);
             let reach = load(&reach);
 
@@ -1039,7 +1132,12 @@ pub(super) mod simd {
                     ],
                 )
             };
-            store(value, expected);
+            let result = if ACCUMULATE {
+                f64x2_add(load(value), expected)
+            } else {
+                expected
+            };
+            store(value, result);
             let expected_per_cell = [
                 i64x2_shuffle::<0, 0>(expected, expected),
                 if ACTIONS == 3 {
@@ -1117,6 +1215,59 @@ fn update_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixed_opponent_reaches_match_scalar_rows() {
+        fn check<const ACTIONS: usize>() {
+            let rows = [
+                [0.0, -0.0, -1.0],
+                [-0.0, 1.0, 0.0],
+                [f64::from_bits(1), -0.0, 1.0],
+                [-1.0, f64::MAX, 0.0],
+                [1.0, 0.4, 2.0],
+                [f64::MAX, f64::MAX, 0.0],
+                [0.5, -0.25, 3.0],
+            ];
+            let reach = [1.0, 0.1, 0.3, 1e-300, 1.0, 0.0, 0.125];
+            for discount in [
+                None,
+                Some(Discount {
+                    positive: 0.625,
+                    negative: 0.9,
+                    average: 0.375,
+                }),
+            ] {
+                let mut regrets: Vec<_> = rows
+                    .iter()
+                    .flat_map(|row| row[..ACTIONS].iter().copied())
+                    .collect();
+                let mut average = vec![0.25; regrets.len()];
+                let [mut first, mut second, mut third] = [[f64::NAN; 7]; 3];
+                fixed_opponent_reaches::<ACTIONS>(
+                    &reach,
+                    &mut regrets,
+                    &mut average,
+                    [&mut first, &mut second, &mut third],
+                    discount,
+                );
+                let output = [first, second, third];
+                for (i, row) in rows.iter().enumerate() {
+                    let positive: [f64; ACTIONS] = std::array::from_fn(|a| row[a].max(0.0));
+                    let total: f64 = positive.iter().sum();
+                    for (a, next) in output[..ACTIONS].iter().enumerate() {
+                        let sigma = if total > 0.0 {
+                            positive[a] / total
+                        } else {
+                            1.0 / ACTIONS as f64
+                        };
+                        assert_eq!(next[i].to_bits(), (reach[i] * sigma).to_bits());
+                    }
+                }
+            }
+        }
+        check::<2>();
+        check::<3>();
+    }
 
     #[test]
     fn fused_fixed_rows_match_staged_training() {

@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [DCFR traversal cost, unchanged strategies and browser timings](solver/dcfr-traversal-2026-12-20.md)
 - [Sustained DCFR timings and exact check intervals](solver/dcfr-sustained-2026-12-20.md)
 - [64- and 128-hand DCFR measurements](solver/dcfr-wide-2026-12-19.md)
   compares fresh browser workers, memory budgets and exact qualification.

@@ -1,0 +1,1793 @@
+{
+  "baseline": "9bb7a1cd0c3d7a0553160add57209a448e999d05",
+  "machine": "Apple M5, 10 cores, 16 GiB",
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+    "hardwareConcurrency": 10,
+    "crossOriginIsolated": true,
+    "navigation": true
+  },
+  "computeThreads": 10,
+  "fixtureSource": "data/postflop/dcfr-wide-2026-12-19.json",
+  "control32": "data/postflop/batched-showdowns-2026-12-18.json",
+  "matchedOrder": [
+    "new64",
+    "new64",
+    "new128",
+    "previous64",
+    "previous64",
+    "previous128",
+    "previous64",
+    "previous64",
+    "previous128",
+    "new64",
+    "new64",
+    "new128"
+  ],
+  "snapshots": {
+    "64": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "7b9151e28865a7ac90fe2e530d3a1d6690b756616fddaf9b21f08f94c32053c4",
+      "strategyKey": "105afd1e74b8b61f40631f60d1805de4d34e97df77907037217ae87c626e99cc",
+      "iterations": 216,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 19099136,
+      "estimatedPeakBytes": 517455582,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8291472762083487,
+          1.1708527237916517
+        ],
+        "bestResponseValueBb": [
+          0.8352330318294715,
+          1.1746160427070056
+        ],
+        "responseGainBb": [
+          0.00608575562112279,
+          0.0037633189153538638
+        ],
+        "nashConvBb": 0.009849074536476654,
+        "exploitabilityBb": 0.004924537268238327,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004924537268238327,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 4.440892098500626e-16,
+        "qualified": true
+      }
+    },
+    "128": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+      "strategyKey": "c1d5c89577f4e80ff6dc8c5cace9a7ed4b8c00333dab751ff904ad721f3830d0",
+      "iterations": 208,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 38198272,
+      "estimatedPeakBytes": 843812062,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8414719384462443,
+          1.1585280615537557
+        ],
+        "bestResponseValueBb": [
+          0.8470437715377195,
+          1.162425786013713
+        ],
+        "responseGainBb": [
+          0.005571833091475131,
+          0.003897724459957397
+        ],
+        "nashConvBb": 0.009469557551432528,
+        "exploitabilityBb": 0.004734778775716264,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004734778775716264,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    },
+    "paired": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "87e059123eb8b85830d6888f2591557844fdd9536339144b52a333c69102af4d",
+      "strategyKey": "2b3d191c332cb255925e4efd1566559835da8b3ffb3d5961e59e6ffe8cb05a48",
+      "iterations": 224,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 19099136,
+      "estimatedPeakBytes": 517455582,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8531628174140399,
+          1.14683718258596
+        ],
+        "bestResponseValueBb": [
+          0.8583881431884319,
+          1.1496331102638961
+        ],
+        "responseGainBb": [
+          0.005225325774392053,
+          0.0027959276779361275
+        ],
+        "nashConvBb": 0.008021253452328181,
+        "exploitabilityBb": 0.0040106267261640904,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.0040106267261640904,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    },
+    "mono": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "7cece42b26f1d180576de098113a7291b41f5d7b01758382b9f6deaedded98ee",
+      "strategyKey": "97deaebcb2465ca9f35fb56ef148a7bc5fedba8006d50c2cf2059a9bab671846",
+      "iterations": 224,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 19099136,
+      "estimatedPeakBytes": 517455582,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          1.167256649118614,
+          0.8327433508813857
+        ],
+        "bestResponseValueBb": [
+          1.1725546495263106,
+          0.8361562417038457
+        ],
+        "responseGainBb": [
+          0.005298000407696568,
+          0.0034128908224599908
+        ],
+        "nashConvBb": 0.008710891230156559,
+        "exploitabilityBb": 0.004355445615078279,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004355445615078279,
+        "probabilityResidual": 3.3306690738754696e-16,
+        "conservationResidualBb": 2.220446049250313e-16,
+        "qualified": true
+      }
+    },
+    "32": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-runout-f64-v1",
+      "gameKey": "b81d1ec566debbe3ca8faf512dd7ab4fb22347b8b96d31d7eede9a3c1f1926c4",
+      "strategyKey": "12d425427a7f3207ecd603796d96409781fea539097fd667e041a978de9d898d",
+      "iterations": 272,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 9549568,
+      "estimatedPeakBytes": 357713886,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          1.050944232938042,
+          0.9490557670619579
+        ],
+        "bestResponseValueBb": [
+          1.0566911723986185,
+          0.9527812149498257
+        ],
+        "responseGainBb": [
+          0.005746939460576472,
+          0.003725447887867772
+        ],
+        "nashConvBb": 0.009472387348444244,
+        "exploitabilityBb": 0.004736193674222122,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004736193674222122,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    }
+  },
+  "groups": {
+    "initialPrevious64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 7032.455,
+      "peakAllocatedBytes": 349727824,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 6993.49,
+          "navMs": [
+            0.25,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 45.85,
+            "preparation": 169.845,
+            "training": 6176.41,
+            "qualification": 583.72,
+            "firstView": 0.645
+          }
+        },
+        {
+          "elapsedMs": 7057.625,
+          "navMs": [
+            0.26,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.615,
+            "preparation": 98.535,
+            "training": 6416.41,
+            "qualification": 510.48,
+            "firstView": 0.22
+          }
+        },
+        {
+          "elapsedMs": 7032.455,
+          "navMs": [
+            0.22,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.985,
+            "preparation": 98.23,
+            "training": 6371.17,
+            "qualification": 530.88,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6838.985,
+          "navMs": [
+            0.215,
+            0.1
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.215,
+            "preparation": 96.91,
+            "training": 6138.04,
+            "qualification": 573.78,
+            "firstView": 0.175
+          }
+        },
+        {
+          "elapsedMs": 7115.425,
+          "navMs": [
+            0.205,
+            0.105
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.19,
+            "preparation": 101.2,
+            "training": 6420.59,
+            "qualification": 561.67,
+            "firstView": 0.185
+          }
+        }
+      ],
+      "under10s": 5,
+      "medianTrainingMs": 6371.17,
+      "medianMsPerUpdate": 29.4962
+    },
+    "initialNew64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 17859.565,
+      "peakAllocatedBytes": 349779184,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 20849.98,
+          "navMs": [
+            0.685,
+            0.22
+          ],
+          "phasesMs": {
+            "assetInitialization": 136.365,
+            "preparation": 289.37,
+            "training": 19024.86,
+            "qualification": 1351.205,
+            "firstView": 1.95
+          }
+        },
+        {
+          "elapsedMs": 17175.1,
+          "navMs": [
+            0.6,
+            0.17
+          ],
+          "phasesMs": {
+            "assetInitialization": 56.345,
+            "preparation": 257.885,
+            "training": 15554.91,
+            "qualification": 1258.775,
+            "firstView": 0.545
+          }
+        },
+        {
+          "elapsedMs": 17859.565,
+          "navMs": [
+            0.965,
+            0.195
+          ],
+          "phasesMs": {
+            "assetInitialization": 81.42,
+            "preparation": 247.385,
+            "training": 16158.145,
+            "qualification": 1312.485,
+            "firstView": 0.93
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 16158.145,
+      "medianMsPerUpdate": 74.8062
+    },
+    "previous64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 17406.785,
+      "peakAllocatedBytes": 349727824,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 19513.1,
+          "navMs": [
+            0.45,
+            0.13
+          ],
+          "phasesMs": {
+            "assetInitialization": 38.07,
+            "preparation": 187.225,
+            "training": 18072.94,
+            "qualification": 1179.515,
+            "firstView": 0.37
+          }
+        },
+        {
+          "elapsedMs": 19653.185,
+          "navMs": [
+            0.355,
+            0.125
+          ],
+          "phasesMs": {
+            "assetInitialization": 63.355,
+            "preparation": 299.67,
+            "training": 18185.035,
+            "qualification": 1061.975,
+            "firstView": 0.45
+          }
+        },
+        {
+          "elapsedMs": 14435.01,
+          "navMs": [
+            0.37,
+            0.115
+          ],
+          "phasesMs": {
+            "assetInitialization": 42.605,
+            "preparation": 128.125,
+            "training": 13195.845,
+            "qualification": 1034.59,
+            "firstView": 0.345
+          }
+        },
+        {
+          "elapsedMs": 15300.47,
+          "navMs": [
+            0.335,
+            0.135
+          ],
+          "phasesMs": {
+            "assetInitialization": 39.985,
+            "preparation": 165.46,
+            "training": 14012.865,
+            "qualification": 1050.89,
+            "firstView": 0.36
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 16042.9025,
+      "medianMsPerUpdate": 74.2727
+    },
+    "new64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 17508.02,
+      "peakAllocatedBytes": 349779184,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 17107.575,
+          "navMs": [
+            0.63,
+            0.2
+          ],
+          "phasesMs": {
+            "assetInitialization": 35.43,
+            "preparation": 145.28,
+            "training": 15501.57,
+            "qualification": 1389.935,
+            "firstView": 0.84
+          }
+        },
+        {
+          "elapsedMs": 17908.465,
+          "navMs": [
+            0.61,
+            0.175
+          ],
+          "phasesMs": {
+            "assetInitialization": 103.88,
+            "preparation": 349.515,
+            "training": 16310.555,
+            "qualification": 1087.745,
+            "firstView": 0.595
+          }
+        },
+        {
+          "elapsedMs": 18447.945,
+          "navMs": [
+            0.32,
+            0.105
+          ],
+          "phasesMs": {
+            "assetInitialization": 39.635,
+            "preparation": 195.5,
+            "training": 17099.605,
+            "qualification": 1080.4,
+            "firstView": 0.255
+          }
+        },
+        {
+          "elapsedMs": 12748.505,
+          "navMs": [
+            0.32,
+            0.135
+          ],
+          "phasesMs": {
+            "assetInitialization": 31.985,
+            "preparation": 176.925,
+            "training": 11513.785,
+            "qualification": 999.37,
+            "firstView": 0.27
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 15906.0625,
+      "medianMsPerUpdate": 73.6392
+    },
+    "initialPrevious128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 20752.055,
+      "peakAllocatedBytes": 669226654,
+      "peakWasmMemoryBytes": 674234368,
+      "trials": [
+        {
+          "elapsedMs": 20752.055,
+          "navMs": [
+            0.35,
+            0.15
+          ],
+          "phasesMs": {
+            "assetInitialization": 29.8,
+            "preparation": 226.915,
+            "training": 19318.24,
+            "qualification": 1154.665,
+            "firstView": 0.26
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 19318.24,
+      "medianMsPerUpdate": 92.8762
+    },
+    "initialNew128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 44507.105,
+      "peakAllocatedBytes": 669278014,
+      "peakWasmMemoryBytes": 674299904,
+      "trials": [
+        {
+          "elapsedMs": 44507.105,
+          "navMs": [
+            1.06,
+            0.315
+          ],
+          "phasesMs": {
+            "assetInitialization": 51.245,
+            "preparation": 323.89,
+            "training": 41549.01,
+            "qualification": 2510.16,
+            "firstView": 1.08
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 41549.01,
+      "medianMsPerUpdate": 199.7549
+    },
+    "previous128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 44951.59,
+      "peakAllocatedBytes": 669226654,
+      "peakWasmMemoryBytes": 674234368,
+      "trials": [
+        {
+          "elapsedMs": 44924.65,
+          "navMs": [
+            1.07,
+            0.205
+          ],
+          "phasesMs": {
+            "assetInitialization": 35.84,
+            "preparation": 220.67,
+            "training": 42287.445,
+            "qualification": 2326.42,
+            "firstView": 1.045
+          }
+        },
+        {
+          "elapsedMs": 44978.53,
+          "navMs": [
+            0.58,
+            0.18
+          ],
+          "phasesMs": {
+            "assetInitialization": 32.645,
+            "preparation": 245.475,
+            "training": 42371.215,
+            "qualification": 2283.215,
+            "firstView": 0.625
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 42329.33,
+      "medianMsPerUpdate": 203.5064
+    },
+    "new128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 38543.765,
+      "peakAllocatedBytes": 669278014,
+      "peakWasmMemoryBytes": 674299904,
+      "trials": [
+        {
+          "elapsedMs": 44501.175,
+          "navMs": [
+            0.535,
+            0.185
+          ],
+          "phasesMs": {
+            "assetInitialization": 33.505,
+            "preparation": 261.98,
+            "training": 41709.945,
+            "qualification": 2439.405,
+            "firstView": 0.4
+          }
+        },
+        {
+          "elapsedMs": 32586.355,
+          "navMs": [
+            0.38,
+            0.14
+          ],
+          "phasesMs": {
+            "assetInitialization": 31.75,
+            "preparation": 274.55,
+            "training": 30641.51,
+            "qualification": 1606.13,
+            "firstView": 0.32
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 36175.7275,
+      "medianMsPerUpdate": 173.9218
+    },
+    "paired64": {
+      "fixture": "paired",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 12068.275,
+      "peakAllocatedBytes": 349787614,
+      "peakWasmMemoryBytes": 352387072,
+      "trials": [
+        {
+          "elapsedMs": 12068.275,
+          "navMs": [
+            0.245,
+            0.12
+          ],
+          "phasesMs": {
+            "assetInitialization": 23.25,
+            "preparation": 104.355,
+            "training": 11109.065,
+            "qualification": 808.54,
+            "firstView": 0.205
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 11109.065,
+      "medianMsPerUpdate": 49.594
+    },
+    "mono64": {
+      "fixture": "mono",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 14790.525,
+      "peakAllocatedBytes": 349779976,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 14790.525,
+          "navMs": [
+            0.315,
+            0.135
+          ],
+          "phasesMs": {
+            "assetInitialization": 37.59,
+            "preparation": 158.055,
+            "training": 13569.46,
+            "qualification": 982.64,
+            "firstView": 0.255
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 13569.46,
+      "medianMsPerUpdate": 60.5779
+    },
+    "series32": {
+      "fixture": "32",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 7187.275,
+      "peakAllocatedBytes": 191838014,
+      "peakWasmMemoryBytes": 194379776,
+      "trials": [
+        {
+          "elapsedMs": 7187.275,
+          "navMs": [
+            0.315,
+            0.125
+          ],
+          "phasesMs": {
+            "assetInitialization": 21.855,
+            "preparation": 112.07,
+            "training": 6240.1,
+            "qualification": 787.915,
+            "firstView": 0.26
+          }
+        }
+      ],
+      "under10s": 1,
+      "medianTrainingMs": 6240.1,
+      "medianMsPerUpdate": 22.9415
+    },
+    "rested64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 5696.675,
+      "peakAllocatedBytes": 349779184,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 4915.595,
+          "navMs": [
+            0.185,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 31.195,
+            "preparation": 118.16,
+            "training": 4318.395,
+            "qualification": 431.01,
+            "firstView": 0.17
+          }
+        },
+        {
+          "elapsedMs": 5190.6,
+          "navMs": [
+            0.165,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.945,
+            "preparation": 118.7,
+            "training": 4577.28,
+            "qualification": 466.065,
+            "firstView": 0.14
+          }
+        },
+        {
+          "elapsedMs": 5350.75,
+          "navMs": [
+            0.2,
+            0.1
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.04,
+            "preparation": 91.045,
+            "training": 4715.225,
+            "qualification": 516.96,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 5586.855,
+          "navMs": [
+            0.185,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.18,
+            "preparation": 102.455,
+            "training": 4958.035,
+            "qualification": 497.455,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 5611.65,
+          "navMs": [
+            0.165,
+            0.09
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.16,
+            "preparation": 95.53,
+            "training": 5006.91,
+            "qualification": 480.95,
+            "firstView": 0.15
+          }
+        },
+        {
+          "elapsedMs": 5649.91,
+          "navMs": [
+            0.17,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.725,
+            "preparation": 91.535,
+            "training": 5040.975,
+            "qualification": 489.11,
+            "firstView": 0.145
+          }
+        },
+        {
+          "elapsedMs": 5778.36,
+          "navMs": [
+            0.185,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.66,
+            "preparation": 97.535,
+            "training": 5135.92,
+            "qualification": 517.385,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 5743.44,
+          "navMs": [
+            0.195,
+            0.375
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.775,
+            "preparation": 95.055,
+            "training": 5085.575,
+            "qualification": 535.145,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 5773.935,
+          "navMs": [
+            0.225,
+            0.1
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.35,
+            "preparation": 101.19,
+            "training": 5132.81,
+            "qualification": 511.45,
+            "firstView": 0.195
+          }
+        },
+        {
+          "elapsedMs": 5942.395,
+          "navMs": [
+            0.185,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 21.42,
+            "preparation": 107.465,
+            "training": 5251.005,
+            "qualification": 550.29,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6126.695,
+          "navMs": [
+            0.335,
+            0.095
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.99,
+            "preparation": 103.33,
+            "training": 5404.655,
+            "qualification": 590.045,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6085.865,
+          "navMs": [
+            0.175,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.595,
+            "preparation": 106.37,
+            "training": 5424.51,
+            "qualification": 525.55,
+            "firstView": 0.15
+          }
+        }
+      ],
+      "under10s": 12,
+      "medianTrainingMs": 5063.275,
+      "medianMsPerUpdate": 23.4411
+    },
+    "stress64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 6657.605,
+      "peakAllocatedBytes": 349779184,
+      "peakWasmMemoryBytes": 352321536,
+      "trials": [
+        {
+          "elapsedMs": 6766.09,
+          "navMs": [
+            0.235,
+            0.11
+          ],
+          "phasesMs": {
+            "assetInitialization": 29.9,
+            "preparation": 97.145,
+            "training": 5991.385,
+            "qualification": 631.015,
+            "firstView": 0.18
+          }
+        },
+        {
+          "elapsedMs": 8531.345,
+          "navMs": [
+            0.31,
+            0.11
+          ],
+          "phasesMs": {
+            "assetInitialization": 19.68,
+            "preparation": 99.725,
+            "training": 7581.575,
+            "qualification": 814.995,
+            "firstView": 0.325
+          }
+        },
+        {
+          "elapsedMs": 7974.545,
+          "navMs": [
+            0.2,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 26.225,
+            "preparation": 122.345,
+            "training": 7221.89,
+            "qualification": 589.025,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 7416.16,
+          "navMs": [
+            0.185,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 19.58,
+            "preparation": 97.555,
+            "training": 6673.1,
+            "qualification": 614.075,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 7204.48,
+          "navMs": [
+            0.19,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.555,
+            "preparation": 94.28,
+            "training": 6461.135,
+            "qualification": 620.46,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6983.935,
+          "navMs": [
+            0.195,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.02,
+            "preparation": 95.9,
+            "training": 6257.505,
+            "qualification": 601.05,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6812.765,
+          "navMs": [
+            0.22,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.535,
+            "preparation": 92.975,
+            "training": 6121.55,
+            "qualification": 570.545,
+            "firstView": 0.2
+          }
+        },
+        {
+          "elapsedMs": 6961.77,
+          "navMs": [
+            0.175,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.135,
+            "preparation": 89.005,
+            "training": 6263.645,
+            "qualification": 581.41,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6779.12,
+          "navMs": [
+            0.19,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.65,
+            "preparation": 88.42,
+            "training": 6076.62,
+            "qualification": 587.37,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6726.715,
+          "navMs": [
+            0.55,
+            0.065
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.01,
+            "preparation": 93.95,
+            "training": 6059.025,
+            "qualification": 545.965,
+            "firstView": 0.22
+          }
+        },
+        {
+          "elapsedMs": 6581.85,
+          "navMs": [
+            0.18,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.235,
+            "preparation": 87.98,
+            "training": 5883.855,
+            "qualification": 584.505,
+            "firstView": 0.15
+          }
+        },
+        {
+          "elapsedMs": 6631.955,
+          "navMs": [
+            0.18,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.625,
+            "preparation": 89.395,
+            "training": 5917.625,
+            "qualification": 597.985,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 6617.13,
+          "navMs": [
+            0.175,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.51,
+            "preparation": 92.59,
+            "training": 5951.3,
+            "qualification": 546.35,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 6552.235,
+          "navMs": [
+            0.18,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.265,
+            "preparation": 87.75,
+            "training": 5862.755,
+            "qualification": 576.485,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6627.88,
+          "navMs": [
+            0.175,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.055,
+            "preparation": 90.075,
+            "training": 5945.825,
+            "qualification": 565.555,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 6744.04,
+          "navMs": [
+            0.175,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.72,
+            "preparation": 87.615,
+            "training": 6077.18,
+            "qualification": 552.56,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6640.375,
+          "navMs": [
+            0.175,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.645,
+            "preparation": 90.53,
+            "training": 5946.2,
+            "qualification": 577.575,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 6675.155,
+          "navMs": [
+            0.195,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.775,
+            "preparation": 89.875,
+            "training": 6014.505,
+            "qualification": 544.59,
+            "firstView": 0.175
+          }
+        },
+        {
+          "elapsedMs": 6573.765,
+          "navMs": [
+            0.225,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.28,
+            "preparation": 87.755,
+            "training": 5886.655,
+            "qualification": 573.565,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6653.615,
+          "navMs": [
+            0.18,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.425,
+            "preparation": 93.8,
+            "training": 5952.62,
+            "qualification": 580.17,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6597.515,
+          "navMs": [
+            0.205,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.31,
+            "preparation": 91.71,
+            "training": 5898.195,
+            "qualification": 580.765,
+            "firstView": 0.18
+          }
+        },
+        {
+          "elapsedMs": 6634.165,
+          "navMs": [
+            0.195,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.585,
+            "preparation": 88.655,
+            "training": 5967.47,
+            "qualification": 551.415,
+            "firstView": 0.16
+          }
+        },
+        {
+          "elapsedMs": 6610.93,
+          "navMs": [
+            0.2,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.835,
+            "preparation": 95.905,
+            "training": 5911.93,
+            "qualification": 573.42,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6887.405,
+          "navMs": [
+            0.185,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 23.3,
+            "preparation": 99.96,
+            "training": 6155.265,
+            "qualification": 597.36,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6627.92,
+          "navMs": [
+            0.21,
+            0.08
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.84,
+            "preparation": 91.245,
+            "training": 5951.975,
+            "qualification": 556.8,
+            "firstView": 0.225
+          }
+        },
+        {
+          "elapsedMs": 6641.2,
+          "navMs": [
+            0.185,
+            0.09
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.08,
+            "preparation": 88.065,
+            "training": 5918.565,
+            "qualification": 607.525,
+            "firstView": 0.165
+          }
+        },
+        {
+          "elapsedMs": 6964.68,
+          "navMs": [
+            0.22,
+            0.075
+          ],
+          "phasesMs": {
+            "assetInitialization": 18.405,
+            "preparation": 97.71,
+            "training": 6258.01,
+            "qualification": 578.81,
+            "firstView": 0.2
+          }
+        },
+        {
+          "elapsedMs": 6638.32,
+          "navMs": [
+            0.185,
+            0.085
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.595,
+            "preparation": 88.89,
+            "training": 5926.31,
+            "qualification": 596.47,
+            "firstView": 0.155
+          }
+        },
+        {
+          "elapsedMs": 6661.595,
+          "navMs": [
+            0.19,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 16.145,
+            "preparation": 94.495,
+            "training": 5970.025,
+            "qualification": 569.955,
+            "firstView": 0.15
+          }
+        },
+        {
+          "elapsedMs": 6529.475,
+          "navMs": [
+            0.175,
+            0.07
+          ],
+          "phasesMs": {
+            "assetInitialization": 15.385,
+            "preparation": 88.72,
+            "training": 5849.745,
+            "qualification": 565.17,
+            "firstView": 0.15
+          }
+        }
+      ],
+      "under10s": 30,
+      "medianTrainingMs": 5968.7475,
+      "medianMsPerUpdate": 27.6331
+    },
+    "stress128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 18465.275,
+      "peakAllocatedBytes": 669278014,
+      "peakWasmMemoryBytes": 674299904,
+      "trials": [
+        {
+          "elapsedMs": 18465.275,
+          "navMs": [
+            0.25,
+            0.11
+          ],
+          "phasesMs": {
+            "assetInitialization": 27.7,
+            "preparation": 141.945,
+            "training": 17227.77,
+            "qualification": 1051.335,
+            "firstView": 0.225
+          }
+        }
+      ],
+      "under10s": 0,
+      "medianTrainingMs": 17227.77,
+      "medianMsPerUpdate": 82.8258
+    }
+  },
+  "defaultBudget128": {
+    "id": "flop-scale-high-r128-d100",
+    "trial": 0,
+    "elapsedMs": 12.59000015258789,
+    "foregroundThroughout": true,
+    "status": "refused",
+    "message": "memory-budget: projected 780400128 bytes exceeds explicit budget 536870912; no actions or hands were removed",
+    "last": null
+  },
+  "formToResult": {
+    "formSeconds": 13.49,
+    "workerSeconds": 13.41,
+    "warningAt10s": true,
+    "strategyKey": "105afd1e74b8b61f40631f60d1805de4d34e97df77907037217ae87c626e99cc",
+    "gameKey": "7b9151e28865a7ac90fe2e530d3a1d6690b756616fddaf9b21f08f94c32053c4"
+  },
+  "scalarRivers": [
+    {
+      "id": "river-32",
+      "elapsedMs": 16.645,
+      "iterations": 480,
+      "strategyKey": "63cb996ca26e387ba7e52ae1271a3aa2b14fcda9d61d3c7d57b8b5a80a73b9e7",
+      "nashConvBb": 0.00839569080648006
+    },
+    {
+      "id": "river-64",
+      "elapsedMs": 9.135,
+      "iterations": 192,
+      "strategyKey": "f1cc0af2da9f265deaa3b9e7feb005ba24ee5b49ca265baf4fb3bc0f1634039e",
+      "nashConvBb": 0.009958232842066983
+    },
+    {
+      "id": "river-128",
+      "elapsedMs": 10.28,
+      "iterations": 160,
+      "strategyKey": "b84863d9bda14979859d30c9b8a2c4630f26477840c8f1ee441d4fd3055e80b6",
+      "nashConvBb": 0.008784416825378671
+    },
+    {
+      "id": "river-512",
+      "elapsedMs": 24.54,
+      "iterations": 192,
+      "strategyKey": "8635932ae35a9fbbe3efd12fe1ae5ae04b054f19323d74d1d88e5b45cc922b82",
+      "nashConvBb": 0.008781177450167155
+    },
+    {
+      "id": "river-1176",
+      "elapsedMs": 88.135,
+      "iterations": 416,
+      "strategyKey": "345aea5a4f6beae12656a89609f5abed62f1ecf45fe0ec8f9f962be689a0f81c",
+      "nashConvBb": 0.009380120725564267
+    }
+  ],
+  "nativeNashConvBbByIteration": {
+    "series64": [
+      [
+        128,
+        0.020785437470933643
+      ],
+      [
+        216,
+        0.009849074536476654
+      ]
+    ],
+    "series128": [
+      [
+        128,
+        0.02025085004098015
+      ],
+      [
+        208,
+        0.009469557551432528
+      ]
+    ],
+    "series32": [
+      [
+        272,
+        0.009472387348444244
+      ]
+    ],
+    "paired64": [
+      [
+        128,
+        0.02263228744547008
+      ],
+      [
+        224,
+        0.008021253452328181
+      ]
+    ],
+    "mono64": [
+      [
+        128,
+        0.022985971493284296
+      ],
+      [
+        224,
+        0.008710891230156559
+      ]
+    ]
+  },
+  "threadedWasmSha256": {
+    "new": "3af020dcd816fddca47dbb5cbfbe54e88e1c129366be6cb15caab5dc18de92bf",
+    "previous": "cd41827ff0eeb0cdcd8bdbe1e4099b3cb6888cdd9b534219fd3be37ca062747b"
+  },
+  "trainingOnly": {
+    "64": {
+      "updatesPerWindow": 8,
+      "previousTotalMs": 6008.2,
+      "newTotalMs": 5229.425,
+      "previousMsPerUpdate": 27.8157,
+      "newMsPerUpdate": 24.2103,
+      "reductionPercent": 12.962,
+      "medianWindowReductionPercent": 11.597,
+      "fasterWindows": 27,
+      "windowCount": 27,
+      "windows": [
+        {
+          "fromIteration": 0,
+          "first": "base",
+          "baseMs": 180.2,
+          "shippedMs": 171.95
+        },
+        {
+          "fromIteration": 8,
+          "first": "shipped",
+          "baseMs": 193.905,
+          "shippedMs": 169.97
+        },
+        {
+          "fromIteration": 16,
+          "first": "base",
+          "baseMs": 201.92,
+          "shippedMs": 179.035
+        },
+        {
+          "fromIteration": 24,
+          "first": "shipped",
+          "baseMs": 205.45,
+          "shippedMs": 179.04
+        },
+        {
+          "fromIteration": 32,
+          "first": "base",
+          "baseMs": 206.725,
+          "shippedMs": 181.645
+        },
+        {
+          "fromIteration": 40,
+          "first": "shipped",
+          "baseMs": 212.75,
+          "shippedMs": 185.055
+        },
+        {
+          "fromIteration": 48,
+          "first": "base",
+          "baseMs": 244.635,
+          "shippedMs": 216.265
+        },
+        {
+          "fromIteration": 56,
+          "first": "shipped",
+          "baseMs": 217.315,
+          "shippedMs": 195.64
+        },
+        {
+          "fromIteration": 64,
+          "first": "base",
+          "baseMs": 212.56,
+          "shippedMs": 188.3
+        },
+        {
+          "fromIteration": 72,
+          "first": "shipped",
+          "baseMs": 239.08,
+          "shippedMs": 187.89
+        },
+        {
+          "fromIteration": 80,
+          "first": "base",
+          "baseMs": 235.605,
+          "shippedMs": 187.335
+        },
+        {
+          "fromIteration": 88,
+          "first": "shipped",
+          "baseMs": 212.155,
+          "shippedMs": 197.7
+        },
+        {
+          "fromIteration": 96,
+          "first": "base",
+          "baseMs": 214.245,
+          "shippedMs": 192.29
+        },
+        {
+          "fromIteration": 104,
+          "first": "shipped",
+          "baseMs": 219.695,
+          "shippedMs": 190.015
+        },
+        {
+          "fromIteration": 112,
+          "first": "base",
+          "baseMs": 217.905,
+          "shippedMs": 191.1
+        },
+        {
+          "fromIteration": 120,
+          "first": "shipped",
+          "baseMs": 220.57,
+          "shippedMs": 195.685
+        },
+        {
+          "fromIteration": 128,
+          "first": "base",
+          "baseMs": 202.4,
+          "shippedMs": 184.11
+        },
+        {
+          "fromIteration": 136,
+          "first": "shipped",
+          "baseMs": 219.825,
+          "shippedMs": 188.645
+        },
+        {
+          "fromIteration": 144,
+          "first": "base",
+          "baseMs": 226.92,
+          "shippedMs": 203.31
+        },
+        {
+          "fromIteration": 152,
+          "first": "shipped",
+          "baseMs": 226.3,
+          "shippedMs": 213.845
+        },
+        {
+          "fromIteration": 160,
+          "first": "base",
+          "baseMs": 222.09,
+          "shippedMs": 199.4
+        },
+        {
+          "fromIteration": 168,
+          "first": "shipped",
+          "baseMs": 253.24,
+          "shippedMs": 211.665
+        },
+        {
+          "fromIteration": 176,
+          "first": "base",
+          "baseMs": 276.09,
+          "shippedMs": 208.1
+        },
+        {
+          "fromIteration": 184,
+          "first": "shipped",
+          "baseMs": 257.555,
+          "shippedMs": 218.225
+        },
+        {
+          "fromIteration": 192,
+          "first": "base",
+          "baseMs": 245.805,
+          "shippedMs": 195.78
+        },
+        {
+          "fromIteration": 200,
+          "first": "shipped",
+          "baseMs": 221.645,
+          "shippedMs": 201.47
+        },
+        {
+          "fromIteration": 208,
+          "first": "base",
+          "baseMs": 221.615,
+          "shippedMs": 195.96
+        }
+      ]
+    },
+    "128": {
+      "updatesPerWindow": 8,
+      "previousTotalMs": 20495.95,
+      "newTotalMs": 18965.34,
+      "previousMsPerUpdate": 98.5382,
+      "newMsPerUpdate": 91.1795,
+      "reductionPercent": 7.468,
+      "medianWindowReductionPercent": 7.971,
+      "fasterWindows": 24,
+      "windowCount": 26,
+      "windows": [
+        {
+          "fromIteration": 0,
+          "first": "base",
+          "baseMs": 639.315,
+          "shippedMs": 587.755
+        },
+        {
+          "fromIteration": 8,
+          "first": "shipped",
+          "baseMs": 706.435,
+          "shippedMs": 650.915
+        },
+        {
+          "fromIteration": 16,
+          "first": "base",
+          "baseMs": 662.94,
+          "shippedMs": 614.215
+        },
+        {
+          "fromIteration": 24,
+          "first": "shipped",
+          "baseMs": 782.435,
+          "shippedMs": 712.12
+        },
+        {
+          "fromIteration": 32,
+          "first": "base",
+          "baseMs": 791.42,
+          "shippedMs": 725.15
+        },
+        {
+          "fromIteration": 40,
+          "first": "shipped",
+          "baseMs": 736.54,
+          "shippedMs": 678.52
+        },
+        {
+          "fromIteration": 48,
+          "first": "base",
+          "baseMs": 742.13,
+          "shippedMs": 677.695
+        },
+        {
+          "fromIteration": 56,
+          "first": "shipped",
+          "baseMs": 766.525,
+          "shippedMs": 737.235
+        },
+        {
+          "fromIteration": 64,
+          "first": "base",
+          "baseMs": 814.075,
+          "shippedMs": 698.045
+        },
+        {
+          "fromIteration": 72,
+          "first": "shipped",
+          "baseMs": 819.875,
+          "shippedMs": 707.685
+        },
+        {
+          "fromIteration": 80,
+          "first": "base",
+          "baseMs": 800.97,
+          "shippedMs": 725.695
+        },
+        {
+          "fromIteration": 88,
+          "first": "shipped",
+          "baseMs": 763.025,
+          "shippedMs": 730.585
+        },
+        {
+          "fromIteration": 96,
+          "first": "base",
+          "baseMs": 782.915,
+          "shippedMs": 722.63
+        },
+        {
+          "fromIteration": 104,
+          "first": "shipped",
+          "baseMs": 766.84,
+          "shippedMs": 700.915
+        },
+        {
+          "fromIteration": 112,
+          "first": "base",
+          "baseMs": 761.53,
+          "shippedMs": 694.525
+        },
+        {
+          "fromIteration": 120,
+          "first": "shipped",
+          "baseMs": 790.675,
+          "shippedMs": 769.975
+        },
+        {
+          "fromIteration": 128,
+          "first": "base",
+          "baseMs": 754.365,
+          "shippedMs": 714.015
+        },
+        {
+          "fromIteration": 136,
+          "first": "shipped",
+          "baseMs": 862.35,
+          "shippedMs": 765.365
+        },
+        {
+          "fromIteration": 144,
+          "first": "base",
+          "baseMs": 786.14,
+          "shippedMs": 719.08
+        },
+        {
+          "fromIteration": 152,
+          "first": "shipped",
+          "baseMs": 789.825,
+          "shippedMs": 739.31
+        },
+        {
+          "fromIteration": 160,
+          "first": "base",
+          "baseMs": 850.69,
+          "shippedMs": 724.025
+        },
+        {
+          "fromIteration": 168,
+          "first": "shipped",
+          "baseMs": 903.24,
+          "shippedMs": 725.355
+        },
+        {
+          "fromIteration": 176,
+          "first": "base",
+          "baseMs": 812.74,
+          "shippedMs": 789.825
+        },
+        {
+          "fromIteration": 184,
+          "first": "shipped",
+          "baseMs": 797.47,
+          "shippedMs": 741.25
+        },
+        {
+          "fromIteration": 192,
+          "first": "base",
+          "baseMs": 802.725,
+          "shippedMs": 815.695
+        },
+        {
+          "fromIteration": 200,
+          "first": "shipped",
+          "baseMs": 1008.76,
+          "shippedMs": 1097.76
+        }
+      ]
+    }
+  }
+}

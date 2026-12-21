@@ -215,6 +215,62 @@ impl Deref for Hands {
 mod tests {
     use super::*;
     #[test]
+    fn combined_fold_and_call_match_separate_terminal_values() {
+        for (n, m) in [(17, 13), (64, 63), (128, 128), (129, 130)] {
+            let h = Hands::new(bench::support(n, m), &[48, 37, 22, 3, 15]);
+            for p in 0..2 {
+                let w = h.combos[p].len();
+                let other = h.combos[1 - p].len();
+                for mode in 0..5 {
+                    let fold: Vec<_> = (0..other)
+                        .map(|i| match mode {
+                            0 => 0.0,
+                            1 if i == 0 => 1.0,
+                            1 => 1e-25,
+                            2 => -0.0,
+                            _ => ((i * 7) % 19) as f64 / 19.0,
+                        })
+                        .collect();
+                    let call: Vec<_> = (0..other)
+                        .map(|i| match mode {
+                            2 => f64::from_bits(1),
+                            3 => 0.0,
+                            4 if i == 1 => 0.5,
+                            4 => 0.0,
+                            _ => ((i * 5) % 17) as f64 / 17.0,
+                        })
+                        .collect();
+                    for payoff in [-4., 0., 3.] {
+                        let pay = [-2.3, 0.0, 6.11];
+                        let a = h.values(p, &fold, [payoff; 3], false);
+                        let b = h.values(p, &call, pay, true);
+                        let mut v = vec![f64::NAN; w];
+                        let mut child = v.clone();
+                        let mut masses = v.clone();
+                        h.response_into(
+                            p,
+                            &fold,
+                            &call,
+                            [payoff; 3],
+                            pay,
+                            &mut v,
+                            &mut child,
+                            &mut masses,
+                        );
+                        for i in 0..w {
+                            assert_eq!(
+                                v[i].to_bits(),
+                                ((0.0 + a[i]) + b[i]).to_bits(),
+                                "{n}/{m} p={p} mode={mode} i={i}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn wide_showdowns_match_the_marginal_sweep_bit_for_bit() {
         // Exercise both directions, card removal, repeated blockers, identical
         // holdings, board ties, slot overflow and asymmetric supports.
@@ -967,6 +1023,32 @@ impl Hands {
         }
     }
 
+    // The opponent splits reach between two leaves. After pricing the
+    // call, an indexed fold can add its value directly in the same pass
+    // that computes blocker-adjusted masses. Keep the original sum order.
+    pub(super) fn response_into(
+        &self,
+        player: usize,
+        fold: &[f64],
+        call: &[f64],
+        fold_pay: [f64; 3],
+        call_pay: [f64; 3],
+        out: &mut [f64],
+        child: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        if let Some(plan) = &self.indexed[player] {
+            self.values_into(player, call, call_pay, true, out, masses);
+            plan.fold::<true>(self, player, fold, fold_pay[0], out, masses);
+        } else {
+            self.values_into(player, fold, fold_pay, false, out, masses);
+            self.values_into(player, call, call_pay, true, child, masses);
+            for (v, &c) in out.iter_mut().zip(child.iter()) {
+                *v = (0.0 + *v) + c;
+            }
+        }
+    }
+
     // With a single live opponent there are only three possible positive-mass
     // outcomes. Keep the sweep's multiply / add order, including rounding.
     fn single(
@@ -1049,7 +1131,7 @@ impl Hands {
                 return;
             }
         } else if let Some(plan) = &self.indexed[player] {
-            plan.fold(self, player, reach, payoffs[0], out, masses);
+            plan.fold::<false>(self, player, reach, payoffs[0], out, masses);
             return;
         }
         self.sweep(player, reach, payoffs, showdown, out, masses);
