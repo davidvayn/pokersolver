@@ -3,7 +3,7 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { nextRunoutCheck, shouldCheckPolicy, useWideFlopSchedule } from './quality';
+import { runoutChecks, shouldCheckPolicy, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -13,6 +13,7 @@ let session: InstanceType<typeof portable.RiverSession> | null = null;
 let computeThreads: 1 | 4 | 8 | 10 = 1;
 let largeTree = false;
 let wideFlop = false;
+let checks: ReturnType<typeof runoutChecks> | null = null;
 let nextCheck: number | null = null;
 let jobId = 0;
 let gameKey: string | null = null;
@@ -51,8 +52,8 @@ function advance() {
       send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
       return;
     }
-    if (snapshot && nextCheck !== null) {
-      nextCheck = nextRunoutCheck(iteration, snapshot.quality);
+    if (snapshot && checks) {
+      nextCheck = checks.next(iteration, snapshot.quality);
     }
     if (checking || performance.now() - lastProgress >= 500) {
       send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
@@ -109,7 +110,8 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       if (tables.fits) {
         sessionInput = candidate;
         plan = tables;
-        nextCheck = 64;
+        checks = runoutChecks(plan, request.options.targetPotFraction);
+        nextCheck = checks.first;
       }
     }
     if (request.kind === 'preview') {

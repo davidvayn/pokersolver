@@ -280,8 +280,18 @@ least 16 live combos per side and both stacks at least ten times the
 current pot. It tries `"wide-flop-runout"` through 32 and `"wide-flop-dense"`
 at 33–128, using the larger live range. Above 128, or if the projected
 tables do not fit at the original lane count, it keeps `"wide-flop"`.
-Both preview and start perform the same preflight. Each runout variant
-checks after 64 updates and waits another 64 after a miss,
+Both preview and start perform the same preflight.
+
+For Standard or tighter targets (at most 0.5% of pot), a dense plan with
+at least ten million projected combo-action cells gets its first exact check
+after 128 updates. After a miss at update `t`, the worker uses the measured
+ratio `r = NashConv / requested target` to estimate the next check at
+`t × r^(2/3)`. It rounds the additional work up to a multiple of eight
+and bounds it to 8–96 updates. This empirical estimate schedules work only.
+The worker keeps training on a miss, including when convergence slows or
+reverses. See the [sustained browser measurements](dcfr-sustained-2026-12-20.md).
+
+Other table-backed solves check after 64 updates and wait another 64 after a miss,
 shortening the interval to 32 when NashConv is at most 1.4 times the
 target and 16 at or below 1.1 times. Only an actual pass serves a policy.
 See browser measurements and replay for [16–32 hands](dcfr-runouts-2026-12-19.md)

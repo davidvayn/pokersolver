@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextRunoutCheck, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 
@@ -33,6 +33,26 @@ describe('interactive solve quality', () => {
     expect(check(0.0105)).toBe(144);
     expect(check(0.012)).toBe(160);
     expect(check(0.02)).toBe(192);
+  });
+  it('reserves the longer first interval for large dense plans at Standard or tighter', () => {
+    const check = (maximumPrivateRows: number, target = 0.005, cells = 10_000_000) =>
+      runoutChecks({ maximumPrivateRows, comboActionCellsUpperBound: cells }, target);
+    const regular = { first: 64, next: nextRunoutCheck };
+    const dense = { first: 128, next: nextDenseCheck };
+    expect(check(32)).toEqual(regular);
+    expect(check(33)).toEqual(dense);
+    expect(check(128, 0.001)).toEqual(dense);
+    expect(check(129)).toEqual(regular);
+    expect(check(64, 0.005, 9_999_999)).toEqual(regular);
+    expect(check(64, 0.01)).toEqual(regular);
+    expect(check(64, 0.02)).toEqual(regular);
+  });
+  it('bounds the delay between expensive dense checks, including a near miss', () => {
+    const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
+    expect(next(0.01001)).toBe(136);
+    expect(next(0.020251)).toBe(208);
+    expect(next(0.020785)).toBe(216);
+    expect(next(1)).toBe(224);
   });
   it('starts a new study at an explicitly selectable quick tolerance', () => {
     const transport = {start() {}, view() {}, cancel() {}, dispose() {}};

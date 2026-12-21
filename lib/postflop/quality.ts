@@ -1,3 +1,4 @@
+import type { SolverPlan } from './backend';
 import type { PostflopGameSpec, RiverSnapshot } from './types';
 
 /** A stopping tolerance, never a different betting tree or continuation model.
@@ -51,4 +52,26 @@ export function shouldCheckPolicy(iteration: number, largeTree = false, wideFlop
 export function nextRunoutCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
   const ratio = quality.nashConvBb / quality.requestedTargetBb;
   return iteration + (ratio <= 1.1 ? 16 : ratio <= 1.4 ? 32 : 64);
+}
+
+// Call only after the all-in tables fit at the chosen lane count. Keep
+// early checks for smaller plans and the more permissive study targets.
+export function runoutChecks(
+  plan: Pick<SolverPlan, 'maximumPrivateRows' | 'comboActionCellsUpperBound'>,
+  targetPotFraction: number,
+) {
+  return plan.maximumPrivateRows > 32 && plan.maximumPrivateRows <= 128
+    && plan.comboActionCellsUpperBound >= 10_000_000 && targetPotFraction <= 0.005
+    ? { first: 128, next: nextDenseCheck }
+    : { first: 64, next: nextRunoutCheck };
+}
+
+// On large dense flops a full frozen-policy traversal is expensive. Use the
+// observed gap to schedule the next check, with a bounded wait even if the
+// convergence curve changes. This estimate never qualifies a strategy.
+export function nextDenseCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
+  const ratio = quality.nashConvBb / quality.requestedTargetBb;
+  // The measured wide flop gaps decreased roughly as t^(-1.5).
+  const estimated = iteration * (Math.cbrt(ratio * ratio) - 1);
+  return iteration + Math.min(96, Math.max(8, 8 * Math.ceil(estimated / 8)));
 }
