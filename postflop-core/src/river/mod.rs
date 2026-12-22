@@ -1,5 +1,7 @@
 //! Complete exact-card postflop DCFR. Each public history and private combo has its
 //! own row. The average policy is frozen before evaluating or serving it.
+#[cfg(test)]
+mod codec;
 mod kernel;
 mod layout;
 #[cfg(feature = "parallel")]
@@ -27,6 +29,8 @@ pub const ALGORITHM: &str = "exact-river-dcfr-1.5-0-2-f64-v1";
 pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
+pub const WIDE_FLOP_BATCHED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-extended-f64-v1";
@@ -40,6 +44,7 @@ pub enum TrainingSchedule {
     WideFlop,
     WideFlopRunout,
     WideFlopDense,
+    WideFlopBatched,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -48,7 +53,7 @@ impl TrainingSchedule {
     fn uses_tables(self, game: &ValidatedGame) -> bool {
         let limit = match self {
             Self::WideFlopRunout => runout::SMALL_WIDTH,
-            Self::WideFlopDense => runout::DENSE_WIDTH,
+            Self::WideFlopDense | Self::WideFlopBatched => runout::DENSE_WIDTH,
             Self::WideFlopExtended => runout::MAX_WIDTH,
             _ => return false,
         };
@@ -203,6 +208,18 @@ impl RiverSolve {
                 .and_then(|extra| estimate.checked_add(extra))
                 .ok_or_else(|| invalid("memory-budget", "runout matrix estimate overflowed"))?;
         }
+        if schedule == TrainingSchedule::WideFlopBatched {
+            let row_cells = game.spec.ranges.iter().map(Vec::len).max().unwrap() as u64
+                * census.widths.iter().copied().max().unwrap() as u64;
+            // All lanes can retain terminal scratch while validating the frozen policy.
+            estimate = policy_hash::parallel_scratch_bytes(census.tree_nodes, row_cells, workers)
+                .and_then(|extra| extra.checked_add(kernel::batch_scratch_bytes(workers)))
+                .and_then(|extra| extra.checked_add(kernel::BATCH_INDEX_RESERVE))
+                .and_then(|extra| estimate.checked_add(extra))
+                .ok_or_else(|| {
+                    invalid("memory-budget", "frozen-policy hash estimate overflowed")
+                })?;
+        }
         Ok((game, census, estimate))
     }
     pub fn plan(json: &str, workers: usize) -> Result<SolvePlan, CoreError> {
@@ -258,6 +275,7 @@ impl RiverSolve {
             ));
         }
         let mut support = Support::new(&game);
+        support.batched = schedule == TrainingSchedule::WideFlopBatched;
         if schedule.uses_tables(&game) {
             support.extra_index_bytes_per_hand =
                 runout::extra_index_bytes(game.spec.ranges.each_ref().map(Vec::len));
@@ -417,6 +435,7 @@ impl RiverSolve {
                 self.schedule,
                 TrainingSchedule::WideFlopRunout
                     | TrainingSchedule::WideFlopDense
+                    | TrainingSchedule::WideFlopBatched
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -472,6 +491,7 @@ impl RiverSolve {
             hands: &self.hands,
             context_kernel: &self.context_kernel,
             runouts: self.training_runouts.as_ref(),
+            batched_river: self.schedule == TrainingSchedule::WideFlopBatched,
             regrets: &mut self.regrets,
             average: &mut self.average,
             base: 0,
@@ -754,6 +774,7 @@ impl RiverSolve {
             3 if self.schedule == TrainingSchedule::WideFlopExtended => {
                 WIDE_FLOP_EXTENDED_ALGORITHM
             }
+            3 if self.schedule == TrainingSchedule::WideFlopBatched => WIDE_FLOP_BATCHED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopDense => WIDE_FLOP_DENSE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopRunout => WIDE_FLOP_RUNOUT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlop => WIDE_FLOP_ALGORITHM,
@@ -766,36 +787,46 @@ impl RiverSolve {
             identity.update(algorithm.as_bytes());
             identity.update(self.iterations.to_le_bytes());
         }
-        let mut policy = vec![
-            0.0;
-            self.scratch
-                .iter()
-                .map(|frame| frame.policy.len())
-                .max()
-                .unwrap()
-        ];
-        let mut policy_bytes = vec![0u8; 8192];
-        for n in self
-            .nodes
+        let policy_capacity = self
+            .scratch
             .iter()
-            .filter(|n| n.state.phase == Phase::Decision)
-        {
-            let length =
-                n.actions.len() * self.game.spec.ranges[n.state.to_act.unwrap() as usize].len();
-            let policy = &mut policy[..length];
-            Self::normalize(
-                &self.average[n.offset..n.offset + length],
-                policy,
-                n.actions.len(),
-            );
-            for row in policy.chunks(n.actions.len()) {
-                if row.iter().any(|p| !p.is_finite() || *p < 0.0 || *p > 1.0) {
-                    return Err(invalid("numerics", "invalid frozen probability"));
+            .map(|frame| frame.policy.len())
+            .max()
+            .unwrap();
+        if self.schedule == TrainingSchedule::WideFlopBatched {
+            residual = policy_hash::verify_parallel(
+                &self.nodes,
+                &self.average,
+                self.game.spec.ranges.each_ref().map(Vec::len),
+                policy_capacity,
+                self.parallel_scratch.len(),
+                identity.as_mut(),
+            )?;
+        } else {
+            let mut policy = vec![0.0; policy_capacity];
+            let mut policy_bytes = vec![0u8; 8192];
+            for n in self
+                .nodes
+                .iter()
+                .filter(|n| n.state.phase == Phase::Decision)
+            {
+                let length =
+                    n.actions.len() * self.game.spec.ranges[n.state.to_act.unwrap() as usize].len();
+                let policy = &mut policy[..length];
+                Self::normalize(
+                    &self.average[n.offset..n.offset + length],
+                    policy,
+                    n.actions.len(),
+                );
+                for row in policy.chunks(n.actions.len()) {
+                    if row.iter().any(|p| !p.is_finite() || *p < 0.0 || *p > 1.0) {
+                        return Err(invalid("numerics", "invalid frozen probability"));
+                    }
+                    residual = residual.max((row.iter().sum::<f64>() - 1.0).abs());
                 }
-                residual = residual.max((row.iter().sum::<f64>() - 1.0).abs());
-            }
-            if let Some(identity) = &mut identity {
-                policy_hash::append(identity, policy, &mut policy_bytes);
+                if let Some(identity) = &mut identity {
+                    policy_hash::append(identity, policy, &mut policy_bytes);
+                }
             }
         }
         let conservation = (profile.iter().sum::<f64>() - pot).abs();

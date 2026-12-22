@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useBatchedFlopSchedule, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
+import type { PostflopGameSpec } from './types';
 
 describe('interactive solve quality', () => {
   it('checks fast early convergence without changing later bounded intervals', () => {
@@ -40,6 +41,50 @@ describe('interactive solve quality', () => {
       'wide-flop-extended', 'wide-flop-extended', null,
     ]);
   });
+  it('tries batched training for large Standard flops with two eligible live ranges and one river bet per seat', () => {
+    const game = benchmarkGame('flop-rainbow');
+    game.board = [48, 37, 22];
+    game.potBeforeStreet = 2_000;
+    game.streetBets = [0, 0];
+    game.stacks = [100_000, 100_000];
+    game.betting.maxRaises = 0;
+    game.betting.includeAllIn = true;
+    game.betting.minBet = 1000;
+    const ordinary = { kind: 'to', chips: 1_000 } as const;
+    game.betting.streets[2].bets = [[ordinary], [ordinary]];
+    const hands = Array.from({ length: 129 }, (_, comboKey) => ({ comboKey, weight: 1 }));
+    const ignored = [{ comboKey: 129, weight: 0 }, { comboKey: 1323, weight: 1 }];
+    const narrow = hands.slice(0, 64);
+    const wide = [...hands.slice(0, 128), ...ignored];
+    game.ranges = [narrow, wide];
+    const select = (changes: Partial<PostflopGameSpec> = {}, target = 0.005, cells = 10_000_000) =>
+      useBatchedFlopSchedule({ ...game, ...changes }, { comboActionCellsUpperBound: cells, workerThreads: 10 }, target);
+
+    expect(select()).toBe(true);
+    expect(select({ ranges: [wide, narrow] })).toBe(true);
+    expect(select({ ranges: [[...hands.slice(0, 63), ...ignored], wide] })).toBe(false);
+    expect(select({ ranges: [wide, hands.slice(0, 63)] })).toBe(false);
+    expect(select({ ranges: [hands, narrow] })).toBe(false);
+    expect(select({ ranges: [narrow, hands] })).toBe(false);
+    expect(select({}, 0.005, 9_999_999)).toBe(false);
+    expect(select({}, 0.001)).toBe(false);
+    expect(select({}, 0.01)).toBe(false);
+    expect(select({ stacks: [19_999, 100_000] })).toBe(false);
+    expect(select({ board: [...game.board, 50] })).toBe(false);
+    expect(select({ betting: { ...game.betting, maxRaises: 1 } })).toBe(false);
+    expect(select({ betting: { ...game.betting, maxRaises: null } })).toBe(false);
+    expect(select({ betting: { ...game.betting, includeAllIn: false } })).toBe(false);
+
+    expect(useBatchedFlopSchedule(game, { comboActionCellsUpperBound: 10_000_000, workerThreads: 0 }, 0.005)).toBe(false);
+    game.betting.streets[2].bets = [[ordinary], [{kind: 'to', chips: 999}]];
+    expect(select()).toBe(false);
+    game.betting.streets[2].bets = [[ordinary], [{kind: 'to', chips: 100_000}]];
+    expect(select()).toBe(false);
+    game.betting.streets[2].bets = [[ordinary], []];
+    expect(select()).toBe(false);
+    game.betting.streets[2].bets = [[ordinary, { kind: 'to', chips: 2_000 }], [ordinary]];
+    expect(select()).toBe(false);
+  });
   it('reserves the longer first interval for large dense plans at Standard or tighter', () => {
     const check = (maximumPrivateRows: number, target = 0.005, cells = 10_000_000) =>
       runoutChecks({ maximumPrivateRows, comboActionCellsUpperBound: cells }, target);
@@ -54,6 +99,14 @@ describe('interactive solve quality', () => {
     expect(check(64, 0.005, 9_999_999)).toEqual(regular);
     expect(check(64, 0.01)).toEqual(regular);
     expect(check(64, 0.02)).toEqual(regular);
+  });
+  it('caps the next batched check and keeps checking after a near miss', () => {
+    const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, true);
+    const next = (at: number, nashConvBb: number) => checks.next(at, { nashConvBb, requestedTargetBb: 0.01 });
+    expect(checks.first).toBe(128);
+    expect(next(128, 0.019747)).toBe(196);
+    expect(next(196, 0.01001)).toBe(200);
+    expect(next(196, 1)).toBe(292);
   });
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });

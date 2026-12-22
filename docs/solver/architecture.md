@@ -36,7 +36,10 @@ It checks the added memory before selecting this versioned schedule and
 keeps the full card-by-card evaluator for qualification and navigation.
 For large dense solves at Standard or tighter, the [worker schedules the
 next full check](dcfr-sustained-2026-12-20.md) from the last measured gap.
-The estimate cannot qualify a result.
+The estimate cannot qualify a result. Eligible threaded Standard solves
+can [batch four river showdown calculations](dcfr-batched-2026-12-21.md)
+during training. The versioned schedule uses mixed precision only for
+training and retains full f64 best-response qualification.
 
 The [deep-turn river-size study](river-sizes-2026-12-14.md) found that no
 single added river wager consistently met both omitted-action screens across

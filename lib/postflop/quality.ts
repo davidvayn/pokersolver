@@ -11,24 +11,27 @@ export const STUDY_QUALITY_PRESETS = [
   { value: '0.001', label: 'Detailed · 0.1% of starting pot' },
   { value: '0.0001', label: 'Fine · 0.01% of starting pot' },
 ];
+const LARGE_FLOP_CELLS = 10_000_000;
+
+function liveCombos(game: PostflopGameSpec, range: PostflopGameSpec['ranges'][number], limit: number): number {
+  // The base planner has already validated the keys and removed blockers and
+  // zero-weight hands from its counts. Keep schedule selection on that support.
+  let live = 0;
+  for (const { comboKey, weight } of range) {
+    if (weight === 0) continue;
+    const high = Math.floor((1 + Math.sqrt(1 + 8 * comboKey)) / 2);
+    const low = comboKey - high * (high - 1) / 2;
+    if (!game.board.includes(high) && !game.board.includes(low) && ++live >= limit) break;
+  }
+  return live;
+}
 
 // Large all-ins are the volatile actions addressed by the weighted schedule.
 // This selection affects training only. Every solve still certifies the full game.
 export function useWideFlopSchedule(game: PostflopGameSpec): boolean {
   return game.board.length === 3 && game.betting.includeAllIn
     && Math.min(...game.stacks) >= 10 * (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1])
-    && game.ranges.every(range => {
-      // The planner has validated keys and uniqueness. Match its removal of
-      // zero-weight and board-blocked hands before choosing a schedule.
-      let live = 0;
-      for (const { comboKey, weight } of range) {
-        if (weight === 0) continue;
-        const high = Math.floor((1 + Math.sqrt(1 + 8 * comboKey)) / 2);
-        const low = comboKey - high * (high - 1) / 2;
-        if (!game.board.includes(high) && !game.board.includes(low) && ++live >= 16) return true;
-      }
-      return false;
-    });
+    && game.ranges.every(range => liveCombos(game, range, 16) >= 16);
 }
 
 /** Avoid stepping straight from 8 to 32 on rapidly converging large trees.
@@ -63,14 +66,36 @@ export function runoutSchedule(width: number) {
   return null;
 }
 
+export function useBatchedFlopSchedule(
+  game: PostflopGameSpec,
+  plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'workerThreads'>,
+  targetPotFraction: number,
+): boolean {
+  return plan.workerThreads > 0 && targetPotFraction === 0.005 && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS
+    && game.betting.maxRaises === 0 && game.betting.streets[2].bets.every(sizes => {
+      if (sizes.length !== 1) return false;
+      // Exclude fixed sizes that can never be distinct from the shove.
+      // Each arrival still checks the actual legal shape in the core.
+      const [size] = sizes;
+      return size.kind === 'pot' || (size.chips >= game.betting.minBet && size.chips < Math.min(...game.stacks));
+    })
+    && useWideFlopSchedule(game)
+    && game.ranges.every(range => {
+      const count = liveCombos(game, range, 129);
+      return count >= 64 && count <= 128;
+    });
+}
+
 // Call only after the all-in tables fit at the chosen lane count. Keep
 // early checks for smaller plans and the more permissive study targets.
 export function runoutChecks(
   plan: Pick<SolverPlan, 'maximumPrivateRows' | 'comboActionCellsUpperBound'>,
   targetPotFraction: number,
+  batched = false,
 ) {
+  if (batched) return { first: 128, next: nextBatchedCheck };
   return plan.maximumPrivateRows > 32 && runoutSchedule(plan.maximumPrivateRows) !== null
-    && plan.comboActionCellsUpperBound >= 10_000_000 && targetPotFraction <= 0.005
+    && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && targetPotFraction <= 0.005
     ? { first: 128, next: nextDenseCheck }
     : { first: 64, next: nextRunoutCheck };
 }
@@ -83,4 +108,13 @@ export function nextDenseCheck(iteration: number, quality: Pick<RiverSnapshot['q
   // The measured wide flop gaps decreased roughly as t^(-1.5).
   const estimated = iteration * (Math.cbrt(ratio * ratio) - 1);
   return iteration + Math.min(96, Math.max(8, 8 * Math.ceil(estimated / 8)));
+}
+
+// The batched pilot fell from 0.01975 BB at 128 updates to 0.00958
+// at 200 (roughly t^-1.6). Smaller increments limit excess river visits
+// near the threshold. This only schedules another complete certification.
+export function nextBatchedCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
+  const ratio = quality.nashConvBb / quality.requestedTargetBb;
+  const estimated = iteration * (ratio ** (1 / 1.6) - 1);
+  return iteration + Math.min(96, Math.max(4, 4 * Math.ceil(estimated / 4)));
 }

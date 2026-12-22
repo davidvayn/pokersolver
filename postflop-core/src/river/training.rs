@@ -3,6 +3,7 @@ use super::{kernel::Hands, runout::Runouts, scratch, tree::Node, Discount, River
 use crate::{game::ValidatedGame, rules::Phase};
 
 mod final_pair;
+mod river_batch;
 mod river_block;
 pub(super) use river_block::supports_river_block;
 
@@ -32,6 +33,7 @@ pub(super) struct Training<'a> {
     pub hands: &'a [Hands],
     pub context_kernel: &'a [usize],
     pub runouts: Option<&'a Runouts>,
+    pub batched_river: bool,
     pub regrets: &'a mut [f64],
     pub average: &'a mut [f64],
     pub base: usize,
@@ -390,6 +392,7 @@ impl Training<'_> {
             (self.game, self.nodes, self.hands, self.context_kernel);
         let discount = self.discount;
         let runouts = self.runouts;
+        let batched_river = self.batched_river;
         // A turn branch contains a whole river tree. Fixed lane partitions
         // make every update wait for the slowest core. Hand out these large
         // branches on demand; cheaper river branches stay batched. The queue
@@ -432,6 +435,7 @@ impl Training<'_> {
                         hands,
                         context_kernel,
                         runouts,
+                        batched_river,
                         regrets: r,
                         average: a,
                         base,

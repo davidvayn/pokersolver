@@ -162,8 +162,9 @@ Zero-reach paths remain explorable; unavailable conditioned EVs stay null.
 Interactive studies may explicitly request Quick study (2%) or Balanced (1%)
 instead of Standard (0.5%). The request ceiling is 2%, not an automatic relaxation
 on overrun. The frozen benchmark's original 0.5% gate remains unchanged. Tolerance
-is excluded from policy identity: equal update counts produce identical strategy
-keys and NashConv irrespective of the requested stopping tolerance. The UI shows
+is excluded from policy identity. Within one training schedule, equal update
+counts produce identical strategy keys and NashConv at any tolerance. The
+worker may select a different schedule at Standard. The UI shows
 both requested and attained error; qualification at 2% is not qualification at
 0.5% or a statement about full-hand exploitability.
 
@@ -300,6 +301,37 @@ policy update in the original order and keeps the direct summation
 fallback for near-total cancellation. See the [128- and 256-hand browser
 measurements](dcfr-extended-2026-12-21.md).
 
+The flop-only `"wide-flop-batched"` schedule has its own algorithm identity
+`exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1`. It inherits the
+dense schedule's 128-hand table cap and discounts. A call now has regret
+weight 1/2 when the largest current street commitment is less than 3/4 of the
+pot including the outstanding wager. Larger calls retain weight 1/8.
+These weights never change chip payouts.
+
+With 64–128 hands per seat, a compiled blocker index and two distinct
+wagers followed by fold/call at both river openings, training prepares all
+opposing reaches together. Four f32 lanes share one rank and blocker sweep
+for two bets we face and two calls we receive. Check/check remains f64.
+Near-total blocker cancellation uses direct f64 summation over compatible
+nonzero hands. The scalar implementation follows the same arithmetic.
+Other shapes retain the general kernels. The cutoff for a compiled index
+uses a fixed 96-byte header allowance on this schedule. The plan reserves
+32 additional bytes per seat and unordered river board so that 32-bit and
+64-bit pointers select the same training arithmetic. The f32 approximation
+can still perturb low-reach values. This version still visits every
+legal card and action and stores f64 regrets and averages. Both best responses,
+profile values, navigation and strategy normalization use the frozen f64
+average. The training estimate never participates in the stopping test.
+
+Only this schedule uses a parallel reduction for the frozen strategy key.
+Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
+node and cell boundaries, and normalized f64 probabilities in canonical
+order. The outer SHA-256 includes the game, algorithm and iteration header,
+the root domain and partition sizes, and chunk digests in node order.
+Changing lane count preserves the key. A missed checkpoint can omit hashing
+but still validates every policy row. Scratch and digest storage are
+included in the working-memory plan.
+
 The browser selects weighted training for all-in-enabled flops with at
 least 16 live combos per side and both stacks at least ten times the
 current pot. Using the larger live range, it tries `"wide-flop-runout"`
@@ -307,6 +339,17 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 129–256. Above 256, or if the projected
 tables do not fit at the original lane count, it keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
+
+Before the dense option the worker tries the [batched schedule](dcfr-batched-2026-12-21.md)
+for threaded Standard solves with 64–128 live combos per seat, at least ten
+million projected cells, no raises and one configured ordinary river bet
+per seat. Fixed bets below the minimum or at least the shorter stack are
+excluded. The actual legal actions are checked separately at each arrival.
+A memory miss retries dense with the same lanes, then the original weighted
+schedule. Batched checks start at 128 updates. After a miss with measured
+gap ratio `r`, estimate the next check at `t × r^(1/1.6)`, rounding extra
+updates up to a multiple of four bounded to 4–96. A miss always continues
+training.
 
 For Standard or tighter targets (at most 0.5% of pot), a dense or extended plan with
 at least ten million projected combo-action cells gets its first exact check

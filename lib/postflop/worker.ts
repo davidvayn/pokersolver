@@ -3,7 +3,7 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { runoutChecks, runoutSchedule, shouldCheckPolicy, useWideFlopSchedule } from './quality';
+import { runoutChecks, runoutSchedule, shouldCheckPolicy, useBatchedFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -101,8 +101,10 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     const encode = (trainingSchedule: string) =>
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     let sessionInput = wideFlop ? encode('wide-flop') : encoded;
-    const schedule = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
-    if (schedule) {
+    const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
+    const schedules = !runout ? [] : useBatchedFlopSchedule(request.game, plan, request.options.targetPotFraction)
+      ? ['wide-flop-batched', runout] : [runout];
+    for (const schedule of schedules) {
       const candidate = encode(schedule);
       const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
       if (tables.gameKey !== plan.gameKey || tables.memoryBudgetBytes !== plan.memoryBudgetBytes) {
@@ -111,8 +113,9 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       if (tables.fits) {
         sessionInput = candidate;
         plan = tables;
-        checks = runoutChecks(plan, request.options.targetPotFraction);
+        checks = runoutChecks(plan, request.options.targetPotFraction, schedule === 'wide-flop-batched');
         nextCheck = checks.first;
+        break;
       }
     }
     if (request.kind === 'preview') {

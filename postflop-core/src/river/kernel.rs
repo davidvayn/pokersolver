@@ -8,10 +8,27 @@ use crate::{
 use std::{ops::Deref, sync::Arc};
 
 mod indexed;
+pub(super) use indexed::{batch_scratch_bytes, BATCH_INDEX_RESERVE};
+
+// Two u64 masks in the sparse cancellation fallback cover this entire support.
+const MAX_BATCH_HANDS: usize = 128;
+pub(super) struct RiverBatch<'a> {
+    pub player: usize,
+    // Our two responses to an opposing wager, then their two calls.
+    pub reaches: [&'a [f64]; 4],
+    pub fold_reaches: [&'a [f64]; 2],
+    pub showdown: [[f64; 3]; 4],
+    pub fold_pay: [f64; 2],
+    pub check_mass: &'a [f64],
+    pub root_is_ours: bool,
+    pub values: [&'a mut [f64]; 4],
+    pub response_mass: [&'a mut [f64]; 2],
+}
 
 pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
     pub(super) extra_index_bytes_per_hand: usize,
+    pub(super) batched: bool,
     flop_root: bool,
     masks: [Vec<u64>; 2],
     max_blocked: [usize; 2],
@@ -895,6 +912,7 @@ impl Support {
         });
         Self {
             extra_index_bytes_per_hand: 0,
+            batched: false,
             flop_root: game.spec.board.len() == 3,
             max_blocked,
             combos,
@@ -1197,6 +1215,35 @@ impl Hands {
             return;
         }
         self.sweep(player, reach, payoffs, showdown, out, masses);
+    }
+
+    pub(super) fn supports_batched_river(&self, player: usize) -> bool {
+        self.combos
+            .iter()
+            .all(|combos| (64..=MAX_BATCH_HANDS).contains(&combos.len()))
+            && self.indexed[player].is_some()
+    }
+
+    pub(super) fn batched_river_into(&self, batch: RiverBatch<'_>) {
+        self.indexed[batch.player]
+            .as_ref()
+            .unwrap()
+            .batch(self, batch);
+    }
+
+    pub(super) fn check_mass_into(
+        &self,
+        player: usize,
+        reach: &[f64],
+        payoffs: [f64; 3],
+        values: &mut [f64],
+        masses: &mut [f64],
+    ) {
+        masses.fill(0.0);
+        self.values_into(player, reach, payoffs, true, values, masses);
+        if payoffs == [0.0; 3] {
+            self.masses_into(player, reach, masses);
+        }
     }
 
     pub(super) fn supports_paired_values(&self, player: usize) -> bool {

@@ -4,8 +4,20 @@
 use super::Hands;
 use std::cell::RefCell;
 
+mod batch;
+pub(in crate::river) use batch::batch_scratch_bytes;
+
 pub(super) const MAX_HANDS: usize = 256;
 const MAX_SLOTS: usize = 2048;
+
+// Choosing the index changes arithmetic on the batched schedule. Keep a
+// fixed header allowance across wasm32 and native targets. Reserve the
+// difference above the original 64 bytes for both directions of every
+// unordered river board, even when only some plans fit.
+const BATCH_HEADER: usize = 96;
+const EXTRA_HEADER: usize = BATCH_HEADER - 64;
+const _: () = assert!(size_of::<Indexed>() <= BATCH_HEADER);
+pub(in crate::river) const BATCH_INDEX_RESERVE: u64 = (EXTRA_HEADER * 2 * (49 * 48 / 2)) as u64;
 
 struct Scratch {
     slots: [f64; MAX_SLOTS],
@@ -230,7 +242,12 @@ impl Indexed {
         // their combined 3 KiB metadata allowance, use at most 896 bytes
         // per direction. Single-context kernels have only 2 KiB in total.
         let metadata = if h.flop_root { 896 } else { 384 };
-        let allowance = (32 + h.extra_index_bytes_per_hand) * own_width + metadata - base;
+        let budget = (32 + h.extra_index_bytes_per_hand) * own_width + metadata - base;
+        let allowance = if h.batched {
+            (budget + EXTRA_HEADER).checked_sub(BATCH_HEADER)?
+        } else {
+            budget.checked_sub(size_of::<Indexed>())?
+        };
         let plan = if width + b.sums.len() <= u8::MAX as usize {
             IndexPlan::Compact(Plan::compile(&rows, &ties, b.sums, allowance)?)
         } else {
@@ -364,8 +381,7 @@ impl<I: Slot> Plan<I> {
         sums: Vec<Sum<u16>>,
         budget: usize,
     ) -> Option<Self> {
-        if size_of::<Indexed>()
-            + rows.len() * size_of::<Row<I>>()
+        if rows.len() * size_of::<Row<I>>()
             + ties.len() * size_of::<Tie<I>>()
             + sums.len() * size_of::<Sum<I>>()
             > budget

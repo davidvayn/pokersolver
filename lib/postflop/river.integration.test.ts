@@ -12,7 +12,7 @@ import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView } from './ty
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
 interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
 interface Dump { game: PostflopGameSpec; snapshot: RiverSnapshot; nodes: AuditNode[] }
-function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense' | 'wide-flop-extended') {
+function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense' | 'wide-flop-extended' | 'wide-flop-batched') {
   const result = spawnSync('postflop-core/target/release/river', [], { input: JSON.stringify({ game, iterations, dump, trainingSchedule }), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 120_000 });
   if (result.error) throw result.error;
   expect(result.status, result.stderr).toBe(0);
@@ -81,8 +81,28 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       } finally { session.free(); }
     }
   });
+  // The 128 x 128 fixture has seven marginal indexes within 32 bytes of
+  // the limit. Pointer width must never change the training arithmetic.
+  it.each([[64, 65], [128, 128]])('replays batched river training at %i x %i in scalar WASM', (oop, ip) => {
+    const { fixtures } = JSON.parse(readFileSync('data/postflop/dcfr-wide-2026-12-19.json', 'utf8'));
+    const game: PostflopGameSpec = fixtures['128'];
+    game.ranges = [game.ranges[0].slice(0, oop), game.ranges[1].slice(0, ip)];
+    // Keep one history into each river. The two river sizes still exercise
+    // the four-way terminal kernel without a large multi-street test heap.
+    game.betting.streets[0].bets = [[], []];
+    game.betting.streets[1].bets = [[], []];
+    const trainingSchedule = 'wide-flop-batched';
+    const result = native(game, 4, false, trainingSchedule);
+    const session = new wasm.RiverSession(JSON.stringify({ game, trainingSchedule }));
+    try {
+      session.step(1);
+      session.step(3);
+      expect(JSON.parse(session.check())).toEqual(result.snapshot);
+    } finally { session.free(); }
+  });
   it.each([
     ['wide-flop', 'exact-flop-turn-river-weighted-dcfr-f64-v1'],
+    ['wide-flop-batched', 'exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1'],
     ['wide-flop-extended', 'exact-flop-turn-river-weighted-dcfr-extended-f64-v1'],
     ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
@@ -91,6 +111,13 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: schedule}))).toThrow(/flop root/);
     game.board = [0, 5, 10]; game.stacks = [1000,1000];
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
+    if (schedule === 'wide-flop-batched') {
+      game.betting.minBet = 500;
+      game.lastFullRaise = game.betting.minBet;
+      game.betting.maxRaises = 0;
+      game.betting.includeAllIn = true;
+      game.betting.streets[2].bets = [[{ kind: 'to', chips: 500 }], [{ kind: 'to', chips: 500 }]];
+    }
     const iterations = 128;
     const result = native(game, iterations, true, schedule);
     const oracle = audit(result.dump!);

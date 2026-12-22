@@ -94,6 +94,15 @@ pub(super) fn build(
                 (true, "bet" | "raise") => (1.0 + a.target.unwrap() as f64 / s.pot() as f64)
                     .sqrt()
                     .recip(),
+                // Ordinary calls can learn faster than responses to very
+                // large bets. The pot here already includes the wager.
+                (true, "call")
+                    if schedule == super::TrainingSchedule::WideFlopBatched
+                        && (s.street_bets[0].max(s.street_bets[1]) as u128) * 4
+                            < u128::from(s.pot()) * 3 =>
+                {
+                    0.5
+                }
                 (true, "call") => 0.125,
                 _ => 1.0,
             })

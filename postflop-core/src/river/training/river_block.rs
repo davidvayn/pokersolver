@@ -48,7 +48,16 @@ impl Training<'_> {
         frame: &mut scratch::Frame,
         tail: &mut [scratch::Frame],
     ) {
-        self.river_choice::<true>(id, p, own, opponent, value, frame, tail);
+        let node = &self.nodes[id];
+        if self.batched_river
+            && node.children.len() == 3
+            && self.nodes[node.children[0]].children.len() == 3
+            && self.kernel(node.context).supports_batched_river(p)
+        {
+            self.river_batch(id, p, own, opponent, value, frame, tail);
+        } else {
+            self.river_choice::<true>(id, p, own, opponent, value, frame, tail);
+        }
     }
 
     fn river_choice<const OPENING: bool>(
