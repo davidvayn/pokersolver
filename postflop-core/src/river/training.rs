@@ -487,7 +487,14 @@ impl Training<'_> {
 }
 
 fn mask_reach(reach: &[f64], valid: &[bool], out: &mut [f64]) {
-    for (next, (&weight, &legal)) in out.iter_mut().zip(reach.iter().zip(valid)) {
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let done = simd::mask_reach(reach, valid, out);
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    let done = 0;
+    for (next, (&weight, &legal)) in out[done..]
+        .iter_mut()
+        .zip(reach[done..].iter().zip(&valid[done..]))
+    {
         *next = if legal { weight } else { 0.0 };
     }
 }
@@ -722,6 +729,37 @@ pub(super) mod simd {
     use core::arch::wasm32::*;
 
     #[inline]
+    fn mask_reach_pair<const A: usize, const B: usize>(reach: &[f64; 2], legal: v128) -> v128 {
+        let mask = i8x16_shuffle::<A, A, A, A, A, A, A, A, B, B, B, B, B, B, B, B>(legal, legal);
+        v128_and(load(reach), mask)
+    }
+
+    pub(super) fn mask_reach(reach: &[f64], valid: &[bool], out: &mut [f64]) -> usize {
+        for ((reach, valid), out) in reach
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .zip(valid.as_chunks::<8>().0)
+            .zip(out.as_chunks_mut::<8>().0)
+        {
+            // SAFETY: Eight bools occupy eight readable bytes and WASM supports unaligned loads.
+            let bytes = unsafe { v128_load64_zero(valid.as_ptr().cast()) };
+            let legal = i8x16_ne(bytes, i8x16_splat(0));
+            let [a, b, c, d] = reach.as_chunks::<2>().0 else {
+                unreachable!();
+            };
+            let [first, second, third, fourth] = out.as_chunks_mut::<2>().0 else {
+                unreachable!();
+            };
+            store(first, mask_reach_pair::<0, 1>(a, legal));
+            store(second, mask_reach_pair::<2, 3>(b, legal));
+            store(third, mask_reach_pair::<4, 5>(c, legal));
+            store(fourth, mask_reach_pair::<6, 7>(d, legal));
+        }
+        reach.len().min(valid.len()).min(out.len()) & !7
+    }
+
+    #[inline]
     fn positive(x: v128, zero: v128) -> v128 {
         v128_bitselect(x, zero, f64x2_ge(x, zero))
     }
@@ -742,13 +780,17 @@ pub(super) mod simd {
     }
 
     #[inline]
-    fn ternary_policy(rows: [v128; 3]) -> [v128; 3] {
-        let [a, b, c] = ternary_action_policy(rows);
+    fn pack_ternary_policy([a, b, c]: [v128; 3]) -> [v128; 3] {
         [
             i64x2_shuffle::<0, 2>(a, b),
             i64x2_shuffle::<0, 3>(c, a),
             i64x2_shuffle::<1, 3>(b, c),
         ]
+    }
+
+    #[inline]
+    fn ternary_policy(rows: [v128; 3]) -> [v128; 3] {
+        pack_ternary_policy(ternary_action_policy(rows))
     }
 
     #[inline]
@@ -798,6 +840,17 @@ pub(super) mod simd {
         v128_bitselect(f64x2_div(x, total), half, f64x2_gt(total, zero))
     }
 
+    #[inline]
+    fn binary_action_policy(left: v128, right: v128) -> [v128; 2] {
+        let zero = f64x2_splat(0.0);
+        let half = f64x2_splat(0.5);
+        let a = positive(i64x2_shuffle::<0, 2>(left, right), zero);
+        let b = positive(i64x2_shuffle::<1, 3>(left, right), zero);
+        let total = f64x2_add(a, b);
+        let valid = f64x2_gt(total, zero);
+        [a, b].map(|x| v128_bitselect(f64x2_div(x, total), half, valid))
+    }
+
     pub(in super::super) fn normalize_binary(source: &[f64], out: &mut [f64]) {
         for (row, dst) in source
             .as_chunks::<2>()
@@ -824,8 +877,6 @@ pub(super) mod simd {
         discount: Option<Discount>,
     ) {
         let factors = discount.map(vector_discount);
-        let zero = f64x2_splat(0.0);
-        let half = f64x2_splat(0.5);
         for (((w, regrets), average), (first, second)) in reach
             .as_chunks::<2>()
             .0
@@ -843,19 +894,10 @@ pub(super) mod simd {
             let regrets = regrets.as_chunks_mut::<2>().0;
             let left = load(&regrets[0]);
             let right = load(&regrets[1]);
-            let a = positive(i64x2_shuffle::<0, 2>(left, right), zero);
-            let b = positive(i64x2_shuffle::<1, 3>(left, right), zero);
-            let total = f64x2_add(a, b);
-            let valid = f64x2_gt(total, zero);
+            let [a, b] = binary_action_policy(left, right);
             let w = load(w);
-            store(
-                first,
-                f64x2_mul(w, v128_bitselect(f64x2_div(a, total), half, valid)),
-            );
-            store(
-                second,
-                f64x2_mul(w, v128_bitselect(f64x2_div(b, total), half, valid)),
-            );
+            store(first, f64x2_mul(w, a));
+            store(second, f64x2_mul(w, b));
             if let Some((positive, negative, avg)) = factors {
                 let average = average.as_chunks_mut::<2>().0;
                 store(&mut regrets[0], discount_regret(left, positive, negative));
@@ -1087,12 +1129,38 @@ pub(super) mod simd {
             };
             let regrets = regrets.as_chunks_mut::<2>().0;
             let original = load_cells(regrets);
-            let [sigma0, sigma1, sigma2] = if HAS_POLICY {
-                load_cells(rows[i].as_chunks::<2>().0)
+            // Action-major policy is used for expected values. Hand-major
+            // policy aligns with the stored average cells. Normalize in
+            // action-major order to share each hand's denominator and mask.
+            let (sigma, [policy_a, policy_b, policy_c]) = if HAS_POLICY {
+                let [r0, r1, r2] = load_cells(rows[i].as_chunks::<2>().0);
+                let policy = if ACTIONS == 3 {
+                    [
+                        i64x2_shuffle::<0, 3>(r0, r1),
+                        i64x2_shuffle::<1, 2>(r0, r2),
+                        i64x2_shuffle::<0, 3>(r1, r2),
+                    ]
+                } else {
+                    [
+                        i64x2_shuffle::<0, 2>(r0, r1),
+                        i64x2_shuffle::<1, 3>(r0, r1),
+                        zero,
+                    ]
+                };
+                ([r0, r1, r2], policy)
             } else if ACTIONS == 3 {
-                ternary_policy(original)
+                let policy = ternary_action_policy(original);
+                (pack_ternary_policy(policy), policy)
             } else {
-                [binary_policy(original[0]), binary_policy(original[1]), zero]
+                let [a, b] = binary_action_policy(original[0], original[1]);
+                (
+                    [
+                        i64x2_shuffle::<0, 2>(a, b),
+                        i64x2_shuffle::<1, 3>(a, b),
+                        zero,
+                    ],
+                    [a, b, zero],
+                )
             };
             let a = if SCALE_FIRST {
                 f64x2_mul(load(a), first_scale)
@@ -1102,17 +1170,14 @@ pub(super) mod simd {
             let b = load(b);
             let reach = load(&reach);
 
-            // Repack hand-major policy into one vector of two hands per
-            // action for the expected value, then repack child values into
-            // hand-major layout for updating the regret cells.
-            let (expected, sigma, children) = if ACTIONS == 3 {
+            // Repack child values into hand-major layout for the regret cells.
+            let first = f64x2_mul(a, policy_a);
+            let second = f64x2_mul(b, policy_b);
+            let expected = f64x2_add(f64x2_add(zero, first), second);
+            let (expected, children) = if ACTIONS == 3 {
                 let c = load(c);
-                let first = f64x2_mul(a, i64x2_shuffle::<0, 3>(sigma0, sigma1));
-                let second = f64x2_mul(b, i64x2_shuffle::<1, 2>(sigma0, sigma2));
-                let third = f64x2_mul(c, i64x2_shuffle::<0, 3>(sigma1, sigma2));
                 (
-                    f64x2_add(f64x2_add(f64x2_add(zero, first), second), third),
-                    [sigma0, sigma1, sigma2],
+                    f64x2_add(expected, f64x2_mul(c, policy_c)),
                     [
                         i64x2_shuffle::<0, 2>(a, b),
                         i64x2_shuffle::<0, 3>(c, a),
@@ -1120,11 +1185,8 @@ pub(super) mod simd {
                     ],
                 )
             } else {
-                let first = f64x2_mul(a, i64x2_shuffle::<0, 2>(sigma0, sigma1));
-                let second = f64x2_mul(b, i64x2_shuffle::<1, 3>(sigma0, sigma1));
                 (
-                    f64x2_add(f64x2_add(zero, first), second),
-                    [sigma0, sigma1, zero],
+                    expected,
                     [
                         i64x2_shuffle::<0, 2>(a, b),
                         i64x2_shuffle::<1, 3>(a, b),

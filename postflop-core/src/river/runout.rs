@@ -3,8 +3,9 @@ use super::{kernel::Hands, tree::Node};
 use crate::{game::ValidatedGame, payoff, rules::Phase};
 use std::collections::HashMap;
 
-pub(super) const MAX_WIDTH: usize = 128;
-const SMALL_WIDTH: usize = 32;
+pub(super) const SMALL_WIDTH: usize = 32;
+pub(super) const DENSE_WIDTH: usize = 128;
+pub(super) const MAX_WIDTH: usize = 256;
 const MAX_KERNELS: usize = 50;
 const NO_KERNEL: u8 = u8::MAX;
 const FLOP_SLOT: usize = 52;
@@ -26,6 +27,16 @@ pub(super) struct Runouts {
     matrices: Vec<[Vec<f64>; 2]>,
 }
 
+// Above 128 hands the marginal plan can require more offsets per hand.
+// Reserve these only on the extended path, for each unordered river board.
+pub(super) fn extra_index_bytes(widths: [usize; 2]) -> usize {
+    if widths.iter().any(|&n| n > DENSE_WIDTH) {
+        8
+    } else {
+        0
+    }
+}
+
 pub(super) fn peak(widths: [usize; 2], tree_nodes: u64) -> Option<u64> {
     if widths.iter().any(|&width| width > MAX_WIDTH) {
         return Some(0);
@@ -38,7 +49,8 @@ pub(super) fn peak(widths: [usize; 2], tree_nodes: u64) -> Option<u64> {
     // The node index stores one byte per node. Payoff keys, map gaps, the
     // bounded lists of river kernel IDs and small-width compatibility flags
     // fit in the fixed allowance on both native and WASM.
-    tree_nodes.checked_add((widths[0] * widths[1] * bytes_per_pair + 32 * 1024) as u64)
+    let indexes = extra_index_bytes(widths) * (widths[0] + widths[1]) * (49 * 48 / 2);
+    tree_nodes.checked_add((indexes + widths[0] * widths[1] * bytes_per_pair + 32 * 1024) as u64)
 }
 
 fn count_turn(
@@ -282,7 +294,7 @@ mod tests {
     use crate::{
         cards::{all_combos, Combo},
         game::ComboWeight,
-        river::{RiverSolve, SolveOptions, TrainingSchedule},
+        river::{layout, RiverSolve, SolveOptions, TrainingSchedule, WIDE_FLOP_EXTENDED_ALGORITHM},
         rules::Size,
     };
 
@@ -377,8 +389,7 @@ mod tests {
         assert!(checked_streets.into_iter().all(|count| count > 0));
     }
 
-    #[test]
-    fn wide_asymmetric_runouts_match_the_original_walk_with_dense_and_sparse_reach() {
+    fn asymmetric_game(widths: [usize; 2]) -> crate::GameSpec {
         let mut spec = test_game();
         for street in &mut spec.betting.streets {
             street.bets = [vec![], vec![]];
@@ -388,19 +399,17 @@ mod tests {
             .filter(|c| c.cards().iter().all(|card| !spec.board.contains(card)))
             .collect();
         spec.ranges = std::array::from_fn(|p| {
-            (0..[64, MAX_WIDTH][p])
+            (0..widths[p])
                 .map(|i| ComboWeight {
                     combo_key: combos[((i + p * 17) * 313) % combos.len()].key() as u16,
                     weight: 1.0 + (i % 7) as f64,
                 })
                 .collect()
         });
-        let solver = RiverSolve::with_schedule(
-            spec,
-            SolveOptions::default(),
-            TrainingSchedule::WideFlopDense,
-        )
-        .unwrap();
+        spec
+    }
+
+    fn check_asymmetric_runouts(solver: &RiverSolve) {
         let runouts = solver.training_runouts.as_ref().unwrap();
         for prefix in [3, 4] {
             let (id, _) = runouts
@@ -424,7 +433,7 @@ mod tests {
                             }
                         })
                         .collect();
-                    let expected = original_walk(&solver, id, p, &reach);
+                    let expected = original_walk(solver, id, p, &reach);
                     let mut actual = vec![0.0; own];
                     assert!(runouts.values(id, p, &reach, &mut actual));
                     for (a, b) in actual.into_iter().zip(expected) {
@@ -433,5 +442,94 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn wide_asymmetric_runouts_match_the_original_walk_with_dense_and_sparse_reach() {
+        let solver = RiverSolve::with_schedule(
+            asymmetric_game([64, DENSE_WIDTH]),
+            SolveOptions::default(),
+            TrainingSchedule::WideFlopDense,
+        )
+        .unwrap();
+        check_asymmetric_runouts(&solver);
+    }
+
+    #[test]
+    fn runout_schedules_keep_their_table_width_limits() {
+        let schedules = [
+            TrainingSchedule::WideFlopRunout,
+            TrainingSchedule::WideFlopDense,
+            TrainingSchedule::WideFlopExtended,
+        ];
+        for (width, expected) in [
+            (32, [true, true, true]),
+            (33, [false, true, true]),
+            (128, [false, true, true]),
+            (129, [false, false, true]),
+            (256, [false, false, true]),
+            (257, [false, false, false]),
+        ] {
+            let game = asymmetric_game([16, width]).validate().unwrap();
+            assert_eq!(
+                schedules.map(|schedule| schedule.uses_tables(&game)),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn extended_runouts_match_exact_chance_and_are_included_in_preflight() {
+        let widths = [129, 256];
+        let game = asymmetric_game(widths);
+        let mut request = serde_json::json!({
+            "game": game,
+            "trainingSchedule": "wide-flop-dense",
+        });
+        let workers = layout::workers();
+        let dense = RiverSolve::plan(&request.to_string(), workers).unwrap();
+        request["trainingSchedule"] = "wide-flop-extended".into();
+        let extended = RiverSolve::plan(&request.to_string(), workers).unwrap();
+        assert_eq!(dense.game_key, extended.game_key);
+        assert_eq!(
+            extended.estimated_peak_bytes - dense.estimated_peak_bytes,
+            peak(widths, extended.public_nodes_upper_bound).unwrap()
+        );
+        assert!(extended.estimated_peak_bytes > dense.estimated_peak_bytes);
+        assert!(extended.fits);
+
+        let mut options = SolveOptions::default();
+        options.memory_budget_bytes = extended.estimated_peak_bytes - 1;
+        request["options"] = serde_json::to_value(options).unwrap();
+        assert!(
+            !RiverSolve::plan(&request.to_string(), workers)
+                .unwrap()
+                .fits
+        );
+        assert_eq!(
+            RiverSolve::from_json(&request.to_string())
+                .err()
+                .unwrap()
+                .code,
+            "memory-budget"
+        );
+
+        request.as_object_mut().unwrap().remove("options");
+        let mut solver = RiverSolve::from_json(&request.to_string()).unwrap();
+        check_asymmetric_runouts(&solver);
+        solver.step(1).unwrap();
+        let with_tables = solver.check().unwrap();
+        assert_eq!(with_tables.algorithm, WIDE_FLOP_EXTENDED_ALGORITHM);
+        assert_eq!(
+            with_tables.estimated_peak_bytes,
+            extended.estimated_peak_bytes
+        );
+        solver.training_runouts = None;
+        let without_tables = solver.check().unwrap();
+        assert_eq!(with_tables.strategy_key, without_tables.strategy_key);
+        assert_eq!(
+            serde_json::to_value(with_tables.quality).unwrap(),
+            serde_json::to_value(without_tables.quality).unwrap()
+        );
     }
 }

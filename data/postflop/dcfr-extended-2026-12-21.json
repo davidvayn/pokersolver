@@ -1,0 +1,2998 @@
+{
+  "baseline": "77c9ab917847b710b06e536152f2fd5b6e34f72f",
+  "machine": "Apple M5, 16 GiB",
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "computeThreads": 10,
+  "fixture128": "data/postflop/dcfr-wide-2026-12-19.json#/fixtures/128",
+  "fixture256": {
+    "schemaVersion": 1,
+    "unitsPerBb": 1000,
+    "board": [
+      48,
+      37,
+      22
+    ],
+    "potBeforeStreet": 2000,
+    "stacks": [
+      100000,
+      100000
+    ],
+    "streetBets": [
+      0,
+      0
+    ],
+    "toAct": 0,
+    "acted": [
+      false,
+      false
+    ],
+    "lastFullRaise": 1000,
+    "raises": 0,
+    "ranges": [
+      [
+        {
+          "comboKey": 1325,
+          "weight": 0.6
+        },
+        {
+          "comboKey": 324,
+          "weight": 0.4
+        },
+        {
+          "comboKey": 1077,
+          "weight": 0.55
+        },
+        {
+          "comboKey": 662,
+          "weight": 0.35
+        },
+        {
+          "comboKey": 230,
+          "weight": 0.3
+        },
+        {
+          "comboKey": 1189,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 461,
+          "weight": 0.2
+        },
+        {
+          "comboKey": 808,
+          "weight": 0.15
+        },
+        {
+          "comboKey": 0,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 503,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1006,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 183,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 366,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 869,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 46,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 549,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1052,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 229,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 732,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1235,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 412,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 915,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 92,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 595,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1098,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1281,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 458,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 961,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 138,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 641,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 321,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 824,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 504,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1007,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 184,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1190,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 367,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 870,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 47,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1053,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 733,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1236,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 413,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 916,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 93,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 596,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1099,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 276,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 779,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1282,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 459,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 962,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 139,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 642,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 825,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 2,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 505,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1008,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 185,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1191,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 368,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 871,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 48,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 551,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1054,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 734,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1237,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 414,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 917,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 94,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 597,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1100,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 277,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 780,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1283,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 460,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 963,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 140,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 643,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 323,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 826,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 3,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 506,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1009,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 186,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1192,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 369,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 872,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 49,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 552,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1055,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 735,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1238,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 415,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 918,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 95,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 598,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1101,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 278,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 781,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1284,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 964,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 141,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 644,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 827,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 4,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 507,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1010,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 187,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1193,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 370,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 873,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 50,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 553,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1056,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 736,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1239,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 416,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 919,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 96,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 599,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1102,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 279,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 782,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1285,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 462,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 965,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 142,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 645,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 325,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 828,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 5,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 508,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1011,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 188,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1194,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 371,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 874,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 51,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 554,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 737,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1240,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 417,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 920,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 97,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 600,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 280,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 783,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1286,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 463,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 966,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 143,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 646,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 326,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 829,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 6,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 509,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 189,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1195,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 372,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 875,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 52,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 555,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1058,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 738,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1241,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 418,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 921,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 98,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 601,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1104,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 281,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 784,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1287,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 464,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 967,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 144,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 647,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 327,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 830,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 7,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 510,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1013,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 190,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1196,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 876,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 53,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 556,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1059,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 739,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1242,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 419,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 922,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 99,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 602,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1105,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 282,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 785,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1288,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 465,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 145,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 648,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 328,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 831,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 8,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 511,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1014,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 191,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1197,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 374,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 877,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 54,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 557,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1060,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1243,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 420,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 923,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 100,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 603,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1106,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 283,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 786,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1289,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 466,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 969,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 146,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 649,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 329,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 832,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 9,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 512,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1015,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 192,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 375,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 878,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 55,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 558,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1061,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 741,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1244,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 421,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 924,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 101,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 604,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1107,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 284,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 787,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1290,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 467,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 970,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 147,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 650,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 330,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 833,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 10,
+          "weight": 0.25
+        }
+      ],
+      [
+        {
+          "comboKey": 1322,
+          "weight": 0.55
+        },
+        {
+          "comboKey": 1080,
+          "weight": 0.45
+        },
+        {
+          "comboKey": 899,
+          "weight": 0.5
+        },
+        {
+          "comboKey": 776,
+          "weight": 0.4
+        },
+        {
+          "comboKey": 1212,
+          "weight": 0.3
+        },
+        {
+          "comboKey": 462,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 296,
+          "weight": 0.2
+        },
+        {
+          "comboKey": 186,
+          "weight": 0.1
+        },
+        {
+          "comboKey": 271,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 774,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1277,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 454,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 957,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 134,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 637,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 317,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 820,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 500,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1003,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 180,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1186,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 363,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 866,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 43,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 546,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1049,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 226,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 729,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1232,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 409,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 912,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 89,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 592,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1095,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 272,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 775,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1278,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 455,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 958,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 135,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 638,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 318,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 821,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1324,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 501,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1004,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 181,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1187,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 364,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 867,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 44,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 547,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1050,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 227,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 730,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1233,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 410,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 913,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 90,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 593,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1096,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 273,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1279,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 456,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 959,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 136,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 639,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 319,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 822,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1325,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 502,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1005,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 182,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1188,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 365,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 868,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 45,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 548,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1051,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 228,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 731,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1234,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 411,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 914,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 91,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 594,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1097,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 274,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 777,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1280,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 960,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 137,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 640,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 320,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 823,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 0,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 503,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1006,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 183,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1189,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 366,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 869,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 46,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 549,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1052,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 229,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 732,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1235,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 412,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 915,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 92,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 595,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1098,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1281,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 458,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 961,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 138,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 641,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 321,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 824,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 504,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1007,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 184,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1190,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 367,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 870,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 47,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1053,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 230,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 733,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1236,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 413,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 916,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 93,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 596,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1099,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 276,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 779,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1282,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 459,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 962,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 139,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 642,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 825,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 2,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 505,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1008,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 185,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1191,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 368,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 871,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 48,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 551,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1054,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 734,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1237,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 414,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 917,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 94,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 597,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1100,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 277,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 780,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1283,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 460,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 963,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 140,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 643,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 323,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 826,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 3,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 506,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1009,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1192,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 369,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 872,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 49,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 552,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1055,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 735,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1238,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 415,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 918,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 95,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 598,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1101,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 278,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 781,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1284,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 461,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 964,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 141,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 644,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 324,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 827,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 4,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 507,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1010,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 187,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1193,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 370,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 873,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 50,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 553,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1056,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 736,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1239,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 416,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 919,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 96,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 599,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1102,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 279,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 782,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1285,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 965,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 142,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 645,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 325,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 828,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 5,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 508,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1011,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 188,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1194,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 371,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 874,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 51,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 554,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 737,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1240,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 417,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 920,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 97,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 600,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 280,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 783,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1286,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 463,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 966,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 143,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 646,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 326,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 829,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 6,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 509,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 189,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1195,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 372,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 875,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 52,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 555,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1058,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 738,
+          "weight": 0.25
+        },
+        {
+          "comboKey": 1241,
+          "weight": 0.25
+        }
+      ]
+    ],
+    "betting": {
+      "minBet": 1000,
+      "maxRaises": 0,
+      "includeAllIn": true,
+      "streets": [
+        {
+          "bets": [
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ],
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ]
+          ],
+          "raises": [
+            [],
+            []
+          ]
+        },
+        {
+          "bets": [
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ],
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ]
+          ],
+          "raises": [
+            [],
+            []
+          ]
+        },
+        {
+          "bets": [
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ],
+            [
+              {
+                "kind": "to",
+                "chips": 1000
+              }
+            ]
+          ],
+          "raises": [
+            [],
+            []
+          ]
+        }
+      ]
+    },
+    "payoff": {
+      "kind": "rake-free"
+    }
+  },
+  "snapshots": {
+    "128": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+      "strategyKey": "c1d5c89577f4e80ff6dc8c5cace9a7ed4b8c00333dab751ff904ad721f3830d0",
+      "iterations": 208,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 38198272,
+      "estimatedPeakBytes": 843812062,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8414719384462443,
+          1.1585280615537557
+        ],
+        "bestResponseValueBb": [
+          0.8470437715377195,
+          1.162425786013713
+        ],
+        "responseGainBb": [
+          0.005571833091475131,
+          0.003897724459957397
+        ],
+        "nashConvBb": 0.009469557551432528,
+        "exploitabilityBb": 0.004734778775716264,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004734778775716264,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    },
+    "previous256": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-f64-v1",
+      "gameKey": "7fdbef2ddae2813a877cef4288dc828259f1b5c2ebd149cd7e1a26a589d2bc62",
+      "strategyKey": "2b5615a6cb48b268b5d0e4b0e84be7fad006d5d15c4295811063b2cbaaabf5c4",
+      "iterations": 256,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 76396544,
+      "estimatedPeakBytes": 1450319360,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.871316152838079,
+          1.128683847161921
+        ],
+        "bestResponseValueBb": [
+          0.8769175571516986,
+          1.1329397650581268
+        ],
+        "responseGainBb": [
+          0.005601404313619662,
+          0.00425591789620583
+        ],
+        "nashConvBb": 0.009857322209825492,
+        "exploitabilityBb": 0.004928661104912746,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004928661104912746,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    },
+    "256": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-extended-f64-v1",
+      "gameKey": "7fdbef2ddae2813a877cef4288dc828259f1b5c2ebd149cd7e1a26a589d2bc62",
+      "strategyKey": "fb07c5fc79a7069be783a367aefdcca4a1a4cb44cc5de7085afe5d4ace42ac17",
+      "iterations": 216,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 76396544,
+      "estimatedPeakBytes": 1528842462,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8712879263474483,
+          1.1287120736525527
+        ],
+        "bestResponseValueBb": [
+          0.8766184311956241,
+          1.132008882557797
+        ],
+        "responseGainBb": [
+          0.0053305048481757655,
+          0.0032968089052443084
+        ],
+        "nashConvBb": 0.008627313753420074,
+        "exploitabilityBb": 0.004313656876710037,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004313656876710037,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 8.881784197001252e-16,
+        "qualified": true
+      }
+    },
+    "32": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-runout-f64-v1",
+      "gameKey": "b81d1ec566debbe3ca8faf512dd7ab4fb22347b8b96d31d7eede9a3c1f1926c4",
+      "strategyKey": "12d425427a7f3207ecd603796d96409781fea539097fd667e041a978de9d898d",
+      "iterations": 272,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 9549568,
+      "estimatedPeakBytes": 357713886,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          1.050944232938042,
+          0.9490557670619579
+        ],
+        "bestResponseValueBb": [
+          1.0566911723986185,
+          0.9527812149498257
+        ],
+        "responseGainBb": [
+          0.005746939460576472,
+          0.003725447887867772
+        ],
+        "nashConvBb": 0.009472387348444244,
+        "exploitabilityBb": 0.004736193674222122,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004736193674222122,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 0,
+        "qualified": true
+      }
+    },
+    "64": {
+      "schemaVersion": 1,
+      "algorithm": "exact-flop-turn-river-weighted-dcfr-dense-f64-v1",
+      "gameKey": "7b9151e28865a7ac90fe2e530d3a1d6690b756616fddaf9b21f08f94c32053c4",
+      "strategyKey": "105afd1e74b8b61f40631f60d1805de4d34e97df77907037217ae87c626e99cc",
+      "iterations": 216,
+      "nodes": 338654,
+      "geometryNodes": 205,
+      "boardContexts": 2402,
+      "boardKernels": 1226,
+      "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+      "comboActionCells": 19099136,
+      "estimatedPeakBytes": 517455582,
+      "evBasis": "incremental-from-study-root",
+      "quality": {
+        "profileValueBb": [
+          0.8291472762083487,
+          1.1708527237916517
+        ],
+        "bestResponseValueBb": [
+          0.8352330318294715,
+          1.1746160427070056
+        ],
+        "responseGainBb": [
+          0.00608575562112279,
+          0.0037633189153538638
+        ],
+        "nashConvBb": 0.009849074536476654,
+        "exploitabilityBb": 0.004924537268238327,
+        "startingPotBb": 2,
+        "requestedTargetBb": 0.01,
+        "requestedPotFraction": 0.005,
+        "attainedPotFraction": 0.004924537268238327,
+        "probabilityResidual": 4.440892098500626e-16,
+        "conservationResidualBb": 4.440892098500626e-16,
+        "qualified": true
+      }
+    }
+  },
+  "groups": {
+    "previous128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 13488.56,
+      "peakAllocatedBytes": 669278014,
+      "peakWasmMemoryBytes": 674299904,
+      "trials": [
+        {
+          "elapsedMs": 12906.885,
+          "navMs": [
+            0.39,
+            0.135
+          ],
+          "phasesMs": {
+            "assetInitialization": 42.24,
+            "preparation": 252.93,
+            "training": 11464.865,
+            "qualification": 1129.955,
+            "firstView": 0.755
+          }
+        },
+        {
+          "elapsedMs": 14070.235,
+          "navMs": [
+            0.325,
+            0.125
+          ],
+          "phasesMs": {
+            "assetInitialization": 25.035,
+            "preparation": 296.27,
+            "training": 12685.885,
+            "qualification": 1041.82,
+            "firstView": 0.375
+          }
+        }
+      ],
+      "snapshotKey": "128",
+      "under10s": 0,
+      "medianTrainingMs": 12075.375
+    },
+    "series128": {
+      "fixture": "128",
+      "memoryBudgetBytes": 1073741824,
+      "medianMs": 22010.0425,
+      "peakAllocatedBytes": 674233357,
+      "peakWasmMemoryBytes": 679673856,
+      "trials": [
+        {
+          "elapsedMs": 22003.305,
+          "navMs": [
+            0.345,
+            0.13
+          ],
+          "phasesMs": {
+            "assetInitialization": 53.365,
+            "preparation": 210.975,
+            "training": 19793.9,
+            "qualification": 1911.72,
+            "firstView": 0.68
+          }
+        },
+        {
+          "elapsedMs": 22398.91,
+          "navMs": [
+            0.375,
+            0.145
+          ],
+          "phasesMs": {
+            "assetInitialization": 20.59,
+            "preparation": 268.215,
+            "training": 20346.545,
+            "qualification": 1737.48,
+            "firstView": 0.4
+          }
+        },
+        {
+          "elapsedMs": 22016.78,
+          "navMs": [
+            0.415,
+            0.18
+          ],
+          "phasesMs": {
+            "assetInitialization": 22.175,
+            "preparation": 211.5,
+            "training": 19936.32,
+            "qualification": 1819.085,
+            "firstView": 0.43
+          }
+        },
+        {
+          "elapsedMs": 21573.485,
+          "navMs": [
+            0.29,
+            0.135
+          ],
+          "phasesMs": {
+            "assetInitialization": 25.14,
+            "preparation": 202.955,
+            "training": 19675.77,
+            "qualification": 1640.295,
+            "firstView": 0.24
+          }
+        }
+      ],
+      "snapshotKey": "128",
+      "under10s": 0,
+      "medianTrainingMs": 19865.11
+    },
+    "previous256": {
+      "fixture": "256",
+      "memoryBudgetBytes": 2147483648,
+      "medianMs": 46772.485,
+      "peakAllocatedBytes": 1269349516,
+      "peakWasmMemoryBytes": 1271857152,
+      "trials": [
+        {
+          "elapsedMs": 46772.485,
+          "navMs": [
+            0.405,
+            0.215
+          ],
+          "phasesMs": {
+            "assetInitialization": 41.28,
+            "preparation": 309.755,
+            "training": 43631.17,
+            "qualification": 2764.47,
+            "firstView": 0.35
+          }
+        }
+      ],
+      "snapshotKey": "previous256",
+      "under10s": 0,
+      "medianTrainingMs": 43631.17
+    },
+    "series256": {
+      "fixture": "256",
+      "memoryBudgetBytes": 2147483648,
+      "medianMs": 46421.4575,
+      "peakAllocatedBytes": 1339836761,
+      "peakWasmMemoryBytes": 1357971456,
+      "trials": [
+        {
+          "elapsedMs": 45404.65,
+          "navMs": [
+            0.59,
+            0.22
+          ],
+          "phasesMs": {
+            "assetInitialization": 28.07,
+            "preparation": 295.915,
+            "training": 42049.52,
+            "qualification": 2991.635,
+            "firstView": 0.41
+          }
+        },
+        {
+          "elapsedMs": 47438.265,
+          "navMs": [
+            0.405,
+            0.19
+          ],
+          "phasesMs": {
+            "assetInitialization": 21.77,
+            "preparation": 623.225,
+            "training": 43952.82,
+            "qualification": 2805.305,
+            "firstView": 0.335
+          }
+        }
+      ],
+      "snapshotKey": "256",
+      "under10s": 0,
+      "medianTrainingMs": 43001.17
+    },
+    "tight256": {
+      "fixture": "256",
+      "memoryBudgetBytes": 1450319360,
+      "medianMs": 95092.33,
+      "peakAllocatedBytes": 1269871410,
+      "peakWasmMemoryBytes": 1272381440,
+      "trials": [
+        {
+          "elapsedMs": 95092.33,
+          "navMs": [
+            0.415,
+            0.225
+          ],
+          "phasesMs": {
+            "assetInitialization": 28.2,
+            "preparation": 331.305,
+            "training": 90056.855,
+            "qualification": 4630.925,
+            "firstView": 0.325
+          }
+        }
+      ],
+      "snapshotKey": "previous256",
+      "under10s": 0,
+      "medianTrainingMs": 90056.855
+    },
+    "control32": {
+      "fixture": "32",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 9117.885,
+      "peakAllocatedBytes": 192252249,
+      "peakWasmMemoryBytes": 194904064,
+      "trials": [
+        {
+          "elapsedMs": 9117.885,
+          "navMs": [
+            0.245,
+            0.105
+          ],
+          "phasesMs": {
+            "assetInitialization": 17.785,
+            "preparation": 72.395,
+            "training": 8131.53,
+            "qualification": 880.13,
+            "firstView": 0.255
+          }
+        }
+      ],
+      "snapshotKey": "32",
+      "under10s": 1,
+      "medianTrainingMs": 8131.53
+    },
+    "control64": {
+      "fixture": "64",
+      "memoryBudgetBytes": 536870912,
+      "medianMs": 11550.85,
+      "peakAllocatedBytes": 350059417,
+      "peakWasmMemoryBytes": 352714752,
+      "trials": [
+        {
+          "elapsedMs": 11550.85,
+          "navMs": [
+            0.24,
+            0.095
+          ],
+          "phasesMs": {
+            "assetInitialization": 29.48,
+            "preparation": 98.095,
+            "training": 10492.3,
+            "qualification": 905.86,
+            "firstView": 0.26
+          }
+        }
+      ],
+      "snapshotKey": "64",
+      "under10s": 0,
+      "medianTrainingMs": 10492.3
+    }
+  },
+  "nativeNashConvBbByIteration": {
+    "128": [
+      [
+        128,
+        0.02025085004098015
+      ],
+      [
+        208,
+        0.009469557551432528
+      ]
+    ],
+    "256": [
+      [
+        128,
+        0.02082141722439057
+      ],
+      [
+        216,
+        0.008627313753420074
+      ]
+    ],
+    "32": [
+      [
+        272,
+        0.009472387348444244
+      ]
+    ],
+    "64": [
+      [
+        128,
+        0.020785437470933643
+      ],
+      [
+        216,
+        0.009849074536476654
+      ]
+    ]
+  },
+  "defaultBudget": {
+    "128": {
+      "id": "flop-scale-high-r128-d100",
+      "trial": 0,
+      "elapsedMs": 8.78499984741211,
+      "foregroundThroughout": true,
+      "status": "refused",
+      "message": "memory-budget: projected 780400128 bytes exceeds explicit budget 536870912; no actions or hands were removed",
+      "last": null
+    },
+    "256": {
+      "id": "flop-scale-high-r256-d100",
+      "trial": 0,
+      "elapsedMs": 11.09000015258789,
+      "foregroundThroughout": true,
+      "status": "refused",
+      "message": "memory-budget: projected 1402848768 bytes exceeds explicit budget 536870912; no actions or hands were removed",
+      "last": null
+    }
+  },
+  "formToResult": {
+    "formSeconds": 20.73,
+    "workerSeconds": 20.65,
+    "warningAt10s": true,
+    "strategyKey": "c1d5c89577f4e80ff6dc8c5cace9a7ed4b8c00333dab751ff904ad721f3830d0",
+    "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050"
+  },
+  "threadedWasmSha256": {
+    "baseline": "3af020dcd816fddca47dbb5cbfbe54e88e1c129366be6cb15caab5dc18de92bf",
+    "shipped": "5f41913eb46d59f639268643cd6a34ee100f1f543e8e2183a21aebde8d124590"
+  },
+  "preliminaryPairedTrials": {
+    "128": [
+      {
+        "elapsedMs": 15217.785,
+        "foregroundThroughout": true,
+        "iterations": 208,
+        "nashConvBb": 0.009469557551432528
+      },
+      {
+        "elapsedMs": 15320.9,
+        "foregroundThroughout": false,
+        "iterations": 208,
+        "nashConvBb": 0.009469557551432528
+      }
+    ],
+    "256": [
+      {
+        "elapsedMs": 24169.665,
+        "foregroundThroughout": true,
+        "iterations": 216,
+        "nashConvBb": 0.008627313753420074
+      }
+    ]
+  },
+  "mixedPrecisionExperiment": {
+    "iterations": 208,
+    "f64TrainingMs": 11746.12,
+    "mixedTrainingMs": 11968.09,
+    "mixedQuality": {
+      "profileValueBb": [
+        0.841471165709796,
+        1.1585288342902034
+      ],
+      "bestResponseValueBb": [
+        0.8470300648434024,
+        1.1625306031283673
+      ],
+      "responseGainBb": [
+        0.00555889913360641,
+        0.004001768838163944
+      ],
+      "nashConvBb": 0.009560667971770354,
+      "exploitabilityBb": 0.004780333985885177,
+      "startingPotBb": 2,
+      "requestedTargetBb": 0.01,
+      "requestedPotFraction": 0.005,
+      "attainedPotFraction": 0.004780333985885177,
+      "probabilityResidual": 4.440892098500626e-16,
+      "conservationResidualBb": 6.661338147750939e-16,
+      "qualified": true
+    },
+    "shipped": false
+  },
+  "scalarRivers": [
+    {
+      "id": "river-32",
+      "strategyKey": "63cb996ca26e387ba7e52ae1271a3aa2b14fcda9d61d3c7d57b8b5a80a73b9e7",
+      "nashConvBb": 0.00839569080648006
+    },
+    {
+      "id": "river-64",
+      "strategyKey": "f1cc0af2da9f265deaa3b9e7feb005ba24ee5b49ca265baf4fb3bc0f1634039e",
+      "nashConvBb": 0.009958232842066983
+    },
+    {
+      "id": "river-128",
+      "strategyKey": "b84863d9bda14979859d30c9b8a2c4630f26477840c8f1ee441d4fd3055e80b6",
+      "nashConvBb": 0.008784416825378671
+    },
+    {
+      "id": "river-512",
+      "strategyKey": "8635932ae35a9fbbe3efd12fe1ae5ae04b054f19323d74d1d88e5b45cc922b82",
+      "nashConvBb": 0.008781177450167155
+    },
+    {
+      "id": "river-1176",
+      "strategyKey": "345aea5a4f6beae12656a89609f5abed62f1ecf45fe0ec8f9f962be689a0f81c",
+      "nashConvBb": 0.009380120725564267
+    }
+  ],
+  "asymmetricParity": [
+    {
+      "widths": [
+        65,
+        64
+      ],
+      "board": [
+        48,
+        37,
+        22,
+        3,
+        15
+      ],
+      "iterations": 19,
+      "strategyKey": "e3d2cae9e26bf81d07b431b2c79c59d9ff953152ed74e908481753f33ab1c324"
+    },
+    {
+      "widths": [
+        127,
+        129
+      ],
+      "board": [
+        48,
+        37,
+        22,
+        49,
+        50
+      ],
+      "iterations": 19,
+      "strategyKey": "590ccbe66f7bd5480eb60d0f8cdf14b7619ac3f3140f97c804f51cb06a7a6143"
+    },
+    {
+      "widths": [
+        128,
+        97
+      ],
+      "board": [
+        48,
+        37,
+        22,
+        3
+      ],
+      "iterations": 19,
+      "strategyKey": "a80a92d8c76334dfc5329b817ab40519519ba0a104845ba9c2f26f522b87175b"
+    },
+    {
+      "widths": [
+        207,
+        256
+      ],
+      "board": [
+        48,
+        37,
+        22,
+        4,
+        8
+      ],
+      "iterations": 19,
+      "strategyKey": "7014ecaaab38da3ea0270ce63a2685f7948b12ddec590ae54b733edd6a08eafb"
+    },
+    {
+      "widths": [
+        256,
+        255
+      ],
+      "board": [
+        48,
+        37,
+        22,
+        40,
+        45
+      ],
+      "iterations": 19,
+      "strategyKey": "f04f7cf694732d5acb07e50e296db0475ae4d3fa0072517775d89302ae8c3c76"
+    }
+  ],
+  "trainingOnly": {
+    "128": {
+      "updatesPerWindow": 8,
+      "previousTotalMs": 26411.99,
+      "newTotalMs": 20333.555,
+      "previousMsPerUpdate": 126.9807,
+      "newMsPerUpdate": 97.7575,
+      "reductionPercent": 23.014,
+      "medianWindowReductionPercent": 24.61,
+      "fasterWindows": 24,
+      "windowCount": 26,
+      "windows": [
+        {
+          "fromIteration": 0,
+          "first": "base",
+          "baseMs": 569.905,
+          "shippedMs": 1037.745
+        },
+        {
+          "fromIteration": 8,
+          "first": "shipped",
+          "baseMs": 1163.685,
+          "shippedMs": 1001.625
+        },
+        {
+          "fromIteration": 16,
+          "first": "base",
+          "baseMs": 968.32,
+          "shippedMs": 803.38
+        },
+        {
+          "fromIteration": 24,
+          "first": "shipped",
+          "baseMs": 1168.145,
+          "shippedMs": 901.27
+        },
+        {
+          "fromIteration": 32,
+          "first": "base",
+          "baseMs": 1072.755,
+          "shippedMs": 810.685
+        },
+        {
+          "fromIteration": 40,
+          "first": "shipped",
+          "baseMs": 1158.695,
+          "shippedMs": 798.675
+        },
+        {
+          "fromIteration": 48,
+          "first": "base",
+          "baseMs": 1028.95,
+          "shippedMs": 715.12
+        },
+        {
+          "fromIteration": 56,
+          "first": "shipped",
+          "baseMs": 1010.585,
+          "shippedMs": 812.25
+        },
+        {
+          "fromIteration": 64,
+          "first": "base",
+          "baseMs": 953.125,
+          "shippedMs": 716.84
+        },
+        {
+          "fromIteration": 72,
+          "first": "shipped",
+          "baseMs": 1030.805,
+          "shippedMs": 791.41
+        },
+        {
+          "fromIteration": 80,
+          "first": "base",
+          "baseMs": 959.745,
+          "shippedMs": 699.91
+        },
+        {
+          "fromIteration": 88,
+          "first": "shipped",
+          "baseMs": 1073.035,
+          "shippedMs": 722.015
+        },
+        {
+          "fromIteration": 96,
+          "first": "base",
+          "baseMs": 974.66,
+          "shippedMs": 696.6
+        },
+        {
+          "fromIteration": 104,
+          "first": "shipped",
+          "baseMs": 1011.96,
+          "shippedMs": 698.12
+        },
+        {
+          "fromIteration": 112,
+          "first": "base",
+          "baseMs": 1105.56,
+          "shippedMs": 722.8
+        },
+        {
+          "fromIteration": 120,
+          "first": "shipped",
+          "baseMs": 1010.73,
+          "shippedMs": 741.985
+        },
+        {
+          "fromIteration": 128,
+          "first": "base",
+          "baseMs": 833.135,
+          "shippedMs": 847.585
+        },
+        {
+          "fromIteration": 136,
+          "first": "shipped",
+          "baseMs": 1012.165,
+          "shippedMs": 818.57
+        },
+        {
+          "fromIteration": 144,
+          "first": "base",
+          "baseMs": 980.03,
+          "shippedMs": 750.17
+        },
+        {
+          "fromIteration": 152,
+          "first": "shipped",
+          "baseMs": 965.095,
+          "shippedMs": 756.07
+        },
+        {
+          "fromIteration": 160,
+          "first": "base",
+          "baseMs": 1046.045,
+          "shippedMs": 707.03
+        },
+        {
+          "fromIteration": 168,
+          "first": "shipped",
+          "baseMs": 1046.285,
+          "shippedMs": 827.615
+        },
+        {
+          "fromIteration": 176,
+          "first": "base",
+          "baseMs": 1057.715,
+          "shippedMs": 727.725
+        },
+        {
+          "fromIteration": 184,
+          "first": "shipped",
+          "baseMs": 1124.83,
+          "shippedMs": 704.65
+        },
+        {
+          "fromIteration": 192,
+          "first": "base",
+          "baseMs": 982.135,
+          "shippedMs": 797.695
+        },
+        {
+          "fromIteration": 200,
+          "first": "shipped",
+          "baseMs": 1103.895,
+          "shippedMs": 726.015
+        }
+      ]
+    }
+  }
+}

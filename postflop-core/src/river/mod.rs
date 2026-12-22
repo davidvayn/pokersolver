@@ -28,6 +28,8 @@ pub const TURN_ALGORITHM: &str = "exact-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
+pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-extended-f64-v1";
 pub const WIDE_FLOP_RUNOUT_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-runout-f64-v1";
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -38,14 +40,16 @@ pub enum TrainingSchedule {
     WideFlop,
     WideFlopRunout,
     WideFlopDense,
+    WideFlopExtended,
 }
 impl TrainingSchedule {
-    // The original runout schedule walked chance above 32. Its reduction
-    // order is part of previously recorded strategy keys.
+    // Each schedule keeps its original table limit because the chance walk
+    // and the tables use different reduction orders.
     fn uses_tables(self, game: &ValidatedGame) -> bool {
         let limit = match self {
-            Self::WideFlopRunout => 32,
-            Self::WideFlopDense => runout::MAX_WIDTH,
+            Self::WideFlopRunout => runout::SMALL_WIDTH,
+            Self::WideFlopDense => runout::DENSE_WIDTH,
+            Self::WideFlopExtended => runout::MAX_WIDTH,
             _ => return false,
         };
         game.spec.ranges.iter().all(|r| r.len() <= limit)
@@ -253,7 +257,12 @@ impl RiverSolve {
                 "constructed tree exceeds its preflight bounds",
             ));
         }
-        let support = Arc::new(Support::new(&game));
+        let mut support = Support::new(&game);
+        if schedule.uses_tables(&game) {
+            support.extra_index_bytes_per_hand =
+                runout::extra_index_bytes(game.spec.ranges.each_ref().map(Vec::len));
+        }
+        let support = Arc::new(support);
         let mut cache = HashMap::new();
         let mut hands = Vec::new();
         // Session-local exact board-set cache, not a suit/policy symmetry. The
@@ -406,7 +415,9 @@ impl RiverSolve {
             // across platforms, without a fractional variable exponent.
             let power = if matches!(
                 self.schedule,
-                TrainingSchedule::WideFlopRunout | TrainingSchedule::WideFlopDense
+                TrainingSchedule::WideFlopRunout
+                    | TrainingSchedule::WideFlopDense
+                    | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
                 t * (1.0 + scaled * scaled)
@@ -740,6 +751,9 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopExtended => {
+                WIDE_FLOP_EXTENDED_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopDense => WIDE_FLOP_DENSE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopRunout => WIDE_FLOP_RUNOUT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlop => WIDE_FLOP_ALGORITHM,

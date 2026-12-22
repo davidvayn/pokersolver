@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 
@@ -34,6 +34,12 @@ describe('interactive solve quality', () => {
     expect(check(0.012)).toBe(160);
     expect(check(0.02)).toBe(192);
   });
+  it('selects a versioned table schedule by the larger live range', () => {
+    expect([32, 33, 128, 129, 256, 257].map(runoutSchedule)).toEqual([
+      'wide-flop-runout', 'wide-flop-dense', 'wide-flop-dense',
+      'wide-flop-extended', 'wide-flop-extended', null,
+    ]);
+  });
   it('reserves the longer first interval for large dense plans at Standard or tighter', () => {
     const check = (maximumPrivateRows: number, target = 0.005, cells = 10_000_000) =>
       runoutChecks({ maximumPrivateRows, comboActionCellsUpperBound: cells }, target);
@@ -42,7 +48,9 @@ describe('interactive solve quality', () => {
     expect(check(32)).toEqual(regular);
     expect(check(33)).toEqual(dense);
     expect(check(128, 0.001)).toEqual(dense);
-    expect(check(129)).toEqual(regular);
+    expect(check(129)).toEqual(dense);
+    expect(check(256)).toEqual(dense);
+    expect(check(257)).toEqual(regular);
     expect(check(64, 0.005, 9_999_999)).toEqual(regular);
     expect(check(64, 0.01)).toEqual(regular);
     expect(check(64, 0.02)).toEqual(regular);

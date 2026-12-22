@@ -275,6 +275,14 @@ retains its 32-hand cap, including when explicitly replayed on larger games.
 Integer turn-outcome counts may be computed in parallel. The four-lane
 matrix reduction may omit blocks of four exact zero reaches.
 
+The flop-only `"wide-flop-extended"` variant uses algorithm
+`exact-flop-turn-river-weighted-dcfr-extended-f64-v1`. It applies the same
+discounts and conditional tables through 256 hands per seat. For 129–256
+hands, preflight also reserves eight bytes per hand per unordered river
+board for the wider showdown indexes. A direction that exceeds its index
+allowance uses the general sweep. The two older table schedules keep their
+original width limits and reduction order.
+
 The [river traversal optimizations](dcfr-traversal-2026-12-20.md)
 reuse per-lane scratch for blocker and rank sums. Indexed showdown rows
 can skip the tie term only when the original subtraction order yields
@@ -284,14 +292,23 @@ of hands with separate denominators and a separate last row for odd widths.
 These changes leave update order, the configured game and frozen-policy
 identities intact.
 
+On indexed boards with at least 64 hands on each side, threaded WASM
+can evaluate two final wagers together when both lead directly to
+fold/call. The two SIMD lanes carry separate opponent reaches through
+the same blocker additions and rank prefixes. The solver applies each
+policy update in the original order and keeps the direct summation
+fallback for near-total cancellation. See the [128- and 256-hand browser
+measurements](dcfr-extended-2026-12-21.md).
+
 The browser selects weighted training for all-in-enabled flops with at
 least 16 live combos per side and both stacks at least ten times the
-current pot. It tries `"wide-flop-runout"` through 32 and `"wide-flop-dense"`
-at 33–128, using the larger live range. Above 128, or if the projected
+current pot. Using the larger live range, it tries `"wide-flop-runout"`
+through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
+129–256. Above 256, or if the projected
 tables do not fit at the original lane count, it keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-For Standard or tighter targets (at most 0.5% of pot), a dense plan with
+For Standard or tighter targets (at most 0.5% of pot), a dense or extended plan with
 at least ten million projected combo-action cells gets its first exact check
 after 128 updates. After a miss at update `t`, the worker uses the measured
 ratio `r = NashConv / requested target` to estimate the next check at

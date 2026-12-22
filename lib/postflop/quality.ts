@@ -54,13 +54,22 @@ export function nextRunoutCheck(iteration: number, quality: Pick<RiverSnapshot['
   return iteration + (ratio <= 1.1 ? 16 : ratio <= 1.4 ? 32 : 64);
 }
 
+// The recorded schedule is part of a frozen strategy's identity. Wider
+// coverage must not change which table widths older replays use.
+export function runoutSchedule(width: number) {
+  if (width <= 32) return 'wide-flop-runout';
+  if (width <= 128) return 'wide-flop-dense';
+  if (width <= 256) return 'wide-flop-extended';
+  return null;
+}
+
 // Call only after the all-in tables fit at the chosen lane count. Keep
 // early checks for smaller plans and the more permissive study targets.
 export function runoutChecks(
   plan: Pick<SolverPlan, 'maximumPrivateRows' | 'comboActionCellsUpperBound'>,
   targetPotFraction: number,
 ) {
-  return plan.maximumPrivateRows > 32 && plan.maximumPrivateRows <= 128
+  return plan.maximumPrivateRows > 32 && runoutSchedule(plan.maximumPrivateRows) !== null
     && plan.comboActionCellsUpperBound >= 10_000_000 && targetPotFraction <= 0.005
     ? { first: 128, next: nextDenseCheck }
     : { first: 64, next: nextRunoutCheck };

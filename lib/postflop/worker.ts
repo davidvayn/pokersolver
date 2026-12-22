@@ -3,7 +3,7 @@ import { chooseSolverPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { runoutChecks, shouldCheckPolicy, useWideFlopSchedule } from './quality';
+import { runoutChecks, runoutSchedule, shouldCheckPolicy, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -101,8 +101,9 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     const encode = (trainingSchedule: string) =>
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     let sessionInput = wideFlop ? encode('wide-flop') : encoded;
-    if (wideFlop && plan.fits && plan.maximumPrivateRows <= 128) {
-      const candidate = encode(plan.maximumPrivateRows <= 32 ? 'wide-flop-runout' : 'wide-flop-dense');
+    const schedule = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
+    if (schedule) {
+      const candidate = encode(schedule);
       const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
       if (tables.gameKey !== plan.gameKey || tables.memoryBudgetBytes !== plan.memoryBudgetBytes) {
         throw new Error('Runout planning changed the game or budget');

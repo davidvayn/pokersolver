@@ -1,7 +1,10 @@
 //! A river opening with at most two wagers and no raises. All betting after
 //! the two check decisions is a final fold/call pair.
 use super::super::tree::Shape;
-use super::{fixed_opponent_reaches, normalize_rows, scratch, update_fixed_rows, Training};
+use super::{
+    fixed_opponent_reaches, normalize_rows, scratch, update_fixed_action_values, update_fixed_rows,
+    Training,
+};
 use crate::rules::{Action, Phase, State};
 use std::sync::Arc;
 
@@ -67,6 +70,8 @@ impl Training<'_> {
         let rows = start..start + len;
         let factors = self.discount.map(|d| d.at(n));
         let (next, rest) = tail.split_first_mut().expect("river block depth");
+        let siblings = (actions == 3 && self.kernel(n.context).supports_paired_values(p))
+            .then(|| [n.children[1], n.children[2]]);
         let check = n.children[0];
         let check_node = &self.nodes[check];
         if ours {
@@ -97,8 +102,20 @@ impl Training<'_> {
                 self.terminal_value(check_node, p, opponent, checked, &mut next.masses[..width]);
                 &[]
             };
-            for (&child, wagered) in n.children[1..].iter().zip(wagered.chunks_exact_mut(width)) {
-                self.final_pair_opponent(child, p, opponent, wagered, next);
+            if let Some(children) = siblings.filter(|_| opponent.iter().any(|&w| w != 0.0)) {
+                let (first, second) = wagered.split_at_mut(width);
+                self.paired_opponent_responses(
+                    children,
+                    p,
+                    opponent,
+                    [first, second],
+                    [next, &mut rest[0]],
+                );
+            } else {
+                for (&child, wagered) in n.children[1..].iter().zip(wagered.chunks_exact_mut(width))
+                {
+                    self.final_pair_opponent(child, p, opponent, wagered, next);
+                }
             }
             let regrets = &mut self.regrets[rows.clone()];
             let average = &mut self.average[rows];
@@ -148,6 +165,24 @@ impl Training<'_> {
                 *check += 0.0;
             }
             let own_zero = own.iter().all(|&w| w == 0.0);
+            if let Some(children) = siblings {
+                let opposing_reach = [reaches[1], reaches[2]];
+                if (!own_zero
+                    || opposing_reach
+                        .iter()
+                        .all(|reach| reach.iter().any(|&w| w != 0.0)))
+                    && self.paired_own_responses(
+                        children,
+                        p,
+                        own,
+                        opposing_reach,
+                        value,
+                        [next, &mut rest[0]],
+                    )
+                {
+                    return;
+                }
+            }
             for (&child, &opponent) in n.children[1..].iter().zip(&reaches[1..]) {
                 if own_zero && opponent.iter().all(|&w| w == 0.0) {
                     if let Some(factors) = self.discount {
@@ -159,6 +194,135 @@ impl Training<'_> {
                 }
             }
         }
+    }
+
+    /// Each wager has its own fold/call policy. Pair the two fold leaves
+    /// and the two showdown leaves on their common board.
+    fn paired_opponent_responses(
+        &mut self,
+        children: [usize; 2],
+        p: usize,
+        opponent: &[f64],
+        [first, second]: [&mut [f64]; 2],
+        mut frames: [&mut scratch::Frame; 2],
+    ) {
+        let width = first.len();
+        let opposing_width = opponent.len();
+        let [fold_pay, call_pay] = self.sibling_payoffs(children, p);
+        for (&id, frame) in children.iter().zip(&mut frames) {
+            let start = self.nodes[id].offset - self.base;
+            let range = start..start + 2 * opposing_width;
+            fixed_opponent_reaches::<2>(
+                opponent,
+                &mut self.regrets[range.clone()],
+                &mut self.average[range],
+                [
+                    &mut frame.own[..opposing_width],
+                    &mut frame.other[..opposing_width],
+                    &mut [],
+                ],
+                self.discount,
+            );
+        }
+        let [left, right] = frames;
+        let kernel = self.kernel(self.nodes[children[0]].context);
+        kernel.values_pair_into(
+            p,
+            [
+                &left.other[..opposing_width],
+                &right.other[..opposing_width],
+            ],
+            call_pay,
+            true,
+            [&mut *first, &mut *second],
+            [&mut left.masses[..width], &mut right.masses[..width]],
+        );
+        let left_fold = &mut left.children[..width];
+        let right_fold = &mut right.children[..width];
+        kernel.values_pair_into(
+            p,
+            [&left.own[..opposing_width], &right.own[..opposing_width]],
+            fold_pay,
+            false,
+            [&mut *left_fold, &mut *right_fold],
+            [&mut left.masses[..width], &mut right.masses[..width]],
+        );
+        for (call, fold) in [(first, left_fold), (second, right_fold)] {
+            for (call, &fold) in call.iter_mut().zip(fold.iter()) {
+                *call = (0.0 + fold) + *call;
+            }
+        }
+    }
+
+    /// On our response, the fold derives from the showdown's compatible
+    /// mass. Update the two siblings in their original accumulation order.
+    fn paired_own_responses(
+        &mut self,
+        children: [usize; 2],
+        p: usize,
+        own: &[f64],
+        reach: [&[f64]; 2],
+        value: &mut [f64],
+        [left, right]: [&mut scratch::Frame; 2],
+    ) -> bool {
+        let [fold_pay, call_pay] = self.sibling_payoffs(children, p);
+        if fold_pay.iter().any(|pay| pay[0] == 0.0) || call_pay.contains(&[0.0; 3]) {
+            return false;
+        }
+        let width = own.len();
+        let first_masses = &mut left.masses[..width];
+        let second_masses = &mut right.masses[..width];
+        first_masses.fill(0.0);
+        second_masses.fill(0.0);
+        let first_call = &mut left.children[..width];
+        let second_call = &mut right.children[..width];
+        self.kernel(self.nodes[children[0]].context)
+            .values_pair_into(
+                p,
+                reach,
+                call_pay,
+                true,
+                [&mut *first_call, &mut *second_call],
+                [&mut *first_masses, &mut *second_masses],
+            );
+        for ((id, pay), (call, masses)) in children
+            .into_iter()
+            .zip(fold_pay)
+            .zip([(first_call, first_masses), (second_call, second_masses)])
+        {
+            let node = &self.nodes[id];
+            let scale = if masses.iter().all(|&m| m == 0.0) {
+                masses.fill(0.0);
+                1.0
+            } else {
+                pay[0]
+            };
+            let start = node.offset - self.base;
+            let cells = start..start + 2 * width;
+            update_fixed_action_values::<2, 4, false, true, true>(
+                own,
+                &[],
+                [masses, call, masses],
+                scale,
+                &mut self.regrets[cells.clone()],
+                &mut self.average[cells],
+                value,
+                &node.regret_weights,
+                self.discount,
+            );
+        }
+        true
+    }
+
+    fn sibling_payoffs(&self, children: [usize; 2], p: usize) -> [[[f64; 3]; 2]; 2] {
+        let [[first_fold, first_call], [second_fold, second_call]] = children.map(|id| {
+            let children = &self.nodes[id].children;
+            [
+                self.nodes[children[0]].payoffs[p],
+                self.nodes[children[1]].payoffs[p],
+            ]
+        });
+        [[first_fold, second_fold], [first_call, second_call]]
     }
 
     fn river_after_check(
@@ -207,6 +371,12 @@ mod tests {
 
     #[test]
     fn river_block_matches_general_training_with_either_schedule() {
+        for width in [32, 65] {
+            compare_block(width);
+        }
+    }
+
+    fn compare_block(width: usize) {
         let data: serde_json::Value =
             serde_json::from_str(include_str!("../../../../data/postflop/reference-v1.json"))
                 .unwrap();
@@ -214,12 +384,15 @@ mod tests {
             serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
         spec.betting.max_raises = Some(0);
         spec.betting.streets[2].bets = [vec![Size::To { chips: 1_000 }], vec![]];
+        if width >= 65 {
+            spec.betting.streets[2].bets[1] = spec.betting.streets[2].bets[0].clone();
+        }
         let combos = all_combos();
         spec.ranges = std::array::from_fn(|seat| {
             (0..combos.len())
                 .map(|i| combos[(503 * i + 271 * seat) % combos.len()])
                 .filter(|combo| combo.cards().iter().all(|c| !spec.board.contains(c)))
-                .take(32 - seat)
+                .take(width - seat)
                 .enumerate()
                 .map(|(i, combo)| ComboWeight {
                     combo_key: combo.key() as u16,
@@ -252,11 +425,11 @@ mod tests {
             let mut block = setup();
             let mut general = setup();
             general.nodes[0].disable_river_block_for_test();
-            let mut block_frames = scratch::frames(&block.nodes, 32, false);
-            let mut general_frames = scratch::frames(&general.nodes, 32, false);
+            let mut block_frames = scratch::frames(&block.nodes, width, false);
+            let mut general_frames = scratch::frames(&general.nodes, width, false);
             for case in 0..6 {
                 for seat in 0..2 {
-                    let mut own = vec![1.0; 32 - seat];
+                    let mut own = vec![1.0; width - seat];
                     let mut opponent = block.priors(1 - seat);
                     match case {
                         1 => own.fill(0.0),

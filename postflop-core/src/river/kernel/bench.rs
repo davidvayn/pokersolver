@@ -20,7 +20,12 @@ pub(super) fn support(width: usize, other: usize) -> Arc<Support> {
             })
             .collect()
     });
-    Arc::new(Support::new(&spec.validate().unwrap()))
+    let mut support = Support::new(&spec.validate().unwrap());
+    if width.max(other) <= indexed::MAX_HANDS {
+        support.extra_index_bytes_per_hand =
+            super::super::runout::extra_index_bytes([width, other]);
+    }
+    Arc::new(support)
 }
 
 #[test]

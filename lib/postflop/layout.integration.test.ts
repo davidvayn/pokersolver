@@ -25,10 +25,10 @@ describe.runIf(process.env.POSTFLOP_CORE_PARITY === '1')('bounded exact-layout e
   afterAll(() => {
     if (process.env.POSTFLOP_LAYOUT_REPORT) writeFileSync(process.env.POSTFLOP_LAYOUT_REPORT, `${JSON.stringify(report, null, 2)}\n`);
   });
-  it.each([32, 33, 128, 129])('keeps runout memory caps and replay plans distinct at %i hands', width => {
+  it.each([32, 33, 128, 129, 256, 257])('keeps runout memory caps and replay plans distinct at %i hands', width => {
     const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
-    game.board = [48, 37, 22];
-    // The first 129 triangular keys all use cards below the lowest public card.
+    game.board = [48, 37, 26];
+    // The first 257 triangular keys all use cards below the lowest public card.
     const range = Array.from({ length: width }, (_, comboKey) => ({ comboKey, weight: 1 }));
     game.ranges = [range.slice(0, 32), range];
     function peak(trainingSchedule: string) {
@@ -41,10 +41,14 @@ describe.runIf(process.env.POSTFLOP_CORE_PARITY === '1')('bounded exact-layout e
     const base = peak('wide-flop');
     const original = peak('wide-flop-runout');
     const dense = peak('wide-flop-dense');
+    const extended = peak('wide-flop-extended');
     if (width === 32) expect(original).toBeGreaterThan(base);
     else expect(original).toBe(base);
     if (width <= 128) expect(dense).toBeGreaterThan(base);
     else expect(dense).toBe(base);
+    if (width <= 128) expect(extended).toBe(dense);
+    else if (width <= 256) expect(extended).toBeGreaterThan(base);
+    else expect(extended).toBe(base);
   });
   it('matches allocation-free native/WASM preflights across every frozen case and lane count', () => {
     for (const fixture of benchmark.cases) for (const lanes of [0, 4, 8, 10] as ComputeLanes[]) {

@@ -11,6 +11,8 @@ mod indexed;
 
 pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
+    pub(super) extra_index_bytes_per_hand: usize,
+    flop_root: bool,
     masks: [Vec<u64>; 2],
     max_blocked: [usize; 2],
     same: [Vec<Option<usize>>; 2],
@@ -216,7 +218,7 @@ mod tests {
     use super::*;
     #[test]
     fn combined_fold_and_call_match_separate_terminal_values() {
-        for (n, m) in [(17, 13), (64, 63), (128, 128), (129, 130)] {
+        for (n, m) in [(17, 13), (64, 63), (128, 128), (129, 130), (256, 256)] {
             let h = Hands::new(bench::support(n, m), &[48, 37, 22, 3, 15]);
             for p in 0..2 {
                 let w = h.combos[p].len();
@@ -271,6 +273,67 @@ mod tests {
     }
 
     #[test]
+    fn paired_values_match_separate_terminal_values_bitwise() {
+        for width in [64, 128, 256] {
+            let hands = Hands::new(bench::support(width, width), &[48, 37, 22, 3, 15]);
+            for player in 0..2 {
+                let q = 1 - player;
+                let live = hands.sorted[q][0].id();
+                let left: Vec<_> = (0..width)
+                    .map(|j| ((j * 17 + 5) % 31) as f64 / 31.0)
+                    .collect();
+                for mode in 0..5 {
+                    let right: Vec<_> = (0..width)
+                        .map(|j| match mode {
+                            0 if hands.valid[q][j] => ((j * 11 + 7) % 23) as f64 / 23.0,
+                            1 if !hands.valid[q][j] => 0.9,
+                            1 if j == live => 1e-12,
+                            2 if j == live => 0.75,
+                            3 if j % 11 == 2 => f64::from_bits(1),
+                            _ => 0.0,
+                        })
+                        .collect();
+                    let reach = [&left[..], &right[..]];
+                    for showdown in [false, true] {
+                        let payoffs = [[-3.0, 0.0, 6.11], [-2.0, 0.0, 3.5]];
+                        let mut values = [vec![f64::NAN; width], vec![f64::NAN; width]];
+                        let mut masses = values.clone();
+                        let [a, b] = &mut values;
+                        let [am, bm] = &mut masses;
+                        hands.values_pair_into(player, reach, payoffs, showdown, [a, b], [am, bm]);
+                        for lane in 0..2 {
+                            let mut expected = vec![f64::NAN; width];
+                            let mut expected_masses = expected.clone();
+                            hands.values_into(
+                                player,
+                                reach[lane],
+                                payoffs[lane],
+                                showdown,
+                                &mut expected,
+                                &mut expected_masses,
+                            );
+                            assert!(
+                                values[lane]
+                                    .iter()
+                                    .zip(expected)
+                                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                                "width={width} player={player} mode={mode} lane={lane} showdown={showdown}"
+                            );
+                            assert!(
+                                masses[lane]
+                                    .iter()
+                                    .zip(expected_masses)
+                                    .all(|(a, b)| a.to_bits() == b.to_bits()),
+                                "width={width} player={player} mode={mode} lane={lane} showdown={showdown}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn wide_showdowns_match_the_marginal_sweep_bit_for_bit() {
         // Exercise both directions, card removal, repeated blockers, identical
         // holdings, board ties, slot overflow and asymmetric supports.
@@ -282,6 +345,7 @@ mod tests {
             (128, 33),
             (128, 128),
             (129, 129),
+            (256, 256),
             (512, 512),
         ] {
             let support = bench::support(width, other);
@@ -294,13 +358,13 @@ mod tests {
                     if width == 32 {
                         assert!(hands.indexed[p].is_some());
                     }
-                    if n > 128 {
+                    if n > indexed::MAX_HANDS {
                         assert!(hands.indexed[p].is_none());
                     }
-                    if n == 128
+                    if n == width
                         && hands.indexed[p]
-                            .as_ref()
-                            .is_some_and(|plan| plan.is_wide(n))
+                            .as_deref()
+                            .is_some_and(indexed::Indexed::is_wide)
                     {
                         wide_plan_directions += 1;
                     }
@@ -338,11 +402,7 @@ mod tests {
                     }
                 }
             }
-            // A 33-row direction has too little row storage to index 128
-            // opposing hands. Exercise that fallback as well as packed rows.
-            if width == 128 && other == 33 {
-                assert_eq!(wide_plan_directions, 0);
-            } else if width == 128 {
+            if width == other && (width == 128 || width == 256) {
                 assert!(wide_plan_directions > 0, "width={width}/{other}");
             }
         }
@@ -834,6 +894,8 @@ impl Support {
             2 * counts.into_iter().max().unwrap_or(0)
         });
         Self {
+            extra_index_bytes_per_hand: 0,
+            flop_root: game.spec.board.len() == 3,
             max_blocked,
             combos,
             masks,
@@ -1135,6 +1197,48 @@ impl Hands {
             return;
         }
         self.sweep(player, reach, payoffs, showdown, out, masses);
+    }
+
+    pub(super) fn supports_paired_values(&self, player: usize) -> bool {
+        cfg!(any(
+            test,
+            all(target_arch = "wasm32", target_feature = "simd128")
+        )) && self.combos.iter().all(|combos| combos.len() >= 64)
+            && self.indexed[player].is_some()
+    }
+
+    pub(super) fn values_pair_into(
+        &self,
+        player: usize,
+        reach: [&[f64]; 2],
+        payoffs: [[f64; 3]; 2],
+        showdown: bool,
+        mut out: [&mut [f64]; 2],
+        mut masses: [&mut [f64]; 2],
+    ) {
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        if self.supports_paired_values(player) {
+            if let Some(plan) = &self.indexed[player] {
+                if plan.try_pair(
+                    self,
+                    player,
+                    reach,
+                    payoffs,
+                    showdown,
+                    &mut out,
+                    &mut masses,
+                ) {
+                    return;
+                }
+            }
+        }
+        for ((weights, payoffs), (out, masses)) in reach
+            .into_iter()
+            .zip(payoffs)
+            .zip(out.iter_mut().zip(masses.iter_mut()))
+        {
+            self.values_into(player, weights, payoffs, showdown, out, masses);
+        }
     }
 
     // General fallback for arbitrary ranges. The caller zeros the output.
