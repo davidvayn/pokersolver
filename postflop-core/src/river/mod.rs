@@ -31,6 +31,8 @@ pub const FLOP_ALGORITHM: &str = "exact-flop-turn-river-dcfr-1.5-0-2-f64-v1";
 pub const WIDE_FLOP_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-f64-v1";
 pub const WIDE_FLOP_BATCHED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1";
+pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-extended-f64-v1";
@@ -45,6 +47,7 @@ pub enum TrainingSchedule {
     WideFlopRunout,
     WideFlopDense,
     WideFlopBatched,
+    WideFlopBatchedExtended,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -54,10 +57,22 @@ impl TrainingSchedule {
         let limit = match self {
             Self::WideFlopRunout => runout::SMALL_WIDTH,
             Self::WideFlopDense | Self::WideFlopBatched => runout::DENSE_WIDTH,
-            Self::WideFlopExtended => runout::MAX_WIDTH,
+            Self::WideFlopBatchedExtended | Self::WideFlopExtended => runout::MAX_WIDTH,
             _ => return false,
         };
         game.spec.ranges.iter().all(|r| r.len() <= limit)
+    }
+
+    fn batch_hand_limit(self) -> usize {
+        match self {
+            Self::WideFlopBatched => runout::DENSE_WIDTH,
+            Self::WideFlopBatchedExtended => kernel::MAX_BATCH_HANDS,
+            _ => 0,
+        }
+    }
+
+    fn is_batched(self) -> bool {
+        self.batch_hand_limit() != 0
     }
 
     fn is_weighted(self) -> bool {
@@ -208,7 +223,7 @@ impl RiverSolve {
                 .and_then(|extra| estimate.checked_add(extra))
                 .ok_or_else(|| invalid("memory-budget", "runout matrix estimate overflowed"))?;
         }
-        if schedule == TrainingSchedule::WideFlopBatched {
+        if schedule.is_batched() {
             let row_cells = game.spec.ranges.iter().map(Vec::len).max().unwrap() as u64
                 * census.widths.iter().copied().max().unwrap() as u64;
             // All lanes can retain terminal scratch while validating the frozen policy.
@@ -275,7 +290,7 @@ impl RiverSolve {
             ));
         }
         let mut support = Support::new(&game);
-        support.batched = schedule == TrainingSchedule::WideFlopBatched;
+        support.batched = schedule.is_batched();
         if schedule.uses_tables(&game) {
             support.extra_index_bytes_per_hand =
                 runout::extra_index_bytes(game.spec.ranges.each_ref().map(Vec::len));
@@ -436,6 +451,7 @@ impl RiverSolve {
                 TrainingSchedule::WideFlopRunout
                     | TrainingSchedule::WideFlopDense
                     | TrainingSchedule::WideFlopBatched
+                    | TrainingSchedule::WideFlopBatchedExtended
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -457,7 +473,7 @@ impl RiverSolve {
                     linear.powi(2)
                 },
             };
-            // The second walk is the last reader of each undiscounted row.
+            // The second walk is the last reader of undiscounted regrets.
             for p in 0..2 {
                 self.train(
                     0,
@@ -467,6 +483,7 @@ impl RiverSolve {
                     &mut value[..priors[p].len()],
                     &mut scratch,
                     (p == 1).then_some(factors),
+                    (p == 0 && self.schedule.is_batched()).then_some(factors.average),
                 );
             }
             self.iterations += 1;
@@ -483,15 +500,17 @@ impl RiverSolve {
         value: &mut [f64],
         scratch: &mut [scratch::Frame],
         discount: Option<Discount>,
+        early_average: Option<f64>,
     ) {
         training::Training {
             discount,
+            early_average,
             game: &self.game,
             nodes: &self.nodes,
             hands: &self.hands,
             context_kernel: &self.context_kernel,
             runouts: self.training_runouts.as_ref(),
-            batched_river: self.schedule == TrainingSchedule::WideFlopBatched,
+            batch_hand_limit: self.schedule.batch_hand_limit(),
             regrets: &mut self.regrets,
             average: &mut self.average,
             base: 0,
@@ -774,6 +793,9 @@ impl RiverSolve {
             3 if self.schedule == TrainingSchedule::WideFlopExtended => {
                 WIDE_FLOP_EXTENDED_ALGORITHM
             }
+            3 if self.schedule == TrainingSchedule::WideFlopBatchedExtended => {
+                WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopBatched => WIDE_FLOP_BATCHED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopDense => WIDE_FLOP_DENSE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopRunout => WIDE_FLOP_RUNOUT_ALGORITHM,
@@ -793,7 +815,7 @@ impl RiverSolve {
             .map(|frame| frame.policy.len())
             .max()
             .unwrap();
-        if self.schedule == TrainingSchedule::WideFlopBatched {
+        if self.schedule.is_batched() {
             residual = policy_hash::verify_parallel(
                 &self.nodes,
                 &self.average,
@@ -926,15 +948,19 @@ use training::simd::discount_rows as discount;
 
 #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
 fn discount(regrets: &mut [f64], average: &mut [f64], factors: Discount) {
-    for r in regrets {
-        *r *= if *r >= 0.0 {
-            factors.positive
-        } else {
-            factors.negative
-        };
+    if factors.changes_regret() {
+        for r in regrets {
+            *r *= if *r >= 0.0 {
+                factors.positive
+            } else {
+                factors.negative
+            };
+        }
     }
-    for a in average {
-        *a *= factors.average;
+    if factors.average != 1.0 {
+        for a in average {
+            *a *= factors.average;
+        }
     }
 }
 #[cfg(test)]
@@ -1367,6 +1393,7 @@ mod tests {
                 &mut values,
                 &mut scratch,
                 fused.then_some(factors),
+                None,
             );
             if !fused {
                 for n in &s.nodes {
@@ -1415,7 +1442,7 @@ mod tests {
             };
             let mut value = vec![f64::NAN; own.len()];
             let mut scratch = std::mem::take(&mut solve.scratch);
-            solve.train(0, 0, &own, &other, &mut value, &mut scratch, None);
+            solve.train(0, 0, &own, &other, &mut value, &mut scratch, None, None);
             assert!(value.iter().all(|v| v.is_finite()));
             assert_eq!(solve.average.iter().any(|v| *v != 0.0), !own_zero);
             assert_eq!(solve.regrets.iter().any(|v| *v != 0.0), !other_zero);

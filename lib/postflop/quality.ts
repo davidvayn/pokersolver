@@ -81,8 +81,8 @@ export function useBatchedFlopSchedule(
     })
     && useWideFlopSchedule(game)
     && game.ranges.every(range => {
-      const count = liveCombos(game, range, 129);
-      return count >= 64 && count <= 128;
+      const count = liveCombos(game, range, 257);
+      return count >= 64 && count <= 256;
     });
 }
 

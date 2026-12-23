@@ -338,6 +338,98 @@ mod tests {
         spec
     }
 
+    #[cfg(feature = "parallel")]
+    #[test]
+    fn batched_flop_jobs_match_serial_rows_with_a_separate_discount_pass() {
+        use crate::rules::Size;
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(3)
+            .build()
+            .unwrap();
+        pool.install(|| {
+            // Three histories use one queue. A fourth forces collection to
+            // fall back without changing any of the already collected rows.
+            for extra_bet in [false, true] {
+                let mut game = test_game();
+                game.betting.streets[0].bets[1].push(Size::To { chips: 1000 });
+                if extra_bet {
+                    game.betting.streets[0].bets[0].push(Size::To { chips: 2000 });
+                }
+                game.ranges[0].push(ComboWeight {
+                    combo_key: Combo::new(21, 23).key() as u16,
+                    weight: 0.35,
+                });
+                let make = || {
+                    RiverSolve::with_schedule(
+                        game.clone(),
+                        SolveOptions::default(),
+                        TrainingSchedule::WideFlopBatchedExtended,
+                    )
+                    .unwrap()
+                };
+                let mut parallel = make();
+                let mut serial = make();
+                assert!(!serial.parallel_scratch.is_empty());
+                serial.parallel_scratch.clear();
+                let mut scratch = std::mem::take(&mut serial.scratch);
+                for i in 1..=4 {
+                    parallel.step(1).unwrap();
+                    for p in 0..2 {
+                        let width = serial.game.spec.ranges[p].len();
+                        serial.train(
+                            0,
+                            p,
+                            &vec![1.0; width],
+                            &serial.priors(1 - p),
+                            &mut vec![0.0; width],
+                            &mut scratch,
+                            None,
+                            None,
+                        );
+                    }
+                    let t = f64::from(i);
+                    let power = t * (1.0 + (t / 16.0).powi(2));
+                    for n in &serial.nodes {
+                        let Some(actor) = n.state.to_act else {
+                            continue;
+                        };
+                        let width = serial.game.spec.ranges[actor as usize].len();
+                        let rows = n.offset..n.offset + width * n.actions.len();
+                        let negative = if n.state.street_bets[0] == n.state.street_bets[1] {
+                            0.5
+                        } else {
+                            0.9
+                        };
+                        for r in &mut serial.regrets[rows.clone()] {
+                            *r *= if *r >= 0.0 {
+                                power / (power + 1.0)
+                            } else {
+                                negative
+                            };
+                        }
+                        for a in &mut serial.average[rows] {
+                            *a *= (t / (t + 1.0)).powi(4);
+                        }
+                    }
+                    for (actual, expected) in [
+                        (&parallel.regrets, &serial.regrets),
+                        (&parallel.average, &serial.average),
+                    ] {
+                        assert_eq!(actual.len(), expected.len());
+                        assert_eq!(
+                            actual
+                                .iter()
+                                .zip(expected)
+                                .position(|(a, b)| a.to_bits() != b.to_bits()),
+                            None,
+                            "first mismatched cell at step {i}, extra bet {extra_bet}"
+                        );
+                    }
+                }
+            }
+        });
+    }
+
     #[test]
     fn ordered_runout_matrices_match_original_scalar_chance_walk() {
         let mut spec = test_game();
@@ -461,14 +553,16 @@ mod tests {
             TrainingSchedule::WideFlopRunout,
             TrainingSchedule::WideFlopDense,
             TrainingSchedule::WideFlopExtended,
+            TrainingSchedule::WideFlopBatched,
+            TrainingSchedule::WideFlopBatchedExtended,
         ];
         for (width, expected) in [
-            (32, [true, true, true]),
-            (33, [false, true, true]),
-            (128, [false, true, true]),
-            (129, [false, false, true]),
-            (256, [false, false, true]),
-            (257, [false, false, false]),
+            (32, [true, true, true, true, true]),
+            (33, [false, true, true, true, true]),
+            (128, [false, true, true, true, true]),
+            (129, [false, false, true, false, true]),
+            (256, [false, false, true, false, true]),
+            (257, [false, false, false, false, false]),
         ] {
             let game = asymmetric_game([16, width]).validate().unwrap();
             assert_eq!(
@@ -476,6 +570,42 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn extended_batch_preflight_includes_wide_indexes_and_runouts() {
+        let widths = [129, 256];
+        let mut request = serde_json::json!({
+            "game": asymmetric_game(widths),
+            "trainingSchedule": "wide-flop-batched",
+        });
+        let workers = layout::workers();
+        let legacy = RiverSolve::plan(&request.to_string(), workers).unwrap();
+        request["trainingSchedule"] = "wide-flop-batched-extended".into();
+        let extended = RiverSolve::plan(&request.to_string(), workers).unwrap();
+        assert_eq!(legacy.game_key, extended.game_key);
+        assert_eq!(legacy.maximum_private_rows, extended.maximum_private_rows);
+        assert_eq!(
+            extended.estimated_peak_bytes - legacy.estimated_peak_bytes,
+            peak(widths, extended.public_nodes_upper_bound).unwrap(),
+        );
+        request["options"] = serde_json::to_value(SolveOptions {
+            memory_budget_bytes: extended.estimated_peak_bytes - 1,
+            ..SolveOptions::default()
+        })
+        .unwrap();
+        assert!(
+            !RiverSolve::plan(&request.to_string(), workers)
+                .unwrap()
+                .fits
+        );
+        assert_eq!(
+            RiverSolve::from_json(&request.to_string())
+                .err()
+                .unwrap()
+                .code,
+            "memory-budget",
+        );
     }
 
     #[test]

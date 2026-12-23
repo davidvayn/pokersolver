@@ -30,6 +30,7 @@ impl Training<'_> {
         value: &mut [f64],
         frame: &mut scratch::Frame,
     ) {
+        let discount = self.own_discount();
         let n = &self.nodes[id];
         let width = own.len();
         let offset = n.offset - self.base;
@@ -68,7 +69,7 @@ impl Training<'_> {
             average,
             value,
             &n.regret_weights,
-            self.discount,
+            discount,
         );
     }
 
@@ -80,6 +81,7 @@ impl Training<'_> {
         value: &mut [f64],
         frame: &mut scratch::Frame,
     ) {
+        let factors = self.opponent_discount();
         let n = &self.nodes[id];
         let width = value.len();
         let offset = n.offset - self.base;
@@ -88,20 +90,14 @@ impl Training<'_> {
         let average = &mut self.average[offset..offset + len];
         if opponent.iter().all(|&w| w == 0.0) {
             value.fill(0.);
-            if let Some(factors) = self.discount {
+            if let Some(factors) = factors {
                 discount(regrets, average, factors);
             }
             return;
         }
         let fold = &mut frame.own[..opponent.len()];
         let call = &mut frame.other[..opponent.len()];
-        fixed_opponent_reaches::<2>(
-            opponent,
-            regrets,
-            average,
-            [fold, call, &mut []],
-            self.discount,
-        );
+        fixed_opponent_reaches::<2>(opponent, regrets, average, [fold, call, &mut []], factors);
         let child = &mut frame.children[..width];
         let masses = &mut frame.masses[..width];
         let kernel = &self.hands[self.context_kernel[n.context]];

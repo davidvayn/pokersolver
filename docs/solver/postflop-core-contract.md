@@ -308,7 +308,12 @@ weight 1/2 when the largest current street commitment is less than 3/4 of the
 pot including the outstanding wager. Larger calls retain weight 1/8.
 These weights never change chip payouts.
 
-With 64–128 hands per seat, a compiled blocker index and two distinct
+The flop-only `"wide-flop-batched-extended"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1`.
+It keeps these weights and extends the table and batch limits to 256.
+Explicit replays of the earlier schedule retain both 128-hand limits.
+
+With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. Four f32 lanes share one rank and blocker sweep
 for two bets we face and two calls we receive. Check/check remains f64.
@@ -323,7 +328,17 @@ legal card and action and stores f64 regrets and averages. Both best responses,
 profile values, navigation and strategy normalization use the frozen f64
 average. The training estimate never participates in the stopping test.
 
-Only this schedule uses a parallel reduction for the frozen strategy key.
+Both batched schedules finish discounting each player's average on that
+player's own walk. Regrets are discounted on the second walk after their
+last read. Zero-reach skips apply both rules. Where two or three flop
+histories lead to turn decisions, a threaded solve can dispatch those
+turns through one queue per player. Each job owns disjoint rows and
+returns a separate value vector. Reductions still follow the ordered
+cards in each history. More histories fall back before changing any rows.
+At most 147 jobs with up to 256 hands use the 512 KiB successor-capture
+allowance after the prior views have been cleared.
+
+Both batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
 node and cell boundaries, and normalized f64 probabilities in canonical
 order. The outer SHA-256 includes the game, algorithm and iteration header,
@@ -340,12 +355,14 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 tables do not fit at the original lane count, it keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Before the dense option the worker tries the [batched schedule](dcfr-batched-2026-12-21.md)
-for threaded Standard solves with 64–128 live combos per seat, at least ten
+Before the dense or extended option the worker tries a [batched schedule](dcfr-parallel-2026-12-22.md)
+for threaded Standard solves with 64–256 live combos per seat, at least ten
 million projected cells, no raises and one configured ordinary river bet
 per seat. Fixed bets below the minimum or at least the shorter stack are
 excluded. The actual legal actions are checked separately at each arrival.
-A memory miss retries dense with the same lanes, then the original weighted
+The larger range selects the original batched schedule through 128 and
+batched extended above 128. A memory miss retries dense or extended
+respectively with the same lanes, then the original weighted
 schedule. Batched checks start at 128 updates. After a miss with measured
 gap ratio `r`, estimate the next check at `t × r^(1/1.6)`, rounding extra
 updates up to a multiple of four bounded to 4–96. A miss always continues

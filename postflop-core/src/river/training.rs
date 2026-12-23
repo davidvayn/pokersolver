@@ -3,6 +3,12 @@ use super::{kernel::Hands, runout::Runouts, scratch, tree::Node, Discount, River
 use crate::{game::ValidatedGame, rules::Phase};
 
 mod final_pair;
+#[cfg(feature = "parallel")]
+mod flop_frontier;
+#[cfg(feature = "parallel")]
+use flop_frontier::FlopBranch;
+#[cfg(not(feature = "parallel"))]
+struct FlopBranch;
 mod river_batch;
 mod river_block;
 pub(super) use river_block::supports_river_block;
@@ -33,19 +39,24 @@ pub(super) struct Training<'a> {
     pub hands: &'a [Hands],
     pub context_kernel: &'a [usize],
     pub runouts: Option<&'a Runouts>,
-    pub batched_river: bool,
+    pub batch_hand_limit: usize,
     pub regrets: &'a mut [f64],
     pub average: &'a mut [f64],
     pub base: usize,
-    // Only the final traverser discounts policy rows, after reading the
-    // undiscounted strategy and applying any updates from this iteration.
+    // Both walks need the pre-discount regrets. Only the owner adds to
+    // average mass, so the batched path can finish it on the owner's walk.
     pub discount: Option<Discount>,
+    pub early_average: Option<f64>,
 }
 impl Discount {
+    pub(super) fn changes_regret(self) -> bool {
+        self.positive != 1.0 || self.negative != 1.0
+    }
+
     // Keep more negative regret when facing a wager. The fold/call fast
     // path is always a response, so it uses the original factors directly.
     fn at(self, node: &Node) -> Self {
-        if node.state.street_bets[0] == node.state.street_bets[1] {
+        if self.changes_regret() && node.state.street_bets[0] == node.state.street_bets[1] {
             Self {
                 negative: 0.5,
                 ..self
@@ -57,9 +68,37 @@ impl Discount {
 }
 
 impl Training<'_> {
-    fn discount_skipped(&mut self, id: usize, factors: Discount) {
+    fn own_discount(&self) -> Option<Discount> {
+        self.discount.or_else(|| {
+            self.early_average.map(|average| Discount {
+                positive: 1.0,
+                negative: 1.0,
+                average,
+            })
+        })
+    }
+
+    fn opponent_discount(&self) -> Option<Discount> {
+        self.discount.map(|d| {
+            if self.batch_hand_limit > 0 {
+                Discount { average: 1.0, ..d }
+            } else {
+                d
+            }
+        })
+    }
+
+    fn discount_skipped(&mut self, id: usize, p: usize) {
+        let own = self.own_discount();
+        let other = self.opponent_discount();
+        if own.is_none() && other.is_none() {
+            return;
+        }
         let n = &self.nodes[id];
-        if factors.negative == 0.5 {
+        if let Some(factors) = self
+            .discount
+            .filter(|d| self.batch_hand_limit == 0 && d.negative == 0.5)
+        {
             let range = n.offset - self.base..n.end_offset - self.base;
             super::discount(
                 &mut self.regrets[range.clone()],
@@ -68,17 +107,21 @@ impl Training<'_> {
             );
             return;
         }
-        // Preorder expansion makes each subtree a contiguous policy slice.
-        // A skipped mixed subtree still needs each decision's own factors.
+        // A skipped subtree receives the same seat-specific factors as a
+        // visited decision, including an owner discount on the first walk.
         for node in &self.nodes[id..] {
             if node.offset >= n.end_offset {
                 break;
             }
-            let Some(p) = node.state.to_act else {
+            let Some(actor) = node.state.to_act.map(usize::from) else {
+                continue;
+            };
+            let factors = if actor == p { own } else { other };
+            let Some(factors) = factors else {
                 continue;
             };
             let start = node.offset - self.base;
-            let end = start + node.actions.len() * self.game.spec.ranges[p as usize].len();
+            let end = start + node.actions.len() * self.game.spec.ranges[actor].len();
             super::discount(
                 &mut self.regrets[start..end],
                 &mut self.average[start..end],
@@ -98,7 +141,31 @@ impl Training<'_> {
         opponent: &[f64],
         value: &mut [f64],
         scratch: &mut [scratch::Frame],
+        parallel: Option<&mut [scratch::ParallelFrame]>,
+    ) {
+        #[cfg(feature = "parallel")]
+        let mut parallel = parallel;
+        #[cfg(feature = "parallel")]
+        if self.batch_hand_limit > 0 && id == 0 {
+            if let Some(workers) = parallel.as_deref_mut() {
+                if self.train_flop_frontier(p, own, opponent, value, scratch, workers) {
+                    return;
+                }
+            }
+        }
+        self.train_walk(id, p, own, opponent, value, scratch, parallel, None);
+    }
+
+    fn train_walk(
+        &mut self,
+        id: usize,
+        p: usize,
+        own: &[f64],
+        opponent: &[f64],
+        value: &mut [f64],
+        scratch: &mut [scratch::Frame],
         mut parallel: Option<&mut [scratch::ParallelFrame]>,
+        frontier: Option<&[FlopBranch]>,
     ) {
         // Regret uses opponent reach; averaging uses own reach. Neither alone
         // permits skipping a training subtree. Exact zeros in BOTH do: every
@@ -107,9 +174,7 @@ impl Training<'_> {
         let n = &self.nodes[id];
         if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
             value.fill(0.0);
-            if let Some(factors) = self.discount {
-                self.discount_skipped(id, factors);
-            }
+            self.discount_skipped(id, p);
             return;
         }
         if n.river_block {
@@ -118,6 +183,17 @@ impl Training<'_> {
         }
         if n.state.phase == Phase::Chance {
             value.fill(0.0);
+            #[cfg(feature = "parallel")]
+            if n.state.board.len() == 3 && n.offset != n.end_offset {
+                if let Some(branch) =
+                    frontier.and_then(|branches| branches.iter().find(|b| b.id == id))
+                {
+                    for child in branch.values.chunks_exact(own.len()) {
+                        accumulate(value, child);
+                    }
+                    return;
+                }
+            }
             let chance = (48 - n.state.board.len()) as f64;
             // A chance subtree without decision cells only deals out to
             // showdown. Terminal payoffs depend solely on opposing reach.
@@ -177,7 +253,7 @@ impl Training<'_> {
                 let kernel = self.kernel(self.nodes[child].context);
                 mask_reach(own, &kernel.valid[p], next_own);
                 mask_reach(weighted_other, &kernel.valid[1 - p], next_other);
-                self.train(
+                self.train_walk(
                     child,
                     p,
                     next_own,
@@ -185,6 +261,7 @@ impl Training<'_> {
                     child_value,
                     tail,
                     parallel.as_deref_mut(),
+                    frontier,
                 );
                 accumulate(value, child_value);
             }
@@ -209,16 +286,17 @@ impl Training<'_> {
         // needed; this is the same frozen-in-walk regret matching as before.
         let length = actions * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
+        let discount = if actor != p {
+            self.opponent_discount().map(|d| d.at(n))
+        } else {
+            None
+        };
         normalize_rows(
             &mut self.regrets[offset..offset + length],
             &mut self.average[offset..offset + length],
             policy,
             actions,
-            if actor != p {
-                self.discount.map(|d| d.at(n))
-            } else {
-                None
-            },
+            discount,
         );
         if actor == p {
             let values = &mut frame.children[..actions * own.len()];
@@ -244,7 +322,7 @@ impl Training<'_> {
                         &mut tail[0].masses[..own.len()],
                     );
                 } else {
-                    self.train(
+                    self.train_walk(
                         child,
                         p,
                         reaches.get(a),
@@ -252,14 +330,15 @@ impl Training<'_> {
                         child_value,
                         tail,
                         parallel.as_deref_mut(),
+                        frontier,
                     );
                 }
             }
             // Children use disjoint rows. After walking them, finish each hand's
             // value and visit its contiguous regret and average cells together.
+            let discount = self.own_discount().map(|d| d.at(n));
             let regrets = &mut self.regrets[offset..offset + length];
             let average = &mut self.average[offset..offset + length];
-            let discount = self.discount.map(|d| d.at(n));
             match actions {
                 2 => update_fixed_rows::<2, 4, true>(
                     own,
@@ -313,7 +392,7 @@ impl Training<'_> {
                         &mut tail[0].masses[..own.len()],
                     );
                 } else {
-                    self.train(
+                    self.train_walk(
                         child,
                         p,
                         own,
@@ -321,6 +400,7 @@ impl Training<'_> {
                         child_value,
                         tail,
                         parallel.as_deref_mut(),
+                        frontier,
                     );
                 }
                 accumulate(value, child_value);
@@ -391,8 +471,9 @@ impl Training<'_> {
         let (game, nodes, hands, context_kernel) =
             (self.game, self.nodes, self.hands, self.context_kernel);
         let discount = self.discount;
+        let early_average = self.early_average;
         let runouts = self.runouts;
-        let batched_river = self.batched_river;
+        let batch_hand_limit = self.batch_hand_limit;
         // A turn branch contains a whole river tree. Fixed lane partitions
         // make every update wait for the slowest core. Hand out these large
         // branches on demand; cheaper river branches stay batched. The queue
@@ -435,11 +516,12 @@ impl Training<'_> {
                         hands,
                         context_kernel,
                         runouts,
-                        batched_river,
+                        batch_hand_limit,
                         regrets: r,
                         average: a,
                         base,
                         discount,
+                        early_average,
                     };
                     let depth = worker.frames.len() - tail_depth;
                     let own_scratch = &mut worker.own[..own.len()];
@@ -881,6 +963,7 @@ pub(super) mod simd {
         discount: Option<Discount>,
     ) {
         let factors = discount.map(vector_discount);
+        let discount_average = discount.is_some_and(|d| d.average != 1.0);
         for (((w, regrets), average), (first, second)) in reach
             .as_chunks::<2>()
             .0
@@ -906,9 +989,11 @@ pub(super) mod simd {
                 let average = average.as_chunks_mut::<2>().0;
                 store(&mut regrets[0], discount_regret(left, positive, negative));
                 store(&mut regrets[1], discount_regret(right, positive, negative));
-                for row in average {
-                    let discounted = f64x2_mul(load(row), avg);
-                    store(row, discounted);
+                if discount_average {
+                    for row in average {
+                        let discounted = f64x2_mul(load(row), avg);
+                        store(row, discounted);
+                    }
                 }
             }
         }
@@ -922,8 +1007,10 @@ pub(super) mod simd {
             second[i] = f64x2_extract_lane::<1>(next);
             if let Some((positive, negative, factor)) = factors {
                 store(r, discount_regret(original, positive, negative));
-                let discounted = f64x2_mul(load(avg), factor);
-                store(avg, discounted);
+                if discount_average {
+                    let discounted = f64x2_mul(load(avg), factor);
+                    store(avg, discounted);
+                }
             }
         }
     }
@@ -938,6 +1025,7 @@ pub(super) mod simd {
         discount: Option<Discount>,
     ) -> usize {
         let factors = discount.map(vector_discount);
+        let discount_average = discount.is_some_and(|d| d.average != 1.0);
         for (((w, r), a), ((first, second), third)) in reach
             .as_chunks::<2>()
             .0
@@ -960,9 +1048,11 @@ pub(super) mod simd {
             store(second, f64x2_mul(w, b_policy));
             store(third, f64x2_mul(w, c_policy));
             if let Some((positive, negative, avg)) = factors {
-                let discounted_average = load_ternary_pair(a).map(|a| f64x2_mul(a, avg));
                 store_ternary_pair(r, original.map(|r| discount_regret(r, positive, negative)));
-                store_ternary_pair(a, discounted_average);
+                if discount_average {
+                    let discounted_average = load_ternary_pair(a).map(|a| f64x2_mul(a, avg));
+                    store_ternary_pair(a, discounted_average);
+                }
             }
         }
         reach.len() & !1
@@ -1004,15 +1094,19 @@ pub(super) mod simd {
         average: &mut [f64],
         factors: Discount,
     ) {
-        let positive = f64x2_splat(factors.positive);
-        let negative = f64x2_splat(factors.negative);
-        let (pairs, tail) = regrets.as_chunks_mut::<2>();
-        for pair in pairs {
-            let discounted = discount_regret(load(pair), positive, negative);
-            store(pair, discounted);
+        if factors.changes_regret() {
+            let positive = f64x2_splat(factors.positive);
+            let negative = f64x2_splat(factors.negative);
+            let (pairs, tail) = regrets.as_chunks_mut::<2>();
+            for pair in pairs {
+                let discounted = discount_regret(load(pair), positive, negative);
+                store(pair, discounted);
+            }
+            discount_regret_tail(tail, factors);
         }
-        discount_regret_tail(tail, factors);
-        discount_average(average, factors.average);
+        if factors.average != 1.0 {
+            discount_average(average, factors.average);
+        }
     }
 
     // The final walk reads the undiscounted policy. Use each original regret
@@ -1053,7 +1147,9 @@ pub(super) mod simd {
             }
             _ => return false,
         }
-        discount_average(average, factors.average);
+        if factors.average != 1.0 {
+            discount_average(average, factors.average);
+        }
         true
     }
 
@@ -1091,7 +1187,10 @@ pub(super) mod simd {
     ) -> usize {
         let zero = f64x2_splat(0.0);
         let first_scale = f64x2_splat(first_scale);
-        let factors = discount.map(vector_discount);
+        let regret_factors = discount.filter(|d| d.changes_regret()).map(vector_discount);
+        let average_factor = discount
+            .filter(|d| d.average != 1.0)
+            .map(|d| f64x2_splat(d.average));
         let weights = if ACTIONS == 3 {
             [
                 f64x2(weights[0], weights[1]),
@@ -1229,8 +1328,10 @@ pub(super) mod simd {
                     f64x2_mul(f64x2_sub(children[k], expected_per_cell[k]), weights[k]),
                 );
                 let mut avg = f64x2_add(load(&average[k]), f64x2_mul(reach_per_cell[k], sigma[k]));
-                if let Some((positive, negative, factor)) = factors {
+                if let Some((positive, negative, _)) = regret_factors {
                     r = discount_regret(r, positive, negative);
+                }
+                if let Some(factor) = average_factor {
                     avg = f64x2_mul(avg, factor);
                 }
                 store(&mut regrets[k], r);

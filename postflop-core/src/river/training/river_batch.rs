@@ -39,6 +39,7 @@ impl Training<'_> {
             &mut reaches.masses[..opposing_width],
         );
 
+        let opponent_discount = self.opponent_discount();
         let other_offset = other.offset - self.base;
         let other_cells = other_offset..other_offset + 3 * opposing_width;
         fixed_opponent_reaches::<3>(
@@ -46,7 +47,7 @@ impl Training<'_> {
             &mut self.regrets[other_cells.clone()],
             &mut self.average[other_cells],
             [&mut *check_reach, &mut *bet_reach, &mut *shove_reach],
-            self.discount.map(|d| d.at(other)),
+            opponent_discount.map(|d| d.at(other)),
         );
 
         let mut faced_wagers = [left, right];
@@ -67,7 +68,7 @@ impl Training<'_> {
                     &mut reach.other[..opposing_width],
                     &mut [],
                 ],
-                self.discount,
+                opponent_discount,
             );
         }
         let [left, right] = faced_wagers;
@@ -110,7 +111,7 @@ impl Training<'_> {
 
         let our_offset = ours.offset - self.base;
         let our_cells = our_offset..our_offset + 3 * width;
-        let our_discount = self.discount.map(|d| d.at(ours));
+        let our_discount = self.own_discount().map(|d| d.at(ours));
         let response_data = [
             (responses[0], &bet_mass[..], &bet_call_value[..]),
             (responses[1], &shove_mass[..], &shove_call_value[..]),
@@ -167,6 +168,7 @@ impl Training<'_> {
         call: &[f64],
         value: &mut [f64],
     ) {
+        let discount = self.own_discount();
         let offset = node.offset - self.base;
         let cells = offset..offset + 2 * own.len();
         update_fixed_action_values::<2, 4, false, true, true>(
@@ -178,7 +180,7 @@ impl Training<'_> {
             &mut self.average[cells],
             value,
             &node.regret_weights,
-            self.discount,
+            discount,
         );
     }
 }

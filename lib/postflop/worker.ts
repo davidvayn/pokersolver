@@ -102,8 +102,9 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     let sessionInput = wideFlop ? encode('wide-flop') : encoded;
     const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
+    const batch = plan.maximumPrivateRows > 128 ? 'wide-flop-batched-extended' : 'wide-flop-batched';
     const schedules = !runout ? [] : useBatchedFlopSchedule(request.game, plan, request.options.targetPotFraction)
-      ? ['wide-flop-batched', runout] : [runout];
+      ? [batch, runout] : [runout];
     for (const schedule of schedules) {
       const candidate = encode(schedule);
       const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
@@ -113,7 +114,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       if (tables.fits) {
         sessionInput = candidate;
         plan = tables;
-        checks = runoutChecks(plan, request.options.targetPotFraction, schedule === 'wide-flop-batched');
+        checks = runoutChecks(plan, request.options.targetPotFraction, schedule === batch);
         nextCheck = checks.first;
         break;
       }

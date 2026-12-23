@@ -52,7 +52,7 @@ describe('interactive solve quality', () => {
     game.betting.minBet = 1000;
     const ordinary = { kind: 'to', chips: 1_000 } as const;
     game.betting.streets[2].bets = [[ordinary], [ordinary]];
-    const hands = Array.from({ length: 129 }, (_, comboKey) => ({ comboKey, weight: 1 }));
+    const hands = Array.from({ length: 257 }, (_, comboKey) => ({ comboKey, weight: 1 }));
     const ignored = [{ comboKey: 129, weight: 0 }, { comboKey: 1323, weight: 1 }];
     const narrow = hands.slice(0, 64);
     const wide = [...hands.slice(0, 128), ...ignored];
@@ -64,8 +64,13 @@ describe('interactive solve quality', () => {
     expect(select({ ranges: [wide, narrow] })).toBe(true);
     expect(select({ ranges: [[...hands.slice(0, 63), ...ignored], wide] })).toBe(false);
     expect(select({ ranges: [wide, hands.slice(0, 63)] })).toBe(false);
-    expect(select({ ranges: [hands, narrow] })).toBe(false);
-    expect(select({ ranges: [narrow, hands] })).toBe(false);
+    // Combo 231 is the first hand containing board card 22.
+    const extended = [...hands.slice(0, 231), ...hands.slice(253),
+      ...Array.from({ length: 22 }, (_, i) => ({ comboKey: 300 + i, weight: 1 }))];
+    expect(select({ ranges: [hands.slice(0, 129), wide] })).toBe(true);
+    expect(select({ ranges: [narrow, extended.slice(0, 256)] })).toBe(true);
+    expect(select({ ranges: [extended, narrow] })).toBe(false);
+    expect(select({ ranges: [narrow, extended] })).toBe(false);
     expect(select({}, 0.005, 9_999_999)).toBe(false);
     expect(select({}, 0.001)).toBe(false);
     expect(select({}, 0.01)).toBe(false);

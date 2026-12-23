@@ -49,10 +49,12 @@ impl Training<'_> {
         tail: &mut [scratch::Frame],
     ) {
         let node = &self.nodes[id];
-        if self.batched_river
+        if self.batch_hand_limit != 0
             && node.children.len() == 3
             && self.nodes[node.children[0]].children.len() == 3
-            && self.kernel(node.context).supports_batched_river(p)
+            && self
+                .kernel(node.context)
+                .supports_batched_river(p, self.batch_hand_limit)
         {
             self.river_batch(id, p, own, opponent, value, frame, tail);
         } else {
@@ -77,7 +79,12 @@ impl Training<'_> {
         let len = actions * if ours { width } else { opponent.len() };
         let start = n.offset - self.base;
         let rows = start..start + len;
-        let factors = self.discount.map(|d| d.at(n));
+        let discount = if ours {
+            self.own_discount()
+        } else {
+            self.opponent_discount()
+        };
+        let factors = discount.map(|d| d.at(n));
         let (next, rest) = tail.split_first_mut().expect("river block depth");
         let siblings = (actions == 3 && self.kernel(n.context).supports_paired_values(p))
             .then(|| [n.children[1], n.children[2]]);
@@ -194,9 +201,7 @@ impl Training<'_> {
             }
             for (&child, &opponent) in n.children[1..].iter().zip(&reaches[1..]) {
                 if own_zero && opponent.iter().all(|&w| w == 0.0) {
-                    if let Some(factors) = self.discount {
-                        self.discount_skipped(child, factors);
-                    }
+                    self.discount_skipped(child, p);
                     // The running sum already absorbed its initial +0.0.
                 } else {
                     self.final_pair_own::<true>(child, p, own, opponent, value, next);
@@ -217,6 +222,7 @@ impl Training<'_> {
     ) {
         let width = first.len();
         let opposing_width = opponent.len();
+        let discount = self.opponent_discount();
         let [fold_pay, call_pay] = self.sibling_payoffs(children, p);
         for (&id, frame) in children.iter().zip(&mut frames) {
             let start = self.nodes[id].offset - self.base;
@@ -230,7 +236,7 @@ impl Training<'_> {
                     &mut frame.other[..opposing_width],
                     &mut [],
                 ],
-                self.discount,
+                discount,
             );
         }
         let [left, right] = frames;
@@ -274,6 +280,7 @@ impl Training<'_> {
         value: &mut [f64],
         [left, right]: [&mut scratch::Frame; 2],
     ) -> bool {
+        let discount = self.own_discount();
         let [fold_pay, call_pay] = self.sibling_payoffs(children, p);
         if fold_pay.iter().any(|pay| pay[0] == 0.0) || call_pay.contains(&[0.0; 3]) {
             return false;
@@ -317,7 +324,7 @@ impl Training<'_> {
                 &mut self.average[cells],
                 value,
                 &node.regret_weights,
-                self.discount,
+                discount,
             );
         }
         true
@@ -345,16 +352,10 @@ impl Training<'_> {
         tail: &mut [scratch::Frame],
     ) {
         if own.iter().all(|&w| w == 0.0) && opponent.iter().all(|&w| w == 0.0) {
-            self.skip_river_child(id, value);
+            value.fill(0.0);
+            self.discount_skipped(id, p);
         } else {
             self.river_choice::<false>(id, p, own, opponent, value, frame, tail);
-        }
-    }
-
-    fn skip_river_child(&mut self, id: usize, value: &mut [f64]) {
-        value.fill(0.0);
-        if let Some(factors) = self.discount {
-            self.discount_skipped(id, factors);
         }
     }
 }
@@ -476,6 +477,7 @@ mod tests {
                         &mut expected,
                         &mut general_frames,
                         discount,
+                        None,
                     );
                     block.train(
                         0,
@@ -485,6 +487,7 @@ mod tests {
                         &mut actual,
                         &mut block_frames,
                         discount,
+                        None,
                     );
                     exact(&actual, &expected);
                     exact(&block.regrets, &general.regrets);

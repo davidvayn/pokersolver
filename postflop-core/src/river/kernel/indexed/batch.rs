@@ -119,7 +119,7 @@ struct Showdown {
 impl Indexed {
     pub(in crate::river) fn batch(&self, hands: &Hands, mut batch: RiverBatch<'_>) {
         let width = hands.combos[1 - batch.player].len();
-        debug_assert!(hands.supports_batched_river(batch.player));
+        debug_assert!(hands.supports_batched_river(batch.player, MAX_BATCH_HANDS));
         debug_assert!(batch
             .reaches
             .iter()
@@ -314,7 +314,11 @@ impl LiveCombos {
     ) {
         let blocker = hands.board_mask | hands.masks[p][hand];
         let masks = &hands.masks[1 - p];
-        for (word, mut live) in self.0.into_iter().enumerate() {
+        for (word, mut live) in self.0[..masks.len().div_ceil(64)]
+            .iter()
+            .copied()
+            .enumerate()
+        {
             let start = word * 64;
             while live != 0 {
                 let j = start + live.trailing_zeros() as usize;
@@ -402,11 +406,18 @@ fn direct_fold_mass(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::river::kernel::bench;
+    use crate::river::{kernel::bench, TrainingSchedule};
 
     #[test]
     fn four_terminal_lanes_match_direct_pair_values_and_compatible_masses() {
-        let hands = Hands::new(bench::support(128, 97), &[48, 37, 22, 3, 15]);
+        assert_four_terminal_lanes(128, 97);
+        assert_four_terminal_lanes(256, 255);
+    }
+
+    fn assert_four_terminal_lanes(first_width: usize, second_width: usize) {
+        let mut support = bench::support(first_width, second_width);
+        std::sync::Arc::get_mut(&mut support).unwrap().batched = true;
+        let hands = Hands::new(support, &[48, 37, 22, 3, 15]);
         let showdown = [
             [-4.0, 1.5, 7.0],
             [-7.0, 2.0, 11.0],
@@ -414,11 +425,17 @@ mod tests {
             [-33.0, 4.0, 41.0],
         ];
         let fold_pay = [4.0, 6.0];
+        let legacy_limit = TrainingSchedule::WideFlopBatched.batch_hand_limit();
+        let extended_limit = TrainingSchedule::WideFlopBatchedExtended.batch_hand_limit();
         for p in 0..2 {
             let q = 1 - p;
             let width = hands.combos[p].len();
             let other = hands.combos[q].len();
-            assert!(hands.supports_batched_river(p));
+            assert!(hands.supports_batched_river(p, extended_limit));
+            assert_eq!(
+                hands.supports_batched_river(p, legacy_limit),
+                width.max(other) <= legacy_limit,
+            );
             assert!(hands.valid[p].iter().any(|&v| !v));
             let legal = |i: usize, j: usize| {
                 hands.valid[p][i]
@@ -436,10 +453,16 @@ mod tests {
                 .filter(|&i| hands.valid[p][i])
                 .find_map(|i| {
                     let b = (0..other).find(|&j| hands.valid[q][j] && !legal(i, j))?;
-                    let t = (0..other).find(|&j| legal(i, j))?;
+                    let t = (0..other).rev().find(|&j| legal(i, j))?;
                     Some((i, b, t))
                 })
                 .expect("fixture includes a private blocker and compatible alternative");
+            if other > 192 {
+                assert!(
+                    tiny_live >= 192,
+                    "the wide fallback must visit its final mask word"
+                );
+            }
             let direct = |i, reach: &[f64], pay: [f64; 3]| {
                 reach.iter().enumerate().filter(|&(j, _)| legal(i, j)).fold(
                     (0.0, 0.0),

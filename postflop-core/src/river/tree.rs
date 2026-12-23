@@ -97,7 +97,7 @@ pub(super) fn build(
                 // Ordinary calls can learn faster than responses to very
                 // large bets. The pot here already includes the wager.
                 (true, "call")
-                    if schedule == super::TrainingSchedule::WideFlopBatched
+                    if schedule.is_batched()
                         && (s.street_bets[0].max(s.street_bets[1]) as u128) * 4
                             < u128::from(s.pot()) * 3 =>
                 {

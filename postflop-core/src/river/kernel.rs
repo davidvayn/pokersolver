@@ -10,8 +10,8 @@ use std::{ops::Deref, sync::Arc};
 mod indexed;
 pub(super) use indexed::{batch_scratch_bytes, BATCH_INDEX_RESERVE};
 
-// Two u64 masks in the sparse cancellation fallback cover this entire support.
-const MAX_BATCH_HANDS: usize = 128;
+// Four reach lanes share the same compiled board plan.
+pub(super) const MAX_BATCH_HANDS: usize = indexed::MAX_HANDS;
 pub(super) struct RiverBatch<'a> {
     pub player: usize,
     // Our two responses to an opposing wager, then their two calls.
@@ -1217,10 +1217,11 @@ impl Hands {
         self.sweep(player, reach, payoffs, showdown, out, masses);
     }
 
-    pub(super) fn supports_batched_river(&self, player: usize) -> bool {
+    pub(super) fn supports_batched_river(&self, player: usize, limit: usize) -> bool {
+        debug_assert!(limit <= MAX_BATCH_HANDS);
         self.combos
             .iter()
-            .all(|combos| (64..=MAX_BATCH_HANDS).contains(&combos.len()))
+            .all(|combos| (64..=limit).contains(&combos.len()))
             && self.indexed[player].is_some()
     }
 
