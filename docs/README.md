@@ -19,6 +19,7 @@
 ## Evidence and formats
 
 - [DCFR traversal cost, unchanged strategies and browser timings](solver/dcfr-traversal-2026-12-20.md)
+- [River evaluation, full-solve timings and sampling trials](solver/dcfr-river-checks-2026-12-22.md)
 - [Parallel flop training and batched 256-hand browser measurements](solver/dcfr-parallel-2026-12-22.md)
 - [Batched river training, browser measurements and strategy storage](solver/dcfr-batched-2026-12-21.md)
 - [Paired river traversal and 128- and 256-hand browser measurements](solver/dcfr-extended-2026-12-21.md)

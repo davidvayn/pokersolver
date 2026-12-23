@@ -17,21 +17,34 @@ impl RiverSolve {
         let width = self.game.spec.ranges[p].len();
         let lanes = workers.len();
         let response_width = if CERTIFYING { width } else { 0 };
+        // Flop checks assign entire turns to whichever lane is free.
+        // Borrow disjoint destinations from an ordered iterator so reduction
+        // stays in card order even when one lane finishes many more jobs.
+        let mut pending = responses;
+        let batch = if self.nodes[id].state.board.len() == 3 {
+            1
+        } else {
+            children.len().div_ceil(lanes)
+        };
+        let work = std::sync::Mutex::new(
+            children
+                .chunks(batch)
+                .zip(values.chunks_mut(batch * width))
+                .map(|(cards, values)| {
+                    let (output, rest) =
+                        std::mem::take(&mut pending).split_at_mut(cards.len() * response_width);
+                    pending = rest;
+                    (cards, values, output)
+                }),
+        );
         rayon::in_place_scope(|scope| {
-            let mut start = 0;
-            let mut output = values;
-            let mut response_output = responses;
             for (lane, worker) in workers.iter_mut().enumerate() {
-                let stop = (lane + 1) * children.len() / lanes;
-                let children = &children[start..stop];
-                start = stop;
-                let (values, rest) = output.split_at_mut(children.len() * width);
-                output = rest;
-                let (responses, rest) =
-                    response_output.split_at_mut(children.len() * response_width);
-                response_output = rest;
-                let mut run = move || {
-                    let mut responses = &mut *responses;
+                let work = &work;
+                let mut run = move || loop {
+                    let next = work.lock().unwrap().next();
+                    let Some((children, values, mut responses)) = next else {
+                        break;
+                    };
                     let depth = worker.evaluation.len() - tail_depth;
                     let reach = &mut worker.other[..weighted.len()];
                     for (&child, value) in children.iter().zip(values.chunks_exact_mut(width)) {

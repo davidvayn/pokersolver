@@ -293,6 +293,16 @@ of hands with separate denominators and a separate last row for odd widths.
 These changes leave update order, the configured game and frozen-policy
 identities intact.
 
+The [frozen evaluator](dcfr-river-checks-2026-12-22.md) pairs a river
+fold and call only when those are the only children and both are terminal.
+At the responding player's decision the showdown can supply the compatible
+opponent mass for folding. The evaluator retains both action values for
+views, takes their policy-weighted sum for the profile and their maximum
+for the best response. At an opponent decision it splits reach using the
+frozen policy and sums both contributions. All of these operations use f64.
+Parallel flop evaluation assigns turn cards as lanes become available
+and adds results in the original card order.
+
 On indexed boards with at least 64 hands on each side, threaded WASM
 can evaluate two final wagers together when both lead directly to
 fold/call. The two SIMD lanes carry separate opponent reaches through
@@ -343,7 +353,8 @@ Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
 node and cell boundaries, and normalized f64 probabilities in canonical
 order. The outer SHA-256 includes the game, algorithm and iteration header,
 the root domain and partition sizes, and chunk digests in node order.
-Changing lane count preserves the key. A missed checkpoint can omit hashing
+Workers take the next available chunk and write its result at the original
+index. Changing lane count preserves the key. A missed checkpoint can omit hashing
 but still validates every policy row. Scratch and digest storage are
 included in the working-memory plan.
 

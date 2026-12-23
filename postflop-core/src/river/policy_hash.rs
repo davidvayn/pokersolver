@@ -69,16 +69,24 @@ fn verify_chunks(
     let chunks = nodes.len().div_ceil(chunk_nodes);
     let lanes = lanes.max(1).min(chunks);
     #[cfg(not(feature = "parallel"))]
-    let lanes = lanes.min(1);
-    let run_lane = |lane: usize| -> Result<Vec<ChunkReceipt>, CoreError> {
+    let _ = lanes;
+    let mut receipts: Vec<_> = (0..chunks)
+        .map(|_| ChunkReceipt {
+            residual: 0.0,
+            digest: None,
+        })
+        .collect();
+    let pending = std::sync::Mutex::new(receipts.iter_mut().enumerate());
+    let run_lane = |_: usize| -> Result<(), CoreError> {
         let mut policy = vec![0.0; policy_capacity];
         let mut bytes = if hash {
             vec![0; BYTE_BUFFER]
         } else {
             Vec::new()
         };
-        let mut receipts = Vec::with_capacity((chunks - lane).div_ceil(lanes));
-        for chunk in (lane..chunks).step_by(lanes) {
+        loop {
+            let next = pending.lock().unwrap().next();
+            let Some((chunk, receipt)) = next else { break };
             let start = chunk * chunk_nodes;
             let end = (start + chunk_nodes).min(nodes.len());
             let mut digest = hash.then(Sha256::new);
@@ -108,29 +116,23 @@ fn verify_chunks(
                     append(digest, policy, &mut bytes);
                 }
             }
-            receipts.push(ChunkReceipt {
+            *receipt = ChunkReceipt {
                 residual,
                 digest: digest.map(|digest| digest.finalize().into()),
-            });
+            };
         }
-        Ok(receipts)
+        Ok(())
     };
     #[cfg(feature = "parallel")]
-    let receipts = {
+    if lanes > 1 {
         use rayon::prelude::*;
-        if lanes > 1 {
-            (0..lanes)
-                .into_par_iter()
-                .map(run_lane)
-                .collect::<Vec<_>>()
-                .into_iter()
-                .collect::<Result<Vec<_>, _>>()?
-        } else {
-            (0..lanes).map(run_lane).collect::<Result<Vec<_>, _>>()?
-        }
-    };
+        (0..lanes).into_par_iter().try_for_each(run_lane)?;
+    } else {
+        run_lane(0)?;
+    }
     #[cfg(not(feature = "parallel"))]
-    let receipts = (0..lanes).map(run_lane).collect::<Result<Vec<_>, _>>()?;
+    run_lane(0)?;
+    drop(pending);
 
     let mut identity = identity;
     if let Some(identity) = &mut identity {
@@ -140,10 +142,7 @@ fn verify_chunks(
         }
     }
     let mut residual = 0.0f64;
-    for chunk in 0..chunks {
-        // Lane striping is an execution detail. The identity streams exactly
-        // one digest for each logical chunk in canonical public-node order.
-        let receipt = &receipts[chunk % lanes][chunk / lanes];
+    for receipt in receipts {
         residual = residual.max(receipt.residual);
         if let Some(identity) = &mut identity {
             identity.update(receipt.digest.expect("hashed chunk"));

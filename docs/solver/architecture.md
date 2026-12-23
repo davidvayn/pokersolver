@@ -40,9 +40,10 @@ The estimate cannot qualify a result. Eligible threaded Standard solves
 can [batch four river showdown calculations](dcfr-batched-2026-12-21.md)
 during training with 64–256 live hands per player. The two batched schedules
 [share turn jobs across flop histories](dcfr-parallel-2026-12-22.md)
-and use mixed precision only for training. Qualification still evaluates
-both best responses in f64. The original schedule keeps its 128-hand cap
-for replay.
+and use mixed precision only for training. Qualification evaluates both
+best responses in f64 and [combines terminal river fold and call
+calculations](dcfr-river-checks-2026-12-22.md). The original schedule keeps
+its 128-hand cap for replay.
 
 The [deep-turn river-size study](river-sizes-2026-12-14.md) found that no
 single added river wager consistently met both omitted-action screens across

@@ -628,6 +628,78 @@ impl RiverSolve {
         let length = count * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
         Self::normalize(&self.average[n.offset..n.offset + length], policy, count);
+        // A final fold/call has no strategic continuation. Use the same
+        // f64 compatible masses for both leaves on an own decision. Against
+        // a frozen opponent the two leaf reaches can be priced together.
+        if n.state.board.len() == 5 && count == 2 {
+            let fold = &self.nodes[n.children[0]];
+            let call = &self.nodes[n.children[1]];
+            if fold.state.phase == Phase::Fold && call.state.phase == Phase::Showdown {
+                let kernel = self.kernel(n.context);
+                let fold_values = &mut frame.child[..width];
+                let call_values = &mut frame.response[..width];
+                let masses = &mut frame.masses[..width];
+                if actor == p {
+                    kernel.fold_call_into(
+                        p,
+                        opponent,
+                        fold.payoffs[p][0],
+                        call.payoffs[p],
+                        fold_values,
+                        call_values,
+                        masses,
+                    );
+                    if let Some(entry) = frame
+                        .action_values
+                        .iter_mut()
+                        .find(|entry| entry.node_id == id)
+                    {
+                        entry.values[0].copy_from_slice(fold_values);
+                        entry.values[1].copy_from_slice(call_values);
+                    }
+                    for (((v, &f), &c), row) in value
+                        .iter_mut()
+                        .zip(&*fold_values)
+                        .zip(&*call_values)
+                        .zip(policy.as_chunks::<2>().0)
+                    {
+                        *v = (0.0 + f * row[0]) + c * row[1];
+                    }
+                    if CERTIFYING {
+                        for ((r, &f), &c) in
+                            response.iter_mut().zip(&*fold_values).zip(&*call_values)
+                        {
+                            *r = f.max(c);
+                        }
+                    }
+                } else {
+                    let called = &mut tail[0].other[..opponent.len()];
+                    for (((f, c), &w), row) in reach
+                        .iter_mut()
+                        .zip(&mut *called)
+                        .zip(opponent)
+                        .zip(policy.as_chunks::<2>().0)
+                    {
+                        *f = w * row[0];
+                        *c = w * row[1];
+                    }
+                    kernel.response_into(
+                        p,
+                        reach,
+                        called,
+                        fold.payoffs[p],
+                        call.payoffs[p],
+                        value,
+                        fold_values,
+                        masses,
+                    );
+                    if CERTIFYING {
+                        response.copy_from_slice(value);
+                    }
+                }
+                return;
+            }
+        }
         let child_value = &mut frame.child[..width];
         let child_response = &mut frame.response[..child_response_width];
         let mut capture = frame
@@ -1085,6 +1157,90 @@ mod tests {
                 .collect()
         });
         spec
+    }
+
+    #[test]
+    fn paired_river_evaluation_matches_independent_terminal_walks() {
+        for width in [8, 128, 256] {
+            let mut spec = successor_view_fixture();
+            spec.board.push(20);
+            for (seat, range) in spec.ranges.iter_mut().enumerate() {
+                *range = (0..width + seat)
+                    .map(|i| crate::game::ComboWeight {
+                        combo_key: ((i * 37 + seat * 13) % 1326) as u16,
+                        weight: 1.0,
+                    })
+                    .collect();
+            }
+            let mut solve = RiverSolve::new(spec, SolveOptions::default()).unwrap();
+            solve.step(8).unwrap();
+            let mut seen = [false; 2];
+            for (id, n) in solve.nodes.iter().enumerate() {
+                let &[fold, call] = n.children.as_slice() else {
+                    continue;
+                };
+                if solve.nodes[fold].state.phase != Phase::Fold
+                    || solve.nodes[call].state.phase != Phase::Showdown
+                {
+                    continue;
+                }
+                let actor = n.state.to_act.unwrap() as usize;
+                seen[actor] = true;
+                let policy = solve.average_policy(n);
+                for p in 0..2 {
+                    let rows = solve.game.spec.ranges[p].len();
+                    let other = solve.game.spec.ranges[1 - p].len();
+                    let mut frames = scratch::evaluation(&solve.scratch[n.depth..], false);
+                    if p == actor {
+                        frames[0]
+                            .action_values
+                            .push(scratch::ProfileActionValues::new(id, 2, rows));
+                    }
+                    for live in [other, 1, 0] {
+                        let reach = (0..other)
+                            .map(|i| if i < live { 1.0 / (i + 1) as f64 } else { 0.0 })
+                            .collect::<Vec<_>>();
+                        let mut value = vec![f64::NAN; rows];
+                        let mut best = value.clone();
+                        solve.evaluate_into::<true>(
+                            id,
+                            p,
+                            &reach,
+                            &mut best,
+                            &mut value,
+                            &mut frames,
+                            None,
+                        );
+                        assert_eq!(value, solve.evaluate(id, p, &reach));
+                        let mut profile = vec![0.0; rows];
+                        let mut response = vec![f64::NEG_INFINITY; rows];
+                        for (a, &child) in n.children.iter().enumerate() {
+                            if p == actor {
+                                let leaf = solve.evaluate(child, p, &reach);
+                                if live > 0 {
+                                    assert_eq!(frames[0].action_values[0].values[a], leaf);
+                                }
+                                for i in 0..rows {
+                                    profile[i] += leaf[i] * policy[2 * i + a];
+                                    response[i] = response[i].max(leaf[i]);
+                                }
+                            } else {
+                                let split = reach
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, w)| w * policy[2 * i + a])
+                                    .collect::<Vec<_>>();
+                                accumulate(&mut profile, &solve.evaluate(child, p, &split));
+                                response.copy_from_slice(&profile);
+                            }
+                        }
+                        assert_eq!(value, profile);
+                        assert_eq!(best, response);
+                    }
+                }
+            }
+            assert_eq!(seen, [true, true]);
+        }
     }
 
     fn successor_view_audit() -> Vec<String> {
