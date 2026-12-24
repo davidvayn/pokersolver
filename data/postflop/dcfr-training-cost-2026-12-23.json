@@ -1,0 +1,3002 @@
+{
+  "baseline": "571f9d80acbb0ffa50fb9e35aa15c95eb5d6214c",
+  "machine": "Apple M5, 10 cores, 16 GiB",
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+  "fixtureSources": {
+    "64,128": "dcfr-wide-2026-12-19.json fixtures",
+    "256": "dcfr-extended-2026-12-21.json fixture256",
+    "paired128run,mono128run": "dcfr-batched-2026-12-21.json additionalFixtures"
+  },
+  "threadedWasmSha256": {
+    "production": "e5037b64b679b8018492210731dab774b5bfab4f5c430e03fac37b1a9d1c19f4",
+    "extraCheck": "f4ea4ea98af756b9d2f426fb8a1af62c303f6822fbd99455c299addfdaefb10b",
+    "extraWagers": "6c6b6603e0d59ef3615741b8783f6790d56a4007603fad9c53d48c37a135aae3",
+    "mask": "c9052c4e75a07aa86b4be2a07e3b0f3f25a3b1c26a843f7980be172bce571c4d",
+    "split": "7bb4ee534fda3fb8e99d3732acfe9cabe342e1601542e6d99d4055e039709dd3",
+    "dual": "3b4468e6c6c76d90c59e017c0d2c04cc11bfa41e6a3735bcd37602cbdcaf164f",
+    "twoturn": "0b5d79b674f79c90f454cced9a6c85f439bd74d8eb6429cf7315a83989aa1780",
+    "reuse": "9f2cc1358e56eac5f766914f471c56c591f9e3fb357d4c32ca0f2e570160e0f6"
+  },
+  "production": {
+    "128": {
+      "baseline": {
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        },
+        "memoryBudgetBytes": 1073741824,
+        "runs": [
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 5492.025000095367,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 5484.530000209808,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 17.625,
+                "preparationMs": 154.24499988555908,
+                "trainingMs": 5019.079998970032,
+                "qualificationMs": 284.79500007629395,
+                "firstViewMs": 0.8850002288818359
+              }
+            },
+            "navMs": [
+              0.34999990463256836,
+              0.12999963760375977
+            ]
+          },
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 6118.234999656677,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 6113.079999923706,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 14.430000305175781,
+                "preparationMs": 137.58500003814697,
+                "trainingMs": 5672.330002307892,
+                "qualificationMs": 282.20499992370605,
+                "firstViewMs": 0.3600001335144043
+              }
+            },
+            "navMs": [
+              0.375,
+              0.19500017166137695
+            ]
+          },
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 6339.514999866486,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 6332.789999961853,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 18.149999618530273,
+                "preparationMs": 145.2300000190735,
+                "trainingMs": 5870.795003414154,
+                "qualificationMs": 292.05000019073486,
+                "firstViewMs": 0.3250002861022949
+              }
+            },
+            "navMs": [
+              0.3400001525878906,
+              0.19999980926513672
+            ]
+          }
+        ]
+      },
+      "mask": {
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        },
+        "memoryBudgetBytes": 1073741824,
+        "runs": [
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 5826.039999961853,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 5817.6050000190735,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 19.744999885559082,
+                "preparationMs": 163.44500017166138,
+                "trainingMs": 5326.364998340607,
+                "qualificationMs": 301.09999990463257,
+                "firstViewMs": 0.8350000381469727
+              }
+            },
+            "navMs": [
+              0.3399996757507324,
+              0.1400003433227539
+            ]
+          },
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 5907.514999866486,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 5901.4349999427795,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 18.825000286102295,
+                "preparationMs": 145.16000032424927,
+                "trainingMs": 5465.88000202179,
+                "qualificationMs": 265.8949999809265,
+                "firstViewMs": 0.30499982833862305
+              }
+            },
+            "navMs": [
+              0.309999942779541,
+              0.1699995994567871
+            ]
+          },
+          {
+            "id": "flop-scale-high-r128-d100",
+            "trial": 0,
+            "elapsedMs": 6316.284999847412,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 6308.865000247955,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 674602137,
+              "wasmMemoryBytes": 680067072,
+              "phases": {
+                "assetInitializationMs": 19.625,
+                "preparationMs": 151.07000017166138,
+                "trainingMs": 5844.089997768402,
+                "qualificationMs": 287.3899998664856,
+                "firstViewMs": 0.375
+              }
+            },
+            "navMs": [
+              0.41499996185302734,
+              0.21500015258789062
+            ]
+          }
+        ]
+      }
+    },
+    "256": {
+      "baseline": {
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1",
+          "gameKey": "7fdbef2ddae2813a877cef4288dc828259f1b5c2ebd149cd7e1a26a589d2bc62",
+          "strategyKey": "9e1190bb23f9b16861152befc8cfcdf57fbed66c7fd99acee76068420dea5499",
+          "iterations": 192,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 76396544,
+          "estimatedPeakBytes": 1529437758,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8711959446908493,
+              1.1288040553091503
+            ],
+            "bestResponseValueBb": [
+              0.8770750338619464,
+              1.1324994228325682
+            ],
+            "responseGainBb": [
+              0.0058790891710971405,
+              0.003695367523417925
+            ],
+            "nashConvBb": 0.009574456694515066,
+            "exploitabilityBb": 0.004787228347257533,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004787228347257533,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 4.440892098500626e-16,
+            "qualified": true
+          }
+        },
+        "memoryBudgetBytes": 2147483648,
+        "runs": [
+          {
+            "id": "flop-scale-high-r256-d100",
+            "trial": 0,
+            "elapsedMs": 15240.659999847412,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 15232.77499961853,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 1340205541,
+              "wasmMemoryBytes": 1358430208,
+              "phases": {
+                "assetInitializationMs": 20.885000228881836,
+                "preparationMs": 446.8650002479553,
+                "trainingMs": 14078.28000164032,
+                "qualificationMs": 675.8550000190735,
+                "firstViewMs": 0.8849997520446777
+              }
+            },
+            "navMs": [
+              0.7199997901916504,
+              0.30499982833862305
+            ]
+          },
+          {
+            "id": "flop-scale-high-r256-d100",
+            "trial": 0,
+            "elapsedMs": 17446.420000076294,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 17440.32000017166,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 1340205541,
+              "wasmMemoryBytes": 1358430208,
+              "phases": {
+                "assetInitializationMs": 20.570000171661377,
+                "preparationMs": 302.71999979019165,
+                "trainingMs": 16361.31500196457,
+                "qualificationMs": 744.0500001907349,
+                "firstViewMs": 0.5450000762939453
+              }
+            },
+            "navMs": [
+              0.6100001335144043,
+              0.36999988555908203
+            ]
+          }
+        ]
+      },
+      "mask": {
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1",
+          "gameKey": "7fdbef2ddae2813a877cef4288dc828259f1b5c2ebd149cd7e1a26a589d2bc62",
+          "strategyKey": "9e1190bb23f9b16861152befc8cfcdf57fbed66c7fd99acee76068420dea5499",
+          "iterations": 192,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 76396544,
+          "estimatedPeakBytes": 1529437758,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8711959446908493,
+              1.1288040553091503
+            ],
+            "bestResponseValueBb": [
+              0.8770750338619464,
+              1.1324994228325682
+            ],
+            "responseGainBb": [
+              0.0058790891710971405,
+              0.003695367523417925
+            ],
+            "nashConvBb": 0.009574456694515066,
+            "exploitabilityBb": 0.004787228347257533,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004787228347257533,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 4.440892098500626e-16,
+            "qualified": true
+          }
+        },
+        "memoryBudgetBytes": 2147483648,
+        "runs": [
+          {
+            "id": "flop-scale-high-r256-d100",
+            "trial": 0,
+            "elapsedMs": 13533.609999656677,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 13527.674999713898,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 1340205541,
+              "wasmMemoryBytes": 1358430208,
+              "phases": {
+                "assetInitializationMs": 17.729999542236328,
+                "preparationMs": 265.7350001335144,
+                "trainingMs": 12632.59000301361,
+                "qualificationMs": 603.1900000572205,
+                "firstViewMs": 0.5949997901916504
+              }
+            },
+            "navMs": [
+              0.5900001525878906,
+              0.26999998092651367
+            ]
+          },
+          {
+            "id": "flop-scale-high-r256-d100",
+            "trial": 0,
+            "elapsedMs": 20133.980000019073,
+            "foregroundThroughout": true,
+            "status": "qualified",
+            "runtime": {
+              "elapsedMs": 20126.80999994278,
+              "computeThreads": 10,
+              "allocatorPeakBytes": 1340205541,
+              "wasmMemoryBytes": 1358430208,
+              "phases": {
+                "assetInitializationMs": 14.824999809265137,
+                "preparationMs": 262.51500034332275,
+                "trainingMs": 19034.804998874664,
+                "qualificationMs": 800.164999961853,
+                "firstViewMs": 0.7249999046325684
+              }
+            },
+            "navMs": [
+              0.7899999618530273,
+              0.37999963760375977
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "profile128": [
+    {
+      "end": 16,
+      "trainingMs": 441.57999992370605,
+      "riverSamples": 21842,
+      "setupNs": 4580000,
+      "opposingReachesNs": 21650000,
+      "checkNs": 30945000,
+      "wagerNs": 50600000,
+      "updatesNs": 37930000,
+      "seat0Samples": 10914,
+      "seat1Samples": 10928,
+      "jobTime0Ns": 2262130000,
+      "jobTime1Ns": 1988700000,
+      "jobs0": 2352,
+      "jobs1": 2352,
+      "queue0Ns": 234095000,
+      "queue1Ns": 206370000,
+      "frontier0Ns": 234345000,
+      "frontier1Ns": 206630000
+    },
+    {
+      "end": 64,
+      "trainingMs": 1229.454999923706,
+      "riverSamples": 65568,
+      "setupNs": 15430000,
+      "opposingReachesNs": 60055000,
+      "checkNs": 99480000,
+      "wagerNs": 145475000,
+      "updatesNs": 117230000,
+      "seat0Samples": 32784,
+      "seat1Samples": 32784,
+      "jobTime0Ns": 5851570000,
+      "jobTime1Ns": 5979180000,
+      "jobs0": 7056,
+      "jobs1": 7056,
+      "queue0Ns": 608345000,
+      "queue1Ns": 619550000,
+      "frontier0Ns": 608985000,
+      "frontier1Ns": 620225000
+    },
+    {
+      "end": 128,
+      "trainingMs": 1690.7050004005432,
+      "riverSamples": 87424,
+      "setupNs": 16980000,
+      "opposingReachesNs": 81170000,
+      "checkNs": 129005000,
+      "wagerNs": 194135000,
+      "updatesNs": 149790000,
+      "seat0Samples": 43712,
+      "seat1Samples": 43712,
+      "jobTime0Ns": 8043565000,
+      "jobTime1Ns": 8128645000,
+      "jobs0": 9408,
+      "jobs1": 9408,
+      "queue0Ns": 837675000,
+      "queue1Ns": 850880000,
+      "frontier0Ns": 838645000,
+      "frontier1Ns": 851840000
+    },
+    {
+      "end": 196,
+      "trainingMs": 1790.2249999046326,
+      "riverSamples": 92888,
+      "setupNs": 16175000,
+      "opposingReachesNs": 82910000,
+      "checkNs": 138625000,
+      "wagerNs": 204190000,
+      "updatesNs": 150185000,
+      "seat0Samples": 46444,
+      "seat1Samples": 46444,
+      "jobTime0Ns": 8450645000,
+      "jobTime1Ns": 8523280000,
+      "jobs0": 9996,
+      "jobs1": 9996,
+      "queue0Ns": 890920000,
+      "queue1Ns": 897075000,
+      "frontier0Ns": 891780000,
+      "frontier1Ns": 898040000
+    }
+  ],
+  "fullTraining128": {
+    "extraCheck": {
+      "candidateFirst": false,
+      "iterations": 196,
+      "totalMs": {
+        "baseline": 7628.460000038147,
+        "candidate": 8968.885001182556
+      },
+      "blocksMs": [
+        [
+          188.32000017166138,
+          223.15500020980835
+        ],
+        [
+          199.41499996185303,
+          231.64999961853027
+        ],
+        [
+          228.20499992370605,
+          271.32999992370605
+        ],
+        [
+          226.03500032424927,
+          267.42500019073486
+        ],
+        [
+          229.21999979019165,
+          261.6050000190735
+        ],
+        [
+          224.95499992370605,
+          263.43499994277954
+        ],
+        [
+          235.81500005722046,
+          327.5149998664856
+        ],
+        [
+          380.29500007629395,
+          374.3699998855591
+        ],
+        [
+          421.41000032424927,
+          468.1599998474121
+        ],
+        [
+          346.90000009536743,
+          449.335000038147
+        ],
+        [
+          348.0349998474121,
+          386.39000034332275
+        ],
+        [
+          346.0699996948242,
+          393.3450002670288
+        ],
+        [
+          336.82499980926514,
+          385.9800000190735
+        ],
+        [
+          352.4450001716614,
+          388.03500032424927
+        ],
+        [
+          336.01000022888184,
+          411.59999990463257
+        ],
+        [
+          340.164999961853,
+          399.0349998474121
+        ],
+        [
+          339.4850001335144,
+          410.75
+        ],
+        [
+          345.2649998664856,
+          399.96999979019165
+        ],
+        [
+          349.3200001716614,
+          410.81500005722046
+        ],
+        [
+          331.82999992370605,
+          444.6050000190735
+        ],
+        [
+          335.9249997138977,
+          397.5950002670288
+        ],
+        [
+          331.585000038147,
+          393.4500002861023
+        ],
+        [
+          337.4099998474121,
+          400.19999980926514
+        ],
+        [
+          344.8550000190735,
+          405.1450004577637
+        ],
+        [
+          172.66499996185303,
+          203.99000024795532
+        ]
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+        "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+        "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+        "iterations": 196,
+        "nodes": 338654,
+        "geometryNodes": 205,
+        "boardContexts": 2402,
+        "boardKernels": 1226,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 38198272,
+        "estimatedPeakBytes": 844376638,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            0.8414297855139592,
+            1.158570214486041
+          ],
+          "bestResponseValueBb": [
+            0.8471576203493479,
+            1.1627409499325925
+          ],
+          "responseGainBb": [
+            0.005727834835388745,
+            0.0041707354465514435
+          ],
+          "nashConvBb": 0.009898570281940189,
+          "exploitabilityBb": 0.004949285140970094,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004949285140970094,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        }
+      }
+    },
+    "extraWagers": {
+      "candidateFirst": false,
+      "iterations": 196,
+      "totalMs": {
+        "baseline": 8371.760000705719,
+        "candidate": 11131.049997806549
+      },
+      "blocksMs": [
+        [
+          335.9650001525879,
+          443.75
+        ],
+        [
+          381.5349998474121,
+          470.0249996185303
+        ],
+        [
+          365.0349998474121,
+          475.35999965667725
+        ],
+        [
+          336.5249996185303,
+          474.60999965667725
+        ],
+        [
+          343.09999990463257,
+          450.57999992370605
+        ],
+        [
+          334.835000038147,
+          446.43499994277954
+        ],
+        [
+          335.8600001335144,
+          445.1449999809265
+        ],
+        [
+          336,
+          443.48999977111816
+        ],
+        [
+          338.04500007629395,
+          446.3550000190735
+        ],
+        [
+          336.8800001144409,
+          447.8049998283386
+        ],
+        [
+          339.6399998664856,
+          450.20499992370605
+        ],
+        [
+          336.0700001716614,
+          450.3800001144409
+        ],
+        [
+          341.539999961853,
+          451.835000038147
+        ],
+        [
+          338.5199999809265,
+          450.30000019073486
+        ],
+        [
+          342.2350001335144,
+          468.1549997329712
+        ],
+        [
+          337.5,
+          455.8250002861023
+        ],
+        [
+          341.94000005722046,
+          450.9249997138977
+        ],
+        [
+          338.49500036239624,
+          448.0050001144409
+        ],
+        [
+          343.3250002861023,
+          454.44999980926514
+        ],
+        [
+          331.71999979019165,
+          446.16000032424927
+        ],
+        [
+          335.7699999809265,
+          444.83999967575073
+        ],
+        [
+          337.6950001716614,
+          446.98499965667725
+        ],
+        [
+          343.4850001335144,
+          450.05000019073486
+        ],
+        [
+          344.17000007629395,
+          450.3550000190735
+        ],
+        [
+          175.875,
+          269.0249996185303
+        ]
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+        "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+        "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+        "iterations": 196,
+        "nodes": 338654,
+        "geometryNodes": 205,
+        "boardContexts": 2402,
+        "boardKernels": 1226,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 38198272,
+        "estimatedPeakBytes": 844376638,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            0.8414297855139592,
+            1.158570214486041
+          ],
+          "bestResponseValueBb": [
+            0.8471576203493479,
+            1.1627409499325925
+          ],
+          "responseGainBb": [
+            0.005727834835388745,
+            0.0041707354465514435
+          ],
+          "nashConvBb": 0.009898570281940189,
+          "exploitabilityBb": 0.004949285140970094,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004949285140970094,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        }
+      }
+    },
+    "mask": {
+      "candidateFirst": true,
+      "iterations": 196,
+      "totalMs": {
+        "baseline": 8433.349999904633,
+        "candidate": 8327.034998893738
+      },
+      "blocksMs": [
+        [
+          290.460000038147,
+          238.94000005722046
+        ],
+        [
+          333.6100001335144,
+          355.7550001144409
+        ],
+        [
+          375.6599998474121,
+          370.2599997520447
+        ],
+        [
+          362.7150001525879,
+          349.9800000190735
+        ],
+        [
+          348.4399995803833,
+          347.3949999809265
+        ],
+        [
+          345.6650004386902,
+          338.5349998474121
+        ],
+        [
+          341.17500019073486,
+          339.3550000190735
+        ],
+        [
+          339.3699998855591,
+          337.9700002670288
+        ],
+        [
+          339.86499977111816,
+          339.9449996948242
+        ],
+        [
+          338.3100004196167,
+          344.9900002479553
+        ],
+        [
+          345.0600004196167,
+          348.79500007629395
+        ],
+        [
+          344.68499994277954,
+          347.09999990463257
+        ],
+        [
+          349.47499990463257,
+          342.5700001716614
+        ],
+        [
+          349.33999967575073,
+          344.8949999809265
+        ],
+        [
+          344.7200002670288,
+          345.46999979019165
+        ],
+        [
+          345.94000005722046,
+          345.48499965667725
+        ],
+        [
+          345.77500009536743,
+          344.6499996185303
+        ],
+        [
+          344.57999992370605,
+          341.5499997138977
+        ],
+        [
+          340.94999980926514,
+          340.94999980926514
+        ],
+        [
+          338.835000038147,
+          337.97499990463257
+        ],
+        [
+          339.13500022888184,
+          336.35999965667725
+        ],
+        [
+          343.8549995422363,
+          342.9300003051758
+        ],
+        [
+          379.33999967575073,
+          341.30000019073486
+        ],
+        [
+          336.2849998474121,
+          335.25
+        ],
+        [
+          170.1050000190735,
+          168.63000011444092
+        ]
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+        "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+        "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+        "iterations": 196,
+        "nodes": 338654,
+        "geometryNodes": 205,
+        "boardContexts": 2402,
+        "boardKernels": 1226,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 38198272,
+        "estimatedPeakBytes": 844376638,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            0.8414297855139592,
+            1.158570214486041
+          ],
+          "bestResponseValueBb": [
+            0.8471576203493479,
+            1.1627409499325925
+          ],
+          "responseGainBb": [
+            0.005727834835388745,
+            0.0041707354465514435
+          ],
+          "nashConvBb": 0.009898570281940189,
+          "exploitabilityBb": 0.004949285140970094,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004949285140970094,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        }
+      }
+    }
+  },
+  "partialTraining": {
+    "128": {
+      "extraCheck": {
+        "updates": 128,
+        "baselineMs": 3699.0499987602234,
+        "candidateMs": 4477.410000324249,
+        "fasterBlocks": 0,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343,
+        "candidateFirst": true,
+        "blocksMs": [
+          [
+            200.625,
+            262.8250002861023
+          ],
+          [
+            208.80499982833862,
+            260.6050000190735
+          ],
+          [
+            219.61499977111816,
+            263.2300000190735
+          ],
+          [
+            222.1899995803833,
+            265.40500020980835
+          ],
+          [
+            230.38499975204468,
+            271.4449996948242
+          ],
+          [
+            226.52500009536743,
+            275.69999980926514
+          ],
+          [
+            233.7300000190735,
+            280.7449998855591
+          ],
+          [
+            230.64999961853027,
+            279.1950001716614
+          ],
+          [
+            233.6699995994568,
+            280.8550000190735
+          ],
+          [
+            244.54500007629395,
+            302.3849997520447
+          ],
+          [
+            244.7699999809265,
+            291.95499992370605
+          ],
+          [
+            240.2300000190735,
+            284.4750003814697
+          ],
+          [
+            239.37000036239624,
+            288.0499997138977
+          ],
+          [
+            240.84999990463257,
+            293.5950002670288
+          ],
+          [
+            240.1449999809265,
+            286.13500022888184
+          ],
+          [
+            242.94500017166138,
+            290.80999994277954
+          ]
+        ]
+      },
+      "extraWagers": {
+        "updates": 128,
+        "baselineMs": 3799.255000114441,
+        "candidateMs": 5274.175000190735,
+        "fasterBlocks": 0,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343,
+        "candidateFirst": true,
+        "blocksMs": [
+          [
+            213.38500022888184,
+            281.9450001716614
+          ],
+          [
+            230.87999963760376,
+            312.22499990463257
+          ],
+          [
+            242.03999996185303,
+            306.4850001335144
+          ],
+          [
+            239.14000034332275,
+            323.5699996948242
+          ],
+          [
+            233.57999992370605,
+            323.55999994277954
+          ],
+          [
+            237.125,
+            321.5349998474121
+          ],
+          [
+            246.11999988555908,
+            331.9450001716614
+          ],
+          [
+            249.51500034332275,
+            334.0400004386902
+          ],
+          [
+            241.4099998474121,
+            353.2300000190735
+          ],
+          [
+            236.65500020980835,
+            370.19999980926514
+          ],
+          [
+            236.86999988555908,
+            389.6399998664856
+          ],
+          [
+            237,
+            318.90000009536743
+          ],
+          [
+            238.55000019073486,
+            326.15000009536743
+          ],
+          [
+            239.6599998474121,
+            326.2649998664856
+          ],
+          [
+            239.09499979019165,
+            330.6150002479553
+          ],
+          [
+            238.2300000190735,
+            323.8699998855591
+          ]
+        ]
+      }
+    },
+    "256": {
+      "extraCheck": {
+        "updates": 64,
+        "baselineMs": 5284.599999904633,
+        "candidateMs": 6675.4400000572205,
+        "fasterBlocks": 0,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.07353934346131163,
+        "candidateNashConvBb": 0.07353934346131163,
+        "candidateFirst": false,
+        "blocksMs": [
+          [
+            566.9300003051758,
+            914.9850001335144
+          ],
+          [
+            713.9899997711182,
+            922.625
+          ],
+          [
+            676.0649995803833,
+            817.1500000953674
+          ],
+          [
+            666.085000038147,
+            789.1849999427795
+          ],
+          [
+            673.4850001335144,
+            805.0500001907349
+          ],
+          [
+            661.6150002479553,
+            840.2849998474121
+          ],
+          [
+            664.9649996757507,
+            794.2699999809265
+          ],
+          [
+            661.4650001525879,
+            791.8899998664856
+          ]
+        ]
+      },
+      "extraWagers": {
+        "updates": 64,
+        "baselineMs": 5724.124999523163,
+        "candidateMs": 7115.025000572205,
+        "fasterBlocks": 1,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.07353934346131163,
+        "candidateNashConvBb": 0.07353934346131163,
+        "candidateFirst": true,
+        "blocksMs": [
+          [
+            972.545000076294,
+            745.289999961853
+          ],
+          [
+            709.4049997329712,
+            988.4400000572205
+          ],
+          [
+            661.625,
+            895.4750003814697
+          ],
+          [
+            669.2800002098083,
+            898.1800003051758
+          ],
+          [
+            662.125,
+            885.6999998092651
+          ],
+          [
+            666.3349995613098,
+            899.545000076294
+          ],
+          [
+            715.2850003242493,
+            896.4699997901917
+          ],
+          [
+            667.5249996185303,
+            905.9250001907349
+          ]
+        ]
+      }
+    }
+  },
+  "pairedScreen": {
+    "pureRows": [
+      {
+        "updates": 200,
+        "baselineMs": 5991.305002212524,
+        "candidateMs": 6598.9400000572205,
+        "fasterBlocks": 3,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "simdPackingWithUncheckedIndexes": [
+      {
+        "updates": 200,
+        "baselineMs": 5313.820001125336,
+        "candidateMs": 5252.514998912811,
+        "fasterBlocks": 18,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      },
+      {
+        "updates": 200,
+        "baselineMs": 7969.704998970032,
+        "candidateMs": 7796.950001716614,
+        "fasterBlocks": 23,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "colocateBoards": [
+      {
+        "updates": 200,
+        "baselineMs": 5106.349999427795,
+        "candidateMs": 5774.849998474121,
+        "fasterBlocks": 1,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "maskedCheck": [
+      {
+        "updates": 200,
+        "baselineMs": 5567.820001602173,
+        "candidateMs": 5667.655001163483,
+        "fasterBlocks": 12,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "deferDiscount": [
+      {
+        "updates": 200,
+        "baselineMs": 5583.049998760223,
+        "candidateMs": 5624.850000858307,
+        "fasterBlocks": 5,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "vectorMask": [
+      {
+        "updates": 128,
+        "baselineMs": 4551.394999504089,
+        "candidateMs": 4420.925001144409,
+        "fasterBlocks": 8,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      },
+      {
+        "updates": 200,
+        "baselineMs": 7682.880000591278,
+        "candidateMs": 7583.664999961853,
+        "fasterBlocks": 15,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "positiveMax": [
+      {
+        "updates": 128,
+        "baselineMs": 3905.5149993896484,
+        "candidateMs": 4166.470000743866,
+        "fasterBlocks": 3,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "positiveMaxWithMask": [
+      {
+        "updates": 128,
+        "baselineMs": 3624.7499985694885,
+        "candidateMs": 3676.675001144409,
+        "fasterBlocks": 8,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "packingAndPromotion": [
+      {
+        "updates": 128,
+        "baselineMs": 3775.4249992370605,
+        "candidateMs": 3783.659998893738,
+        "fasterBlocks": 5,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "packingPromotionMask": [
+      {
+        "updates": 128,
+        "baselineMs": 3799.5499992370605,
+        "candidateMs": 3820.010000228882,
+        "fasterBlocks": 8,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "packing": [
+      {
+        "updates": 128,
+        "baselineMs": 3860.7449989318848,
+        "candidateMs": 3814.0799984931946,
+        "fasterBlocks": 10,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      },
+      {
+        "updates": 200,
+        "baselineMs": 7253.214999675751,
+        "candidateMs": 7198.890000343323,
+        "fasterBlocks": 15,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "reciprocal": [
+      {
+        "updates": 200,
+        "baselineMs": 6214.859998226166,
+        "candidateMs": 6290.845001220703,
+        "fasterBlocks": 5,
+        "sameSnapshot": false,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009909744641800167
+      }
+    ],
+    "binaryComplement": [
+      {
+        "updates": 200,
+        "baselineMs": 6799.375,
+        "candidateMs": 6786.585000514984,
+        "fasterBlocks": 17,
+        "sameSnapshot": false,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.0103707708634041
+      }
+    ],
+    "wasmOpt3": [
+      {
+        "updates": 128,
+        "baselineMs": 4280.810001373291,
+        "candidateMs": 4233.70500087738,
+        "fasterBlocks": 9,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "wasmOpt4": [
+      {
+        "updates": 128,
+        "baselineMs": 4706.565001010895,
+        "candidateMs": 4686.8200006484985,
+        "fasterBlocks": 9,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.01974686204374343,
+        "candidateNashConvBb": 0.01974686204374343
+      }
+    ],
+    "negativeCutoff": [
+      {
+        "updates": 200,
+        "baselineMs": 7845.79000043869,
+        "candidateMs": 7792.205000400543,
+        "fasterBlocks": 17,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      },
+      {
+        "updates": 200,
+        "baselineMs": 8863.76999950409,
+        "candidateMs": 9016.404998779297,
+        "fasterBlocks": 18,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ],
+    "negativeCutoff256": [
+      {
+        "updates": 192,
+        "baselineMs": 16276.064999580383,
+        "candidateMs": 16423.87499856949,
+        "fasterBlocks": 14,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009574456694515066,
+        "candidateNashConvBb": 0.009574456694515066
+      }
+    ],
+    "vectorMaskPortable": [
+      {
+        "updates": 200,
+        "baselineMs": 7567.1050000190735,
+        "candidateMs": 7563.1799993515015,
+        "fasterBlocks": 13,
+        "sameSnapshot": true,
+        "baselineNashConvBb": 0.009577943972821856,
+        "candidateNashConvBb": 0.009577943972821856
+      }
+    ]
+  },
+  "qualityScreen": {
+    "baseline": {
+      "nashConvBbByUpdate": [
+        [
+          8,
+          2.6479504839198036
+        ],
+        [
+          32,
+          0.267668463613536
+        ],
+        [
+          64,
+          0.06644434498458773
+        ],
+        [
+          96,
+          0.03147950368518615
+        ],
+        [
+          128,
+          0.01974686204374343
+        ],
+        [
+          160,
+          0.01348554296754112
+        ],
+        [
+          196,
+          0.009898570281940189
+        ]
+      ],
+      "trainingMs": 5062.514999389648
+    },
+    "localRiver": {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.03589977431717173
+        ],
+        [
+          160,
+          0.02830633358274981
+        ],
+        [
+          184,
+          0.021101984389127693
+        ],
+        [
+          196,
+          0.01898242667143879
+        ]
+      ],
+      "trainingMs": 6211.3150000572205
+    },
+    "extraTrunk": {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.024688495734706106
+        ],
+        [
+          160,
+          0.017615535980412322
+        ],
+        [
+          184,
+          0.016296280373781835
+        ],
+        [
+          196,
+          0.01537411191481386
+        ]
+      ],
+      "trainingMs": 5555.800000190735
+    },
+    "reuseLane": {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.020379636631857934
+        ],
+        [
+          160,
+          0.014236384738093077
+        ],
+        [
+          184,
+          0.011382889368002913
+        ],
+        [
+          196,
+          0.010313813484379208
+        ],
+        [
+          208,
+          0.00948791306008101
+        ]
+      ],
+      "trainingMs": 5298.479999542236
+    }
+  },
+  "pairwiseRegret": [
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.0765717762680378
+        ],
+        [
+          160,
+          0.048322690585635986
+        ],
+        [
+          184,
+          0.03689247783518057
+        ],
+        [
+          196,
+          0.03270147732365791
+        ]
+      ],
+      "trainingMs": 5471.3949999809265,
+      "parameters": [
+        1,
+        1,
+        1,
+        0.5,
+        0.5,
+        0.125
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.033559038979360634
+        ],
+        [
+          160,
+          0.02482924630915717
+        ],
+        [
+          184,
+          0.02045312504696173
+        ],
+        [
+          196,
+          0.01962055928604456
+        ]
+      ],
+      "trainingMs": 5614.969999790192,
+      "parameters": [
+        0,
+        0,
+        1,
+        0.5,
+        0.5,
+        0.125
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.10738862264698745
+        ],
+        [
+          160,
+          0.062163495651727185
+        ],
+        [
+          184,
+          0.046104364778892015
+        ],
+        [
+          196,
+          0.040700658978803816
+        ]
+      ],
+      "trainingMs": 5845.949999332428,
+      "parameters": [
+        1,
+        1,
+        1,
+        0.5,
+        0.5,
+        0.35
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.1178586660721791
+        ],
+        [
+          160,
+          0.07014686820897154
+        ],
+        [
+          184,
+          0.05317117483130729
+        ],
+        [
+          196,
+          0.04666576946809975
+        ]
+      ],
+      "trainingMs": 5899.240000247955,
+      "parameters": [
+        -1,
+        -1,
+        -1,
+        0.5,
+        0.5,
+        0.125
+      ]
+    }
+  ],
+  "streetDiscounts": [
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.017332743451802357
+        ],
+        [
+          172,
+          0.012456097731919469
+        ]
+      ],
+      "trainingMs": 4792.625,
+      "parameters": [
+        0,
+        0,
+        0,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.022384890593541096
+        ],
+        [
+          172,
+          0.01333887485768992
+        ]
+      ],
+      "trainingMs": 5052.994999885559,
+      "parameters": [
+        0.8,
+        0.8,
+        0.8,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.018723108249195763
+        ],
+        [
+          172,
+          0.011780053617619024
+        ]
+      ],
+      "trainingMs": 5064.949999809265,
+      "parameters": [
+        0.5,
+        0.5,
+        0,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.018142347081800292
+        ],
+        [
+          172,
+          0.013673769389987878
+        ]
+      ],
+      "trainingMs": 5188.869999408722,
+      "parameters": [
+        0,
+        0,
+        0.5,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.020791501706036164
+        ],
+        [
+          172,
+          0.012870748552165412
+        ]
+      ],
+      "trainingMs": 5162.1050000190735,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        0.2,
+        0.2,
+        0.25,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.019420592944042414
+        ],
+        [
+          172,
+          0.012063276322973882
+        ]
+      ],
+      "trainingMs": 5295.994999885559,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        0.25,
+        0.25,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.020692553981367712
+        ],
+        [
+          172,
+          0.012679833021647102
+        ]
+      ],
+      "trainingMs": 5240.300000190735,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        1,
+        1,
+        0.25,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.02600304805364051
+        ],
+        [
+          172,
+          0.016674015005038068
+        ]
+      ],
+      "trainingMs": 5325.945000171661,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        1,
+        1,
+        1,
+        0.4,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.019571937387055205
+        ],
+        [
+          172,
+          0.012271443717910557
+        ]
+      ],
+      "trainingMs": 5370.810000419617,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        1,
+        1,
+        1,
+        1.8,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.020464191890679828
+        ],
+        [
+          172,
+          0.01242846232611683
+        ]
+      ],
+      "trainingMs": 5550.610000133514,
+      "parameters": [
+        0.25,
+        0.5,
+        0.75,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.019367919417306423
+        ],
+        [
+          172,
+          0.012593454025889628
+        ]
+      ],
+      "trainingMs": 5651.835000038147,
+      "parameters": [
+        0.9,
+        0.8,
+        0.3,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        16,
+        1,
+        4
+      ]
+    },
+    {
+      "nashConvBbByUpdate": [
+        [
+          128,
+          0.24016070359271047
+        ],
+        [
+          172,
+          0.128385081723431
+        ]
+      ],
+      "trainingMs": 5617.170000076294,
+      "parameters": [
+        0.5,
+        0.5,
+        0.5,
+        0.9,
+        1,
+        1,
+        1,
+        1,
+        0.5,
+        64,
+        0.25,
+        5
+      ]
+    }
+  ],
+  "pairedCheck128": [
+    {
+      "candidateFirst": false,
+      "iterations": 196,
+      "totalMs": {
+        "baseline": 6413.785001277924,
+        "candidate": 5652.4349999427795
+      },
+      "blocksMs": [
+        [
+          251.99499988555908,
+          231.08999967575073
+        ],
+        [
+          237.74500036239624,
+          210.4800000190735
+        ],
+        [
+          238.4850001335144,
+          214.19000005722046
+        ],
+        [
+          261.78000020980835,
+          221.9399995803833
+        ],
+        [
+          247.39000034332275,
+          217.27500009536743
+        ],
+        [
+          250.3450002670288,
+          218.00500011444092
+        ],
+        [
+          251.2300000190735,
+          223.11499977111816
+        ],
+        [
+          255.19999980926514,
+          224.3899998664856
+        ],
+        [
+          254.40000009536743,
+          225.09999990463257
+        ],
+        [
+          261.164999961853,
+          223.7050004005432
+        ],
+        [
+          261.05999994277954,
+          227.60000038146973
+        ],
+        [
+          265.89000034332275,
+          227.01000022888184
+        ],
+        [
+          263.34999990463257,
+          231.28999996185303
+        ],
+        [
+          266.79500007629395,
+          232.65000009536743
+        ],
+        [
+          263.914999961853,
+          242.08500003814697
+        ],
+        [
+          265.3049998283386,
+          240.375
+        ],
+        [
+          267.79500007629395,
+          232.56999969482422
+        ],
+        [
+          271.30999994277954,
+          236.84999990463257
+        ],
+        [
+          269.875,
+          238.98999977111816
+        ],
+        [
+          273.09999990463257,
+          238.73999977111816
+        ],
+        [
+          274.335000038147,
+          238.2799997329712
+        ],
+        [
+          271.6100001335144,
+          243.2350001335144
+        ],
+        [
+          272.0249996185303,
+          241.29000043869019
+        ],
+        [
+          276.1800003051758,
+          242.64000034332275
+        ],
+        [
+          141.50500011444092,
+          129.53999996185303
+        ]
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+        "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+        "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+        "iterations": 196,
+        "nodes": 338654,
+        "geometryNodes": 205,
+        "boardContexts": 2402,
+        "boardKernels": 1226,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 38198272,
+        "estimatedPeakBytes": 844376638,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            0.8414297855139592,
+            1.158570214486041
+          ],
+          "bestResponseValueBb": [
+            0.8471576203493479,
+            1.1627409499325925
+          ],
+          "responseGainBb": [
+            0.005727834835388745,
+            0.0041707354465514435
+          ],
+          "nashConvBb": 0.009898570281940189,
+          "exploitabilityBb": 0.004949285140970094,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004949285140970094,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        }
+      }
+    },
+    {
+      "candidateFirst": true,
+      "iterations": 196,
+      "totalMs": {
+        "baseline": 6945.849998950958,
+        "candidate": 6093.689999580383
+      },
+      "blocksMs": [
+        [
+          282.78000020980835,
+          240.09499979019165
+        ],
+        [
+          255.83500003814697,
+          231.8149995803833
+        ],
+        [
+          283.2449998855591,
+          236.25500011444092
+        ],
+        [
+          273.75,
+          239.25499963760376
+        ],
+        [
+          276.7350001335144,
+          241.88000011444092
+        ],
+        [
+          274.539999961853,
+          242.98499965667725
+        ],
+        [
+          279.48999977111816,
+          244.6749997138977
+        ],
+        [
+          278.1799998283386,
+          246.25999975204468
+        ],
+        [
+          280.4099998474121,
+          247.9700002670288
+        ],
+        [
+          279.664999961853,
+          246.9049997329712
+        ],
+        [
+          284.07499980926514,
+          247.25
+        ],
+        [
+          282.3400001525879,
+          248.94000005722046
+        ],
+        [
+          286.59999990463257,
+          251.3949999809265
+        ],
+        [
+          291.3149995803833,
+          250.24000024795532
+        ],
+        [
+          285.3949999809265,
+          253.29500007629395
+        ],
+        [
+          285.6349997520447,
+          252.19500017166138
+        ],
+        [
+          287.2000002861023,
+          250.89000034332275
+        ],
+        [
+          286.62999963760376,
+          253.1100001335144
+        ],
+        [
+          288.2649998664856,
+          252.7649998664856
+        ],
+        [
+          289.335000038147,
+          256.8250002861023
+        ],
+        [
+          293.43499994277954,
+          255.88500022888184
+        ],
+        [
+          294.3500003814697,
+          257.539999961853
+        ],
+        [
+          289.21999979019165,
+          258.51000022888184
+        ],
+        [
+          291.69999980926514,
+          257.1599998474121
+        ],
+        [
+          145.72500038146973,
+          129.59499979019165
+        ]
+      ],
+      "snapshot": {
+        "schemaVersion": 1,
+        "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+        "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+        "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+        "iterations": 196,
+        "nodes": 338654,
+        "geometryNodes": 205,
+        "boardContexts": 2402,
+        "boardKernels": 1226,
+        "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+        "comboActionCells": 38198272,
+        "estimatedPeakBytes": 844376638,
+        "evBasis": "incremental-from-study-root",
+        "quality": {
+          "profileValueBb": [
+            0.8414297855139592,
+            1.158570214486041
+          ],
+          "bestResponseValueBb": [
+            0.8471576203493479,
+            1.1627409499325925
+          ],
+          "responseGainBb": [
+            0.005727834835388745,
+            0.0041707354465514435
+          ],
+          "nashConvBb": 0.009898570281940189,
+          "exploitabilityBb": 0.004949285140970094,
+          "startingPotBb": 2,
+          "requestedTargetBb": 0.01,
+          "requestedPotFraction": 0.005,
+          "attainedPotFraction": 0.004949285140970094,
+          "probabilityResidual": 4.440892098500626e-16,
+          "conservationResidualBb": 0,
+          "qualified": true
+        }
+      }
+    }
+  ],
+  "sameBoard128": {
+    "staged": [
+      {
+        "candidateFirst": false,
+        "iterations": 196,
+        "totalMs": {
+          "baseline": 5227.520000934601,
+          "candidate": 5157.014999866486
+        },
+        "blocksMs": [
+          [
+            213.53500032424927,
+            211.41499996185303
+          ],
+          [
+            197.58500003814697,
+            196.04500007629395
+          ],
+          [
+            204.30499982833862,
+            201.50999975204468
+          ],
+          [
+            202.48999977111816,
+            202.63000011444092
+          ],
+          [
+            202.24000024795532,
+            203.69500017166138
+          ],
+          [
+            224.69000005722046,
+            205.07499980926514
+          ],
+          [
+            208.08500003814697,
+            205.42500019073486
+          ],
+          [
+            207.38000011444092,
+            207.51000022888184
+          ],
+          [
+            207.69000005722046,
+            207.4249997138977
+          ],
+          [
+            209.80499982833862,
+            206.97499990463257
+          ],
+          [
+            209.57499980926514,
+            207.92999982833862
+          ],
+          [
+            228.45499992370605,
+            211.80999994277954
+          ],
+          [
+            214.13500022888184,
+            211.4850001335144
+          ],
+          [
+            214.08500003814697,
+            213.95999956130981
+          ],
+          [
+            215.16499996185303,
+            211.03000020980835
+          ],
+          [
+            215.5950002670288,
+            214.4249997138977
+          ],
+          [
+            214.71000003814697,
+            215.94000005722046
+          ],
+          [
+            215.97500038146973,
+            214.1449999809265
+          ],
+          [
+            218.61500024795532,
+            214.1449999809265
+          ],
+          [
+            220.88000011444092,
+            217.31500005722046
+          ],
+          [
+            217.0149998664856,
+            215.46000003814697
+          ],
+          [
+            218.32999992370605,
+            215.07000017166138
+          ],
+          [
+            218.58500003814697,
+            217.37000036239624
+          ],
+          [
+            218.7849998474121,
+            219.9850001335144
+          ],
+          [
+            109.80999994277954,
+            109.23999977111816
+          ]
+        ],
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        }
+      },
+      {
+        "candidateFirst": true,
+        "iterations": 196,
+        "totalMs": {
+          "baseline": 5756.3500027656555,
+          "candidate": 5610.200000286102
+        },
+        "blocksMs": [
+          [
+            349.9450001716614,
+            209.8899998664856
+          ],
+          [
+            210.8899998664856,
+            249.99000024795532
+          ],
+          [
+            216.42000007629395,
+            217.8949999809265
+          ],
+          [
+            224.2350001335144,
+            223.01500034332275
+          ],
+          [
+            227.96999979019165,
+            222.46000003814697
+          ],
+          [
+            228.0199999809265,
+            222.20499992370605
+          ],
+          [
+            225.11999988555908,
+            220.61499977111816
+          ],
+          [
+            227.47500038146973,
+            223.32999992370605
+          ],
+          [
+            229.8450002670288,
+            224.67500019073486
+          ],
+          [
+            227.74000024795532,
+            227.51000022888184
+          ],
+          [
+            229.7849998474121,
+            235.1749997138977
+          ],
+          [
+            225.9350004196167,
+            245.25
+          ],
+          [
+            243.92500019073486,
+            227.15500020980835
+          ],
+          [
+            226.78500032424927,
+            224.14000034332275
+          ],
+          [
+            231.1050000190735,
+            224.65000009536743
+          ],
+          [
+            230.76500034332275,
+            227.54500007629395
+          ],
+          [
+            232.16000032424927,
+            239.80499982833862
+          ],
+          [
+            230.47499990463257,
+            229.54500007629395
+          ],
+          [
+            234.38000011444092,
+            230.69000005722046
+          ],
+          [
+            234.8550000190735,
+            230.6399998664856
+          ],
+          [
+            235.6850004196167,
+            234.6599998474121
+          ],
+          [
+            236.8400001525879,
+            235.65500020980835
+          ],
+          [
+            237.80500030517578,
+            233.78999996185303
+          ],
+          [
+            240.2799997329712,
+            233.0299997329712
+          ],
+          [
+            117.90999984741211,
+            116.88499975204468
+          ]
+        ],
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        }
+      }
+    ],
+    "reuse": [
+      {
+        "candidateFirst": false,
+        "iterations": 196,
+        "totalMs": {
+          "baseline": 5430.449999809265,
+          "candidate": 5414.719998836517
+        },
+        "blocksMs": [
+          [
+            194.68000030517578,
+            212.8600001335144
+          ],
+          [
+            201.2150001525879,
+            199.04500007629395
+          ],
+          [
+            203.1549997329712,
+            205.5199999809265
+          ],
+          [
+            208.11999988555908,
+            205.9500002861023
+          ],
+          [
+            209.93499994277954,
+            210.57000017166138
+          ],
+          [
+            213.2350001335144,
+            209.95499992370605
+          ],
+          [
+            215.79500007629395,
+            211.74499988555908
+          ],
+          [
+            217.40500020980835,
+            213.5349998474121
+          ],
+          [
+            215.75999975204468,
+            217.82499980926514
+          ],
+          [
+            215.9099998474121,
+            216.18499994277954
+          ],
+          [
+            219.5149998664856,
+            217.71000003814697
+          ],
+          [
+            245.1100001335144,
+            216.19999980926514
+          ],
+          [
+            222.1100001335144,
+            219.75999975204468
+          ],
+          [
+            222.6549997329712,
+            219.44000005722046
+          ],
+          [
+            223.67999982833862,
+            225.47499990463257
+          ],
+          [
+            231.33500003814697,
+            243.47499990463257
+          ],
+          [
+            229.86999988555908,
+            248.96499967575073
+          ],
+          [
+            239.70499992370605,
+            236.63499975204468
+          ],
+          [
+            233.8550000190735,
+            229.90000009536743
+          ],
+          [
+            231.51000022888184,
+            228.13499975204468
+          ],
+          [
+            237.93499994277954,
+            238.63500022888184
+          ],
+          [
+            229.5900001525879,
+            223.38500022888184
+          ],
+          [
+            229.17999982833862,
+            224.90000009536743
+          ],
+          [
+            226.86999988555908,
+            226.10499954223633
+          ],
+          [
+            112.32000017166138,
+            112.80999994277954
+          ]
+        ],
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        }
+      },
+      {
+        "candidateFirst": true,
+        "iterations": 196,
+        "totalMs": {
+          "baseline": 5840.784998893738,
+          "candidate": 5591.859999656677
+        },
+        "blocksMs": [
+          [
+            370.5050001144409,
+            206.90000009536743
+          ],
+          [
+            211.3400001525879,
+            251.4550004005432
+          ],
+          [
+            222.3149995803833,
+            218.95499992370605
+          ],
+          [
+            227.30499982833862,
+            223.04500007629395
+          ],
+          [
+            226.77500009536743,
+            223.6399998664856
+          ],
+          [
+            234.2999997138977,
+            224.11500024795532
+          ],
+          [
+            231.19000005722046,
+            226.4700002670288
+          ],
+          [
+            231.5649995803833,
+            225.8550000190735
+          ],
+          [
+            231.2699999809265,
+            225.75499963760376
+          ],
+          [
+            233.00500011444092,
+            228.10999965667725
+          ],
+          [
+            232.4800000190735,
+            227.2200002670288
+          ],
+          [
+            231.7849998474121,
+            229.1749997138977
+          ],
+          [
+            236.32999992370605,
+            229.6599998474121
+          ],
+          [
+            234.97499990463257,
+            229.18000030517578
+          ],
+          [
+            237.11499977111816,
+            228.99499988555908
+          ],
+          [
+            238.09499979019165,
+            230.1449999809265
+          ],
+          [
+            234.25500011444092,
+            229.14999961853027
+          ],
+          [
+            236.875,
+            229.7200002670288
+          ],
+          [
+            235.2350001335144,
+            230.02499961853027
+          ],
+          [
+            234.8550000190735,
+            231.30000019073486
+          ],
+          [
+            236.03999996185303,
+            231.19000005722046
+          ],
+          [
+            236.4500002861023,
+            231.6399998664856
+          ],
+          [
+            236.96499967575073,
+            232.74000024795532
+          ],
+          [
+            239.40000009536743,
+            231.7799997329712
+          ],
+          [
+            120.3600001335144,
+            115.6399998664856
+          ]
+        ],
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1",
+          "gameKey": "a5d0b9e41216b677129bce2b5a894772cf61e7866b89770f95a7ff7e24f89050",
+          "strategyKey": "53c173d6c56e9e7c8cb6c6db53b9450e0510f34e1f62df2fdc2ff19e386219de",
+          "iterations": 196,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-lazy-f64-v2",
+          "comboActionCells": 38198272,
+          "estimatedPeakBytes": 844376638,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.8414297855139592,
+              1.158570214486041
+            ],
+            "bestResponseValueBb": [
+              0.8471576203493479,
+              1.1627409499325925
+            ],
+            "responseGainBb": [
+              0.005727834835388745,
+              0.0041707354465514435
+            ],
+            "nashConvBb": 0.009898570281940189,
+            "exploitabilityBb": 0.004949285140970094,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004949285140970094,
+            "probabilityResidual": 4.440892098500626e-16,
+            "conservationResidualBb": 0,
+            "qualified": true
+          }
+        }
+      }
+    ],
+    "coverage": [
+      {
+        "end": 1,
+        "pairs": 14100,
+        "single": 14100
+      },
+      {
+        "end": 4,
+        "pairs": 42300,
+        "single": 41868
+      }
+    ],
+    "shippedWorker": [
+      {
+        "id": "flop-scale-high-r128-d100",
+        "trial": 0,
+        "elapsedMs": 5474.485000133514,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "runtime": {
+          "elapsedMs": 5466.994999885559,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 674602137,
+          "wasmMemoryBytes": 680067072,
+          "phases": {
+            "assetInitializationMs": 18.755000114440918,
+            "preparationMs": 157.99499988555908,
+            "trainingMs": 4997.255001068115,
+            "qualificationMs": 286.914999961853,
+            "firstViewMs": 0.8650002479553223
+          }
+        },
+        "navMs": [
+          0.33500003814697266,
+          0.15999984741210938
+        ]
+      },
+      {
+        "id": "flop-scale-high-r128-d100",
+        "trial": 0,
+        "elapsedMs": 6130.909999847412,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "runtime": {
+          "elapsedMs": 6125.994999885559,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 674602137,
+          "wasmMemoryBytes": 680067072,
+          "phases": {
+            "assetInitializationMs": 13.760000228881836,
+            "preparationMs": 137.80999994277954,
+            "trainingMs": 5668.45999956131,
+            "qualificationMs": 300.0699996948242,
+            "firstViewMs": 0.3600001335144043
+          }
+        },
+        "navMs": [
+          0.375,
+          0.16499996185302734
+        ]
+      }
+    ],
+    "reuseWorker": [
+      {
+        "id": "flop-scale-high-r128-d100",
+        "trial": 0,
+        "elapsedMs": 5737.405000209808,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "runtime": {
+          "elapsedMs": 5730.075000286102,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 674602137,
+          "wasmMemoryBytes": 680067072,
+          "phases": {
+            "assetInitializationMs": 19.52500009536743,
+            "preparationMs": 162.47499990463257,
+            "trainingMs": 5228.219998836517,
+            "qualificationMs": 313.1800003051758,
+            "firstViewMs": 0.8499999046325684
+          }
+        },
+        "navMs": [
+          0.36999988555908203,
+          0.14499998092651367
+        ]
+      },
+      {
+        "id": "flop-scale-high-r128-d100",
+        "trial": 0,
+        "elapsedMs": 5810.329999923706,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "runtime": {
+          "elapsedMs": 5803.869999885559,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 674602137,
+          "wasmMemoryBytes": 679936000,
+          "phases": {
+            "assetInitializationMs": 17.34999990463257,
+            "preparationMs": 145.25999975204468,
+            "trainingMs": 5354.845002651215,
+            "qualificationMs": 280.78500032424927,
+            "firstViewMs": 0.30499982833862305
+          }
+        },
+        "navMs": [
+          0.33500003814697266,
+          0.17499971389770508
+        ]
+      }
+    ]
+  }
+}

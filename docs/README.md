@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [DCFR training costs and the five-second budget for 128 hands](solver/dcfr-training-cost-2026-12-23.md)
 - [DCFR traversal cost, unchanged strategies and browser timings](solver/dcfr-traversal-2026-12-20.md)
 - [River evaluation, full-solve timings and sampling trials](solver/dcfr-river-checks-2026-12-22.md)
 - [Parallel flop training and batched 256-hand browser measurements](solver/dcfr-parallel-2026-12-22.md)
