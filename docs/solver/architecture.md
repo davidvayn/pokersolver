@@ -37,8 +37,10 @@ keeps the full card-by-card evaluator for qualification and navigation.
 For large dense solves at Standard or tighter, the [worker schedules the
 next full check](dcfr-sustained-2026-12-20.md) from the last measured gap.
 The estimate cannot qualify a result. Eligible threaded Standard solves
-can [batch four river showdown calculations](dcfr-batched-2026-12-21.md)
-during training with 64–256 live hands per player. The two batched schedules
+can [price five river outcomes together](dcfr-five-outcomes-2026-12-25.md)
+during training with 64–256 live hands per player. Check/check keeps f64
+precision while [four wager outcomes](dcfr-batched-2026-12-21.md) use f32
+SIMD lanes. The two batched schedules
 [share turn jobs across flop histories](dcfr-parallel-2026-12-22.md)
 and use mixed precision only for training. Qualification evaluates both
 best responses in f64 and [combines terminal river fold and call

@@ -325,8 +325,11 @@ Explicit replays of the earlier schedule retain both 128-hand limits.
 
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
-opposing reaches together. Four f32 lanes share one rank and blocker sweep
-for two bets we face and two calls we receive. Check/check remains f64.
+opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
+prices check/check in f64 alongside four f32 lanes for two bets we face
+and two calls we receive. It reuses the existing per-lane buffers. Empty
+check reaches skip the f64 calculation. Single-opponent and zero-payoff
+shortcuts retain their previous f64 arithmetic where applicable.
 Near-total blocker cancellation uses direct f64 summation over compatible
 nonzero hands. The scalar implementation follows the same arithmetic.
 Other shapes retain the general kernels. The cutoff for a compiled index

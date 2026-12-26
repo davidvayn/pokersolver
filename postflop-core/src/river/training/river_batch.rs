@@ -81,7 +81,6 @@ impl Training<'_> {
         let (check_value, wager_values) = active_values.split_at_mut(width);
         let (wager_value, all_in_value) = wager_values.split_at_mut(width);
         let check_mass = &mut frame.masses[..width];
-        kernel.check_mass_into(p, check_reach, check.payoffs[p], check_value, check_mass);
 
         let bet_call_value = &mut left.children[..width];
         let shove_call_value = &mut right.children[..width];
@@ -98,6 +97,9 @@ impl Training<'_> {
             fold_reaches: [&left.own[..opposing_width], &right.own[..opposing_width]],
             showdown: [bet_call, shove_call, wager_call, all_in_call],
             fold_pay: [wager_fold, all_in_fold],
+            check_reach,
+            check_showdown: check.payoffs[p],
+            check_value: &mut *check_value,
             check_mass,
             root_is_ours,
             values: [

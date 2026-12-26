@@ -10,7 +10,7 @@ use std::{ops::Deref, sync::Arc};
 mod indexed;
 pub(super) use indexed::{batch_scratch_bytes, BATCH_INDEX_RESERVE};
 
-// Four reach lanes share the same compiled board plan.
+// Four f32 reach lanes and one exact check share the same compiled board plan.
 pub(super) const MAX_BATCH_HANDS: usize = indexed::MAX_HANDS;
 pub(super) struct RiverBatch<'a> {
     pub player: usize,
@@ -19,7 +19,10 @@ pub(super) struct RiverBatch<'a> {
     pub fold_reaches: [&'a [f64]; 2],
     pub showdown: [[f64; 3]; 4],
     pub fold_pay: [f64; 2],
-    pub check_mass: &'a [f64],
+    pub check_reach: &'a [f64],
+    pub check_showdown: [f64; 3],
+    pub check_value: &'a mut [f64],
+    pub check_mass: &'a mut [f64],
     pub root_is_ours: bool,
     pub values: [&'a mut [f64]; 4],
     pub response_mass: [&'a mut [f64]; 2],
@@ -1192,17 +1195,7 @@ impl Hands {
             return;
         }
         if showdown {
-            let q = 1 - player;
-            // With more valid rows than two cards could block, every own
-            // hand has at least one compatible opponent. In particular the
-            // exact sum for a blocked singleton is +0.0, never an empty -0.0.
-            if reach.len() >= 32
-                && self.sorted[q].len() > self.max_blocked[q]
-                && payoffs[0] < payoffs[1]
-                && payoffs[0] < payoffs[2]
-                && reach[first] > 0.0
-                && reach[first + 1..].iter().all(|w| w.to_bits() == 0)
-            {
+            if self.is_single_showdown(player, reach, payoffs, first) {
                 self.single(player, first, reach[first], payoffs, out, masses);
                 return;
             }
@@ -1215,6 +1208,24 @@ impl Hands {
             return;
         }
         self.sweep(player, reach, payoffs, showdown, out, masses);
+    }
+
+    fn is_single_showdown(
+        &self,
+        player: usize,
+        reach: &[f64],
+        payoffs: [f64; 3],
+        first: usize,
+    ) -> bool {
+        let q = 1 - player;
+        // With more valid rows than two cards could block, every own hand
+        // has a compatible opponent. A blocked singleton sums to +0.0.
+        reach.len() >= 32
+            && self.sorted[q].len() > self.max_blocked[q]
+            && payoffs[0] < payoffs[1]
+            && payoffs[0] < payoffs[2]
+            && reach[first] > 0.0
+            && reach[first + 1..].iter().all(|w| w.to_bits() == 0)
     }
 
     pub(super) fn supports_batched_river(&self, player: usize, limit: usize) -> bool {
