@@ -48,6 +48,8 @@ export type CoreReply = { schemaVersion: 1; ok: true; result: CoreInspection }
   | { schemaVersion: 1; ok: false; error: { code: string; message: string } };
 
 export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: number }
+export type TrainingSchedule = 'classic' | 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense'
+  | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended' | 'wide-flop-seeded';
 export interface RiverSnapshot {
   schemaVersion: 1; algorithm: string; gameKey: string; strategyKey: string; iterations: number;
   nodes: number; comboActionCells: number; estimatedPeakBytes: number; evBasis: 'incremental-from-study-root';

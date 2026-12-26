@@ -555,14 +555,15 @@ mod tests {
             TrainingSchedule::WideFlopExtended,
             TrainingSchedule::WideFlopBatched,
             TrainingSchedule::WideFlopBatchedExtended,
+            TrainingSchedule::WideFlopSeeded,
         ];
         for (width, expected) in [
-            (32, [true, true, true, true, true]),
-            (33, [false, true, true, true, true]),
-            (128, [false, true, true, true, true]),
-            (129, [false, false, true, false, true]),
-            (256, [false, false, true, false, true]),
-            (257, [false, false, false, false, false]),
+            (32, [true, true, true, true, true, true]),
+            (33, [false, true, true, true, true, true]),
+            (128, [false, true, true, true, true, true]),
+            (129, [false, false, true, false, true, true]),
+            (256, [false, false, true, false, true, true]),
+            (257, [false, false, false, false, false, false]),
         ] {
             let game = asymmetric_game([16, width]).validate().unwrap();
             assert_eq!(

@@ -323,6 +323,16 @@ The flop-only `"wide-flop-batched-extended"` schedule uses
 It keeps these weights and extends the table and batch limits to 256.
 Explicit replays of the earlier schedule retain both 128-hand limits.
 
+The flop-only `"wide-flop-seeded"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1`. It inherits the
+extended batched traversal and its 256-hand limits. Before the first update,
+[it initializes regrets from showdown equity](dcfr-seeded-2026-12-26.md)
+against each player's original weighted range. The seed depends on legal
+public cards, private card compatibility and the wager. It contributes
+no average strategy mass. Every iteration still visits the full tree.
+The planner accounts for the larger of temporary initialization storage
+and the deferred average array. The earlier schedules still start at zero.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -341,7 +351,7 @@ legal card and action and stores f64 regrets and averages. Both best responses,
 profile values, navigation and strategy normalization use the frozen f64
 average. The training estimate never participates in the stopping test.
 
-Both batched schedules finish discounting each player's average on that
+All three batched schedules finish discounting each player's average on that
 player's own walk. Regrets are discounted on the second walk after their
 last read. Zero-reach skips apply both rules. Where two or three flop
 histories lead to turn decisions, a threaded solve can dispatch those
@@ -351,7 +361,7 @@ cards in each history. More histories fall back before changing any rows.
 At most 147 jobs with up to 256 hands use the 512 KiB successor-capture
 allowance after the prior views have been cleared.
 
-Both batched schedules use a parallel reduction for the frozen strategy key.
+All three batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
 node and cell boundaries, and normalized f64 probabilities in canonical
 order. The outer SHA-256 includes the game, algorithm and iteration header,
@@ -369,15 +379,14 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 tables do not fit at the original lane count, it keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Before the dense or extended option the worker tries a [batched schedule](dcfr-parallel-2026-12-22.md)
+Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten
 million projected cells, no raises and one configured ordinary river bet
 per seat. Fixed bets below the minimum or at least the shorter stack are
 excluded. The actual legal actions are checked separately at each arrival.
-The larger range selects the original batched schedule through 128 and
-batched extended above 128. A memory miss retries dense or extended
-respectively with the same lanes, then the original weighted
-schedule. Batched checks start at 128 updates. After a miss with measured
+A memory miss retries dense through 128 hands or extended through 256
+at the same lane count, then the original weighted schedule. Seeded
+checks start at 112 updates. After a miss with measured
 gap ratio `r`, estimate the next check at `t × r^(1/1.6)`, rounding extra
 updates up to a multiple of four bounded to 4–96. A miss always continues
 training.

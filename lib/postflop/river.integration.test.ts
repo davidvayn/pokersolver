@@ -7,12 +7,12 @@ import { benchmarkGame } from './fixtures';
 import reference from '@/data/postflop/reference-v1.json';
 import turnRecord from '@/data/postflop/turn-m3-validation.json';
 import { evaluate } from '@/lib/evaluator';
-import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView } from './types';
+import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView, TrainingSchedule } from './types';
 
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
 interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
 interface Dump { game: PostflopGameSpec; snapshot: RiverSnapshot; nodes: AuditNode[] }
-function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense' | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended') {
+function native(game: PostflopGameSpec, iterations: number, dump = false, trainingSchedule?: TrainingSchedule) {
   const result = spawnSync('postflop-core/target/release/river', [], { input: JSON.stringify({ game, iterations, dump, trainingSchedule }), encoding: 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 120_000 });
   if (result.error) throw result.error;
   expect(result.status, result.stderr).toBe(0);
@@ -83,7 +83,14 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
   });
   // The 128 x 128 fixture has seven marginal indexes within 32 bytes of
   // the limit. Pointer width must never change the training arithmetic.
-  it.each([[64, 65], [128, 128], [129, 128], [256, 255]])('replays batched river training at %i x %i in scalar WASM', (oop, ip) => {
+  it.each([
+    [64, 65, 'wide-flop-batched'],
+    [128, 128, 'wide-flop-batched'],
+    [129, 128, 'wide-flop-batched'],
+    [256, 255, 'wide-flop-batched-extended'],
+    [128, 128, 'wide-flop-seeded'],
+    [256, 255, 'wide-flop-seeded'],
+  ] as const)('replays %i x %i river training with %s in scalar WASM', (oop, ip, trainingSchedule) => {
     const game: PostflopGameSpec = oop > 128
       ? JSON.parse(readFileSync('data/postflop/dcfr-extended-2026-12-21.json', 'utf8')).fixture256
       : JSON.parse(readFileSync('data/postflop/dcfr-wide-2026-12-19.json', 'utf8')).fixtures['128'];
@@ -94,7 +101,6 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     game.betting.streets[1].bets = [[], []];
     // Explicit legacy 129 x 128 requests used the ordinary showdown and
     // card-by-card runout paths. Pin that policy from the 5d1853b45 WASM.
-    const trainingSchedule = oop === 256 ? 'wide-flop-batched-extended' : 'wide-flop-batched';
     const result = native(game, 4, false, trainingSchedule);
     if (oop === 129) {
       expect(result.snapshot.strategyKey).toBe('57069f97a14d7e25d7e8dcc3d45efa7ce943485d7354dcc8e5f2752842ccda7d');
@@ -110,6 +116,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     ['wide-flop', 'exact-flop-turn-river-weighted-dcfr-f64-v1'],
     ['wide-flop-batched', 'exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1'],
     ['wide-flop-batched-extended', 'exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1'],
+    ['wide-flop-seeded', 'exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1'],
     ['wide-flop-extended', 'exact-flop-turn-river-weighted-dcfr-extended-f64-v1'],
     ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
@@ -118,7 +125,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: schedule}))).toThrow(/flop root/);
     game.board = [0, 5, 10]; game.stacks = [1000,1000];
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
-    if (schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended') {
+    if (schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended' || schedule === 'wide-flop-seeded') {
       game.betting.minBet = 500;
       game.lastFullRaise = game.betting.minBet;
       game.betting.maxRaises = 0;
@@ -128,7 +135,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     const iterations = 128;
     const result = native(game, iterations, true, schedule);
     const oracle = audit(result.dump!);
-    const run = (trainingSchedule?: string) => {
+    const run = (trainingSchedule?: TrainingSchedule) => {
       const session = new wasm.RiverSession(JSON.stringify({game, trainingSchedule}));
       try {
         session.step(1);

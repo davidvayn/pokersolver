@@ -2,7 +2,7 @@ use postflop_core::river::RiverSolve;
 use serde_json::{json, Value};
 
 #[test]
-#[ignore = "trains the full 128-by-128 flop through 196 updates"]
+#[ignore = "replays the old and seeded production policies on the full 128-hand flop"]
 fn batched_flop_reproduces_the_recorded_qualified_policy() {
     #[cfg(feature = "parallel")]
     rayon::ThreadPoolBuilder::new()
@@ -25,11 +25,37 @@ fn replay_production_flop(lanes: usize) {
     ))
     .unwrap();
     let baseline = &production["production"]["128"]["baseline"];
-    let mut expected = baseline["snapshot"].clone();
+    let seeded: Value = serde_json::from_str(include_str!(
+        "../../data/postflop/dcfr-seeded-2026-12-26.json"
+    ))
+    .unwrap();
+    let current = &seeded["production"]["128"];
     let budget = baseline["memoryBudgetBytes"].as_u64().unwrap();
+    assert_eq!(current["memoryBudgetBytes"], budget);
+    assert!(
+        current["snapshots"]["seeded"]["iterations"]
+            .as_u64()
+            .unwrap()
+            <= 164
+    );
+    for (schedule, snapshot) in [
+        ("wide-flop-batched", &baseline["snapshot"]),
+        ("wide-flop-seeded", &current["snapshots"]["seeded"]),
+    ] {
+        replay(
+            &fixtures["fixtures"]["128"],
+            budget,
+            lanes,
+            schedule,
+            snapshot.clone(),
+        );
+    }
+}
+
+fn replay(game: &Value, budget: u64, lanes: usize, schedule: &str, mut expected: Value) {
     let request = json!({
-        "game": fixtures["fixtures"]["128"],
-        "trainingSchedule": "wide-flop-batched",
+        "game": game,
+        "trainingSchedule": schedule,
         "options": {
             "memoryBudgetBytes": budget,
             "targetPotFraction": 0.005,

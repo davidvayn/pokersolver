@@ -105,10 +105,12 @@ describe('interactive solve quality', () => {
     expect(check(64, 0.01)).toEqual(regular);
     expect(check(64, 0.02)).toEqual(regular);
   });
-  it('caps the next batched check and keeps checking after a near miss', () => {
-    const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, true);
+  it('starts seeded checks early and bounds the next check after a miss', () => {
+    const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, 'wide-flop-seeded');
     const next = (at: number, nashConvBb: number) => checks.next(at, { nashConvBb, requestedTargetBb: 0.01 });
-    expect(checks.first).toBe(128);
+    expect(checks.first).toBe(112);
+    expect(next(112, 0.01001)).toBe(116);
+    expect(next(112, 0.013073)).toBe(136);
     expect(next(128, 0.019747)).toBe(196);
     expect(next(196, 0.01001)).toBe(200);
     expect(next(196, 1)).toBe(292);

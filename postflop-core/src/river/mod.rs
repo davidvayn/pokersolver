@@ -2,6 +2,7 @@
 //! own row. The average policy is frozen before evaluating or serving it.
 #[cfg(test)]
 mod codec;
+mod initialize;
 mod kernel;
 mod layout;
 #[cfg(feature = "parallel")]
@@ -33,6 +34,8 @@ pub const WIDE_FLOP_BATCHED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1";
 pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
+pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-extended-f64-v1";
@@ -48,6 +51,7 @@ pub enum TrainingSchedule {
     WideFlopDense,
     WideFlopBatched,
     WideFlopBatchedExtended,
+    WideFlopSeeded,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -57,7 +61,9 @@ impl TrainingSchedule {
         let limit = match self {
             Self::WideFlopRunout => runout::SMALL_WIDTH,
             Self::WideFlopDense | Self::WideFlopBatched => runout::DENSE_WIDTH,
-            Self::WideFlopBatchedExtended | Self::WideFlopExtended => runout::MAX_WIDTH,
+            Self::WideFlopBatchedExtended | Self::WideFlopExtended | Self::WideFlopSeeded => {
+                runout::MAX_WIDTH
+            }
             _ => return false,
         };
         game.spec.ranges.iter().all(|r| r.len() <= limit)
@@ -66,7 +72,7 @@ impl TrainingSchedule {
     fn batch_hand_limit(self) -> usize {
         match self {
             Self::WideFlopBatched => runout::DENSE_WIDTH,
-            Self::WideFlopBatchedExtended => kernel::MAX_BATCH_HANDS,
+            Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
     }
@@ -217,6 +223,14 @@ impl RiverSolve {
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
         let mut estimate = layout::peak(&game, &census, workers)?;
+        if schedule == TrainingSchedule::WideFlopSeeded {
+            // The temporary strength tables are dropped before the average
+            // table is allocated. An all-in tree can have very few rows.
+            let extra = initialize::scratch_bytes(&game).saturating_sub(census.retained_cells * 8);
+            estimate = estimate
+                .checked_add(extra)
+                .ok_or_else(|| invalid("memory-budget", "initial regret estimate overflowed"))?;
+        }
         if schedule.uses_tables(&game) {
             let widths = game.spec.ranges.each_ref().map(Vec::len);
             estimate = runout::peak(widths, census.tree_nodes)
@@ -326,6 +340,17 @@ impl RiverSolve {
         let rows = game.spec.ranges.iter().map(Vec::len).max().unwrap();
         let scratch = scratch::frames(&nodes, rows, workers > 0);
         let parallel_scratch = scratch::parallel_frames(&nodes, rows, workers);
+        let mut regrets = array()?;
+        if schedule == TrainingSchedule::WideFlopSeeded {
+            initialize::seed(
+                &game,
+                &nodes,
+                &boards,
+                &hands,
+                &context_kernel,
+                &mut regrets,
+            );
+        }
         Ok(Self {
             schedule,
             game,
@@ -334,7 +359,7 @@ impl RiverSolve {
             hands,
             context_kernel,
             training_runouts,
-            regrets: array()?,
+            regrets,
             average: array()?,
             iterations: 0,
             estimate,
@@ -452,6 +477,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopDense
                     | TrainingSchedule::WideFlopBatched
                     | TrainingSchedule::WideFlopBatchedExtended
+                    | TrainingSchedule::WideFlopSeeded
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -862,6 +888,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopSeeded => WIDE_FLOP_SEEDED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopExtended => {
                 WIDE_FLOP_EXTENDED_ALGORITHM
             }

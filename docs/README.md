@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [Starting DCFR from showdown equity on wide flops](solver/dcfr-seeded-2026-12-26.md)
 - [Five river outcomes in one DCFR training pass](solver/dcfr-five-outcomes-2026-12-25.md)
 - [DCFR training costs and the five-second budget for 128 hands](solver/dcfr-training-cost-2026-12-23.md)
 - [DCFR traversal cost, unchanged strategies and browser timings](solver/dcfr-traversal-2026-12-20.md)

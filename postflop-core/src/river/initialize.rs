@@ -1,0 +1,304 @@
+//! Warm start for the seeded flop schedule. A small, positive regret prior
+//! changes the first strategies. No prior is added to average-policy mass.
+//! The frozen strategy is still evaluated against the entire legal tree.
+use super::{Hands, Node, ValidatedGame};
+
+// Three f64 vectors per seat and unordered board, Vec headers, the
+// board list and allocator headroom. Priors and one sort buffer are
+// separate. A flop has at most 49 turns and 49 * 48 / 2 river kernels.
+pub(super) fn scratch_bytes(game: &ValidatedGame) -> u64 {
+    let hands = game.spec.ranges.iter().map(Vec::len).sum::<usize>() as u64;
+    (1 + 49 + 49 * 48 / 2) * (24 * hands + 512) + 32 * hands
+}
+
+struct Strength {
+    equity: Vec<f64>,
+    mass: Vec<f64>,
+    percentile: Vec<f64>,
+}
+
+impl Strength {
+    fn new(width: usize) -> Self {
+        Self {
+            equity: vec![0.0; width],
+            mass: vec![0.0; width],
+            percentile: vec![0.0; width],
+        }
+    }
+
+    fn add(&mut self, river: &Self) {
+        for (sum, value) in self.equity.iter_mut().zip(&river.equity) {
+            *sum += value;
+        }
+        for (sum, value) in self.mass.iter_mut().zip(&river.mass) {
+            *sum += value;
+        }
+    }
+
+    fn finish(&mut self, weights: &[f64], order: &mut [usize]) {
+        let total: f64 = self.mass.iter().zip(weights).map(|(m, w)| m * w).sum();
+        if total == 0.0 {
+            return;
+        }
+        for (value, &mass) in self.equity.iter_mut().zip(&self.mass) {
+            if mass > 0.0 {
+                *value /= mass;
+            }
+        }
+        // Sum tied hands in canonical order, even across different sort implementations.
+        order.sort_unstable_by(|&l, &r| self.equity[l].total_cmp(&self.equity[r]).then(l.cmp(&r)));
+        let mut cumulative = 0.0;
+        let mut start = 0;
+        while start < order.len() {
+            let mut end = start + 1;
+            while end < order.len() && self.equity[order[start]] == self.equity[order[end]] {
+                end += 1;
+            }
+            let group = &order[start..end];
+            let weight: f64 = group.iter().map(|&i| self.mass[i] * weights[i]).sum();
+            for &i in group {
+                self.percentile[i] = (cumulative + weight / 2.0) / total;
+            }
+            cumulative += weight;
+            start = end;
+        }
+    }
+}
+
+// Compute equity against the unconditioned opposing range. The showdown
+// kernel supplies the sum of wins plus half of ties, and compatible mass.
+// A river board contributes once to the flop and once to each possible
+// turn. Divide only after summing, to respect blockers on each runout.
+fn strengths(
+    boards: &[Vec<u8>],
+    hands: &[Hands],
+    context_kernel: &[usize],
+    priors: &[Vec<f64>; 2],
+) -> Vec<[Strength; 2]> {
+    let root = context_kernel[0];
+    let mut turns = [root; 52];
+    let mut rivers = vec![None; hands.len()];
+    for (board, &id) in boards.iter().zip(context_kernel) {
+        match board.as_slice() {
+            [_, _, _, turn] => turns[*turn as usize] = id,
+            [_, _, _, a, b] => rivers[id] = Some([*a, *b]),
+            _ => {}
+        }
+    }
+    let mut values: Vec<[Strength; 2]> = (0..hands.len())
+        .map(|_| std::array::from_fn(|p| Strength::new(priors[p].len())))
+        .collect();
+    let sample = |(id, pair): (usize, &mut [Strength; 2])| {
+        if rivers[id].is_some() {
+            for (p, v) in pair.iter_mut().enumerate() {
+                hands[id].values_into(
+                    p,
+                    &priors[1 - p],
+                    [0.0, 0.5, 1.0],
+                    true,
+                    &mut v.equity,
+                    &mut v.mass,
+                );
+            }
+        }
+    };
+    #[cfg(feature = "parallel")]
+    {
+        use rayon::prelude::*;
+        values.par_iter_mut().enumerate().for_each(sample);
+    }
+    #[cfg(not(feature = "parallel"))]
+    values.iter_mut().enumerate().for_each(sample);
+
+    // Reduce in kernel order, independently of the thread count.
+    for (id, cards) in rivers.into_iter().enumerate() {
+        let Some([a, b]) = cards else { continue };
+        for parent in [root, turns[a as usize], turns[b as usize]] {
+            let [aggregate, river] = values.get_disjoint_mut([parent, id]).unwrap();
+            for (total, v) in aggregate.iter_mut().zip(river) {
+                total.add(v);
+            }
+        }
+    }
+    for p in 0..2 {
+        let mut order: Vec<usize> = (0..priors[p].len()).collect();
+        for pair in &mut values {
+            pair[p].finish(&priors[p], &mut order);
+        }
+    }
+    values
+}
+
+fn ramp(value: f64, threshold: f64, width: f64) -> f64 {
+    (0.5 + (value - threshold) / width).clamp(0.0, 1.0)
+}
+
+// Fixed heuristics for the starting policy only. Defend near the minimum
+// defense frequency, favor strong hands for ordinary bets, and reserve
+// large overbets for the tails of the weighted strength distribution.
+fn fill_node(node: &Node, p: usize, strength: &Strength, units_per_bb: u32, regrets: &mut [f64]) {
+    let pot = node.state.pot() as f64;
+    let wager = node.state.street_bets[1 - p].saturating_sub(node.state.street_bets[p]) as f64;
+    let defense = ((pot - wager) / pot).max(0.02);
+    let position = if node.state.acted[1 - p] { 1.0 } else { 0.5 };
+    // Counterfactual values include the probability of the public cards.
+    let chance = [1.0, 45.0, 45.0 * 44.0][node.state.board.len() - 3];
+    let scale = 0.18 * (pot / units_per_bb as f64) / chance;
+    let count = node.actions.len();
+    for (i, row) in regrets.chunks_exact_mut(count).enumerate() {
+        if strength.mass[i] == 0.0 {
+            continue;
+        }
+        let rank = strength.percentile[i];
+        let call = ramp(rank, 1.0 - defense, 0.035_f64.max(defense * 0.55));
+        let mut total = 0.0;
+        for (weight, action) in row.iter_mut().zip(&node.actions) {
+            *weight = match action.kind {
+                "fold" => 1.0 - call,
+                "call" => call,
+                "check" => 1.0,
+                "bet" | "raise" => {
+                    let ratio = (action.target.unwrap() - node.state.street_bets[p]) as f64 / pot;
+                    if ratio > 3.0 {
+                        let tail = (1.0 / (1.0 + ratio)).max(0.0125);
+                        let width = 0.035_f64.max(tail);
+                        let value = ramp(rank, 1.0 - tail, width);
+                        let bluff = ramp(1.0 - rank, 1.0 - tail, width);
+                        0.23 * (value * value + 0.4 * bluff * bluff)
+                    } else {
+                        let value = ramp(strength.equity[i], 0.60, 0.31);
+                        let bluff = ramp(1.0 - rank, 0.78, 0.28);
+                        1.15 * position * (0.10 + value + 0.3 * bluff) / (1.0 + ratio)
+                    }
+                }
+                _ => unreachable!("unknown betting action"),
+            };
+            total += *weight;
+        }
+        // A 3% uniform component keeps every legal action in play.
+        for r in row {
+            *r = scale * (0.97 * *r / total + 0.03 / count as f64);
+        }
+    }
+}
+
+pub(super) fn seed(
+    game: &ValidatedGame,
+    nodes: &[Node],
+    boards: &[Vec<u8>],
+    hands: &[Hands],
+    context_kernel: &[usize],
+    regrets: &mut [f64],
+) {
+    let priors = std::array::from_fn(|p| game.spec.ranges[p].iter().map(|h| h.weight).collect());
+    let strength = strengths(boards, hands, context_kernel, &priors);
+    let fill = |nodes: &[Node], regrets: &mut [f64]| {
+        let base = nodes[0].offset;
+        for node in nodes {
+            let Some(p) = node.state.to_act.map(usize::from) else {
+                continue;
+            };
+            if node.actions.len() < 2 {
+                continue;
+            }
+            let index = node.offset - base;
+            let cells = priors[p].len() * node.actions.len();
+            fill_node(
+                node,
+                p,
+                &strength[context_kernel[node.context]][p],
+                game.spec.units_per_bb,
+                &mut regrets[index..index + cells],
+            );
+        }
+    };
+    // Split only at whole node boundaries. Even repeated boards retain
+    // separate regret rows for every ordered action and chance history.
+    #[cfg(feature = "parallel")]
+    if super::layout::workers() > 0 {
+        rayon::scope(|scope| {
+            let mut rest = regrets;
+            let mut parts = nodes.chunks(4096).peekable();
+            while let Some(chunk) = parts.next() {
+                let len = parts
+                    .peek()
+                    .map_or(rest.len(), |next| next[0].offset - chunk[0].offset);
+                let (rows, tail) = rest.split_at_mut(len);
+                scope.spawn(move |_| fill(chunk, rows));
+                rest = tail;
+            }
+        });
+        return;
+    }
+    fill(nodes, regrets);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::river::{layout, RiverSolve, TrainingSchedule};
+
+    #[test]
+    fn weighted_percentiles_group_ties_and_ignore_blocked_rows() {
+        let mut v = Strength {
+            equity: vec![0.25, 0.125, 0.0, 0.75],
+            mass: vec![1., 0.5, 0., 1.],
+            percentile: vec![0.; 4],
+        };
+        v.finish(&[1., 2., 100., 2.], &mut [3, 1, 2, 0]);
+        assert_eq!(v.equity, [0.25, 0.25, 0., 0.75]);
+        assert_eq!(v.percentile, [0.25, 0.25, 0., 0.75]);
+    }
+
+    #[test]
+    fn all_in_seed_counts_both_turn_orders_and_reserves_scratch_before_allocation() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: crate::GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        game.board.truncate(3);
+        game.acted = [true, true];
+        game.street_bets = [0, 45000];
+        game.last_full_raise = 45000;
+        game.stacks[1] = 0;
+        let mut request =
+            serde_json::json!({"game":game, "trainingSchedule":"wide-flop-batched-extended"});
+        let baseline = RiverSolve::plan(&request.to_string(), layout::workers()).unwrap();
+        request["trainingSchedule"] = "wide-flop-seeded".into();
+        let plan = RiverSolve::plan(&request.to_string(), layout::workers()).unwrap();
+        assert_eq!(baseline.game_key, plan.game_key);
+        assert!(plan.estimated_peak_bytes > baseline.estimated_peak_bytes);
+        request["options"] = serde_json::json!({"targetPotFraction":0.005,"memoryBudgetBytes":plan.estimated_peak_bytes-1});
+        assert_eq!(
+            RiverSolve::from_json(&request.to_string())
+                .err()
+                .unwrap()
+                .code,
+            "memory-budget"
+        );
+        request["options"]["memoryBudgetBytes"] = plan.estimated_peak_bytes.into();
+        let solve = RiverSolve::from_json(&request.to_string()).unwrap();
+        assert_eq!(solve.schedule, TrainingSchedule::WideFlopSeeded);
+        assert_eq!(solve.iterations(), 0);
+        assert!(solve.average.iter().all(|&a| a == 0.));
+        assert_eq!(solve.regrets.len(), 2);
+        assert!(solve.regrets.iter().all(|&r| r > 0. && r.is_finite()));
+        let table = strengths(
+            &solve.boards,
+            &solve.hands,
+            &solve.context_kernel,
+            &[vec![1.], vec![1.]],
+        );
+        for (board, &id) in solve.boards.iter().zip(&solve.context_kernel) {
+            let mass = match board.len() {
+                3 => 990.,
+                4 => 44.,
+                5 => 1.,
+                _ => unreachable!(),
+            };
+            assert_eq!(table[id][0].mass, [mass]);
+            assert_eq!(table[id][1].mass, [mass]);
+            assert!((table[id][0].equity[0] + table[id][1].equity[0] - 1.).abs() < 1e-12);
+        }
+    }
+}

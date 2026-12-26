@@ -1,5 +1,5 @@
 import type { SolverPlan } from './backend';
-import type { PostflopGameSpec, RiverSnapshot } from './types';
+import type { PostflopGameSpec, RiverSnapshot, TrainingSchedule } from './types';
 
 /** A stopping tolerance, never a different betting tree or continuation model.
  * The core/audit default stays at 0.5%; only a new interactive study starts fast. */
@@ -91,9 +91,9 @@ export function useBatchedFlopSchedule(
 export function runoutChecks(
   plan: Pick<SolverPlan, 'maximumPrivateRows' | 'comboActionCellsUpperBound'>,
   targetPotFraction: number,
-  batched = false,
+  schedule?: TrainingSchedule,
 ) {
-  if (batched) return { first: 128, next: nextBatchedCheck };
+  if (schedule === 'wide-flop-seeded') return { first: 112, next: nextBatchedCheck };
   return plan.maximumPrivateRows > 32 && runoutSchedule(plan.maximumPrivateRows) !== null
     && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && targetPotFraction <= 0.005
     ? { first: 128, next: nextDenseCheck }

@@ -1,6 +1,6 @@
 import * as portable from './pkg/postflop_core.js';
 import { chooseSolverPlan, decodeSolverPlan } from './backend';
-import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases } from './types';
+import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases, TrainingSchedule } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 import { runoutChecks, runoutSchedule, shouldCheckPolicy, useBatchedFlopSchedule, useWideFlopSchedule } from './quality';
@@ -98,13 +98,13 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     // storage must never displace lanes or exclude a previously legal solve.
     // Preview and start perform exactly the same budget check.
     wideFlop = useWideFlopSchedule(request.game);
-    const encode = (trainingSchedule: string) =>
+    const encode = (trainingSchedule: TrainingSchedule) =>
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     let sessionInput = wideFlop ? encode('wide-flop') : encoded;
     const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
-    const batch = plan.maximumPrivateRows > 128 ? 'wide-flop-batched-extended' : 'wide-flop-batched';
-    const schedules = !runout ? [] : useBatchedFlopSchedule(request.game, plan, request.options.targetPotFraction)
-      ? [batch, runout] : [runout];
+    const schedules: TrainingSchedule[] = !runout ? []
+      : useBatchedFlopSchedule(request.game, plan, request.options.targetPotFraction)
+        ? ['wide-flop-seeded', runout] : [runout];
     for (const schedule of schedules) {
       const candidate = encode(schedule);
       const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
@@ -114,7 +114,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       if (tables.fits) {
         sessionInput = candidate;
         plan = tables;
-        checks = runoutChecks(plan, request.options.targetPotFraction, schedule === batch);
+        checks = runoutChecks(plan, request.options.targetPotFraction, schedule);
         nextCheck = checks.first;
         break;
       }
