@@ -2,6 +2,8 @@
 use super::{kernel::Hands, runout::Runouts, scratch, tree::Node, Discount, RiverSolve};
 use crate::{game::ValidatedGame, rules::Phase};
 
+mod packed;
+pub(super) use packed::PackedTables;
 mod final_pair;
 #[cfg(feature = "parallel")]
 mod flop_frontier;
@@ -43,10 +45,10 @@ pub(super) struct Training<'a> {
     pub regrets: &'a mut [f64],
     pub average: &'a mut [f64],
     pub base: usize,
-    // Both walks need the pre-discount regrets. Only the owner adds to
-    // average mass, so the batched path can finish it on the owner's walk.
+    // Dense schedules may discount both tables on the second walk.
+    // An owner-only discount leaves the opponent's rows read-only.
     pub discount: Option<Discount>,
-    pub early_average: Option<f64>,
+    pub owner_only: Option<Discount>,
 }
 impl Discount {
     pub(super) fn changes_regret(self) -> bool {
@@ -69,13 +71,7 @@ impl Discount {
 
 impl Training<'_> {
     fn own_discount(&self) -> Option<Discount> {
-        self.discount.or_else(|| {
-            self.early_average.map(|average| Discount {
-                positive: 1.0,
-                negative: 1.0,
-                average,
-            })
-        })
+        self.discount.or(self.owner_only)
     }
 
     fn opponent_discount(&self) -> Option<Discount> {
@@ -471,7 +467,7 @@ impl Training<'_> {
         let (game, nodes, hands, context_kernel) =
             (self.game, self.nodes, self.hands, self.context_kernel);
         let discount = self.discount;
-        let early_average = self.early_average;
+        let owner_only = self.owner_only;
         let runouts = self.runouts;
         let batch_hand_limit = self.batch_hand_limit;
         // A turn branch contains a whole river tree. Fixed lane partitions
@@ -521,7 +517,7 @@ impl Training<'_> {
                         average: a,
                         base,
                         discount,
-                        early_average,
+                        owner_only,
                     };
                     let depth = worker.frames.len() - tail_depth;
                     let own_scratch = &mut worker.own[..own.len()];

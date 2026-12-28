@@ -333,6 +333,27 @@ no average strategy mass. Every iteration still visits the full tree.
 The planner accounts for the larger of temporary initialization storage
 and the deferred average array. The earlier schedules still start at zero.
 
+The flop-only `"wide-flop-compact"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-compact-v1` and layout
+`shared-betting-geometry-distinct-history-i16-u16-v1`. It keeps the
+showdown-based seed and weighted action updates. Signed linear i16
+regrets and square-root u16 average masses have independent f64 scales
+per public decision. Positive average masses get at least code one.
+Normalize the squared codes in f64 for the policy, using uniform play
+on empty rows. The row scale cancels. This same distribution feeds the
+strategy key, two best responses, profile values, dumps and views.
+
+Each player's walk discounts and packs its own rows once. Positive
+regrets share a multiplier before rounding, so the second walk can
+normalize the stored positive regrets directly. Rounding can change the
+training trajectory and the resulting strategy. Earlier schedules retain
+their discount order and replay identities. Each lane stages a bounded
+river subtree or a single decision. Chance jobs own disjoint slices and
+reduce in card order. The full-width river index supports up to 1,176
+rows per seat. Training can reuse integer all-in counts across histories
+with the same board, keeping ties separately when needed for odd chips.
+Qualification still traverses the full legal card tree in f64.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -346,12 +367,12 @@ Other shapes retain the general kernels. The cutoff for a compiled index
 uses a fixed 96-byte header allowance on this schedule. The plan reserves
 32 additional bytes per seat and unordered river board so that 32-bit and
 64-bit pointers select the same training arithmetic. The f32 approximation
-can still perturb low-reach values. This version still visits every
-legal card and action and stores f64 regrets and averages. Both best responses,
-profile values, navigation and strategy normalization use the frozen f64
-average. The training estimate never participates in the stopping test.
+can still perturb low-reach values. The three dense batched schedules
+store f64 regrets and averages. Every schedule evaluates the complete
+frozen strategy in f64. The training estimate never participates in the
+stopping test.
 
-All three batched schedules finish discounting each player's average on that
+The three dense batched schedules finish discounting each player's average on that
 player's own walk. Regrets are discounted on the second walk after their
 last read. Zero-reach skips apply both rules. Where two or three flop
 histories lead to turn decisions, a threaded solve can dispatch those
@@ -361,7 +382,7 @@ cards in each history. More histories fall back before changing any rows.
 At most 147 jobs with up to 256 hands use the 512 KiB successor-capture
 allowance after the prior views have been cleared.
 
-All three batched schedules use a parallel reduction for the frozen strategy key.
+All four batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
 node and cell boundaries, and normalized f64 probabilities in canonical
 order. The outer SHA-256 includes the game, algorithm and iteration header,
@@ -375,9 +396,15 @@ The browser selects weighted training for all-in-enabled flops with at
 least 16 live combos per side and both stacks at least ten times the
 current pot. Using the larger live range, it tries `"wide-flop-runout"`
 through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
-129–256. Above 256, or if the projected
-tables do not fit at the original lane count, it keeps `"wide-flop"`.
+129–256. A miss at the original lane count keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
+
+Above 256 hands in the larger range, the browser tries compact training
+for the same Standard tree conditions as seeded training below, with
+at least 64 live hands on **each** side. It tries the eligible threaded
+lane counts in descending order even when serial f64 exceeds the budget.
+If none fits, the original `"wide-flop"` budget checks still apply.
+Compact and seeded solves use the same checkpoint rule.
 
 Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten
@@ -422,13 +449,15 @@ river orders ending on the same board set. Geometry's dummy board is used only
 to build legal betting shapes; values and served states use actual board contexts.
 Shared exact private support and session-local board-set strength/blocker kernels
 remove redundant storage/evaluation without changing the game. No suit symmetry,
-hand bucketing, f64 quantization or policy-state merging is applied.
+hand bucketing or policy-state merging is applied. The compact layout
+uses the same histories and geometry with the packed cells described above.
 
 Implementation-specific `postflop_solver_plan(json, 0|4|8|10)` preflight includes
 all retained root rows across ordered arrivals (including subsequently blocked
 rows), exact node capacity, shared geometry,
 public metadata, exact board kernels and scratch before allocating strategy
-arrays. It never treats M1's proposed f32 census as the implemented f64 layout.
+arrays. Compact preflight also counts scales, per-lane staging, full-width
+indexes, all-in counts and the larger of seed and solve storage.
 Optional bounded chance-branch execution shares immutable data and splits only
 disjoint policy slices; original child-order summation preserves exact keys and
 response results. Extra per-lane scratch is included in the chosen plan. Browser

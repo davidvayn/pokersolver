@@ -1,7 +1,10 @@
 //! Four f32 terminal reaches and the f64 check share one rank and blocker pass.
 //! This is a training kernel. Frozen policy qualification still uses f64.
-use super::super::{RiverBatch, MAX_BATCH_HANDS};
-use super::{Hands, IndexPlan, Indexed, Plan, Row, Scratch, Slot, Sum, Tie, MAX_HANDS, MAX_SLOTS};
+use super::super::{RiverBatch, MAX_FULL_BATCH_HANDS};
+use super::{
+    Buffers, FullScratch, Hands, IndexPlan, Indexed, LegacyScratch, Plan, Row, Slot, Sum, Tie,
+    FULL_WORDS, MAX_HANDS,
+};
 use std::cell::{OnceCell, RefCell};
 
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
@@ -86,31 +89,24 @@ mod vector {
 
 use vector::{add, bits, le, max, mul, pack, splat, sub, unpack, Four, ZERO};
 
-struct BatchScratch {
-    slots: [Four; MAX_SLOTS],
-    prefix: [Four; MAX_HANDS + 1],
-}
+const WORDS: usize = MAX_HANDS.div_ceil(64);
 
 pub(in crate::river) fn batch_scratch_bytes(workers: usize) -> u64 {
-    (workers.max(1) * size_of::<BatchScratch>()) as u64
+    (workers.max(1) * size_of::<LegacyScratch<Four>>()) as u64
 }
 
 thread_local! {
-    static SCRATCH: RefCell<BatchScratch> = const {
-        RefCell::new(BatchScratch {
-            slots: [ZERO; MAX_SLOTS],
-            prefix: [ZERO; MAX_HANDS + 1],
-        })
-    };
+    static SCRATCH: RefCell<LegacyScratch<Four>> = const { RefCell::new(LegacyScratch::new(ZERO)) };
+    static FULL_SCRATCH: RefCell<FullScratch<Four>> = RefCell::new(FullScratch::new(ZERO));
 }
 
-struct Showdown {
+struct Showdown<const W: usize> {
     total: Four,
     small: Four,
     active: u32,
     fold_live: [bool; 2],
-    showdown_support: [OnceCell<LiveCombos>; 4],
-    fold_support: [OnceCell<LiveCombos>; 2],
+    showdown_support: [OnceCell<LiveCombos<W>>; 4],
+    fold_support: [OnceCell<LiveCombos<W>>; 2],
     loss: Four,
     win: Four,
     tie: Four,
@@ -128,7 +124,7 @@ struct Check {
 impl Indexed {
     pub(in crate::river) fn batch(&self, hands: &Hands, mut batch: RiverBatch<'_>) {
         let width = hands.combos[1 - batch.player].len();
-        debug_assert!(hands.supports_batched_river(batch.player, MAX_BATCH_HANDS));
+        debug_assert!(hands.supports_batched_river(batch.player, MAX_FULL_BATCH_HANDS));
         debug_assert!(batch
             .reaches
             .iter()
@@ -175,84 +171,104 @@ impl Indexed {
                 tie: tied - loss,
             })
         };
-        SCRATCH.with_borrow_mut(|scratch| {
-            super::SCRATCH.with_borrow_mut(|exact| {
-                let [a, b, c, d] = batch.reaches.map(|r| &r[..width]);
-                let mut total = ZERO;
-                for ((((cell, &a), &b), &c), &d) in scratch.slots[1..=width]
-                    .iter_mut()
-                    .zip(a)
-                    .zip(b)
-                    .zip(c)
-                    .zip(d)
-                {
-                    // The chance parent has already masked all five reaches.
-                    let next = pack(a as f32, b as f32, c as f32, d as f32);
-                    *cell = next;
-                    total = add(total, next);
-                }
-                let mut active = 0b1111;
-                for (lane, sum) in unpack(total).into_iter().enumerate() {
-                    if sum == 0.0 && batch.reaches[lane].iter().all(|&w| w == 0.0) {
-                        active &= !(1 << lane);
-                    }
-                }
-                let loss = batch.showdown.map(|pay| pay[0] as f32);
-                let win = batch.showdown.map(|pay| (pay[2] - pay[0]) as f32);
-                let tie = batch.showdown.map(|pay| (pay[1] - pay[0]) as f32);
-                let pack = |[a, b, c, d]: [f32; 4]| pack(a, b, c, d);
-                let inputs = Showdown {
-                    total,
-                    small: mul(total, splat(1e-4)),
-                    active,
-                    fold_live: batch
-                        .fold_reaches
-                        .map(|reach| reach.iter().any(|&w| w != 0.0)),
-                    showdown_support: std::array::from_fn(|_| OnceCell::new()),
-                    fold_support: std::array::from_fn(|_| OnceCell::new()),
-                    loss: pack(loss),
-                    win: pack(win),
-                    tie: pack(tie),
-                };
-                match &self.plan {
-                    IndexPlan::Compact(plan) => {
-                        plan.batch(hands, &mut batch, &inputs, scratch, check, exact)
-                    }
-                    IndexPlan::Wide(plan) => {
-                        plan.batch(hands, &mut batch, &inputs, scratch, check, exact)
-                    }
-                }
-            })
-        });
+        if let IndexPlan::Full(full) = &self.plan {
+            FULL_SCRATCH.with_borrow_mut(|scratch| {
+                super::FULL_SCRATCH.with_borrow_mut(|exact| {
+                    full.plan.batch::<_, _, FULL_WORDS>(
+                        hands,
+                        &mut batch,
+                        scratch.buffers(),
+                        check,
+                        exact.buffers(),
+                    );
+                });
+            });
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| {
+                super::SCRATCH.with_borrow_mut(|exact| match &self.plan {
+                    IndexPlan::Compact(plan) => plan.batch::<_, _, WORDS>(
+                        hands,
+                        &mut batch,
+                        scratch.buffers(),
+                        check,
+                        exact.buffers(),
+                    ),
+                    IndexPlan::Wide(plan) => plan.batch::<_, _, WORDS>(
+                        hands,
+                        &mut batch,
+                        scratch.buffers(),
+                        check,
+                        exact.buffers(),
+                    ),
+                    IndexPlan::Full(_) => unreachable!(),
+                });
+            });
+        }
         if check.is_some() && batch.check_mass.iter().all(|&m| m == 0.0) {
             batch.check_value.fill(0.0);
         }
     }
 }
 
-impl<I: Slot> Plan<I> {
-    fn batch(
+impl<I: Slot, H: Slot> Plan<I, H> {
+    fn batch<const S: usize, const P: usize, const W: usize>(
         &self,
         hands: &Hands,
         args: &mut RiverBatch<'_>,
-        inputs: &Showdown,
-        scratch: &mut BatchScratch,
+        scratch: Buffers<'_, Four, S, P>,
         check: Option<Check>,
-        exact: &mut Scratch,
+        exact: Buffers<'_, f64, S, P>,
     ) {
         let q = 1 - args.player;
         let width = hands.combos[q].len();
         let start = width + 1;
+        let [a, b, c, d] = args.reaches.map(|r| &r[..width]);
+        let mut total = ZERO;
+        for ((((cell, &a), &b), &c), &d) in scratch.slots[1..=width]
+            .iter_mut()
+            .zip(a)
+            .zip(b)
+            .zip(c)
+            .zip(d)
+        {
+            // The chance parent has already masked all five reaches.
+            let next = pack(a as f32, b as f32, c as f32, d as f32);
+            *cell = next;
+            total = add(total, next);
+        }
+        let mut active = 0b1111;
+        for (lane, sum) in unpack(total).into_iter().enumerate() {
+            if sum == 0.0 && args.reaches[lane].iter().all(|&w| w == 0.0) {
+                active &= !(1 << lane);
+            }
+        }
+        let loss = args.showdown.map(|pay| pay[0] as f32);
+        let win = args.showdown.map(|pay| (pay[2] - pay[0]) as f32);
+        let tie = args.showdown.map(|pay| (pay[1] - pay[0]) as f32);
+        let pack = |[a, b, c, d]: [f32; 4]| pack(a, b, c, d);
+        let inputs = Showdown::<W> {
+            total,
+            small: mul(total, splat(1e-4)),
+            active,
+            fold_live: args
+                .fold_reaches
+                .map(|reach| reach.iter().any(|&w| w != 0.0)),
+            showdown_support: std::array::from_fn(|_| OnceCell::new()),
+            fold_support: std::array::from_fn(|_| OnceCell::new()),
+            loss: pack(loss),
+            win: pack(win),
+            tie: pack(tie),
+        };
         if check.is_some() {
             // Preserve the canonical order of the two independent sums.
             // Sharing the indices requires no new per-board or lane storage.
             exact.slots[1..start].copy_from_slice(args.check_reach);
-            assert!(start + self.sums.len() <= MAX_SLOTS);
+            assert!(start + self.sums.len() <= S);
             for (k, sum) in self.sums.iter().enumerate() {
                 let Sum { left, right } = *sum;
-                let right = usize::from(right) + 1;
-                exact.slots[start + k] = left.read(&exact.slots) + exact.slots[right];
-                scratch.slots[start + k] = add(left.read(&scratch.slots), scratch.slots[right]);
+                let right = right.into() + 1;
+                exact.slots[start + k] = left.read(exact.slots) + exact.slots[right];
+                scratch.slots[start + k] = add(left.read(scratch.slots), scratch.slots[right]);
             }
             let mut prefix = ZERO;
             let mut check_prefix = 0.0;
@@ -268,7 +284,7 @@ impl<I: Slot> Plan<I> {
                 *check_cell = check_prefix;
             }
         } else {
-            Self::add_sums(&mut scratch.slots, start, &self.sums, |a, b| add(a, b));
+            Self::add_sums(scratch.slots, start, &self.sums, |a, b| add(a, b));
             let mut prefix = ZERO;
             for (cell, hand) in scratch.prefix[1..].iter_mut().zip(&hands.sorted[q]) {
                 prefix = add(prefix, scratch.slots[hand.id() + 1]);
@@ -280,27 +296,48 @@ impl<I: Slot> Plan<I> {
         let with_ties = tied.iter().zip(self.ties.iter().map(Some));
         let without_ties = without_ties.iter().map(|row| (row, None));
         if args.root_is_ours {
-            Self::batch_rows::<true>(without_ties, hands, args, inputs, scratch, check, exact);
-            Self::batch_rows::<true>(with_ties, hands, args, inputs, scratch, check, exact);
+            Self::batch_rows::<true, S, P, W>(
+                without_ties,
+                hands,
+                args,
+                &inputs,
+                &scratch,
+                check,
+                &exact,
+            );
+            Self::batch_rows::<true, S, P, W>(
+                with_ties, hands, args, &inputs, &scratch, check, &exact,
+            );
         } else {
-            Self::batch_rows::<false>(without_ties, hands, args, inputs, scratch, check, exact);
-            Self::batch_rows::<false>(with_ties, hands, args, inputs, scratch, check, exact);
+            Self::batch_rows::<false, S, P, W>(
+                without_ties,
+                hands,
+                args,
+                &inputs,
+                &scratch,
+                check,
+                &exact,
+            );
+            Self::batch_rows::<false, S, P, W>(
+                with_ties, hands, args, &inputs, &scratch, check, &exact,
+            );
         }
     }
 
     #[inline(always)]
-    fn batch_rows<'a, const PARTITIONED: bool>(
-        rows: impl Iterator<Item = (&'a Row<I>, Option<&'a Tie<I>>)>,
+    fn batch_rows<'a, const PARTITIONED: bool, const S: usize, const P: usize, const W: usize>(
+        rows: impl Iterator<Item = (&'a Row<I, H>, Option<&'a Tie<I>>)>,
         hands: &Hands,
         args: &mut RiverBatch<'_>,
-        inputs: &Showdown,
-        scratch: &BatchScratch,
+        inputs: &Showdown<W>,
+        scratch: &Buffers<'_, Four, S, P>,
         check: Option<Check>,
-        exact: &Scratch,
+        exact: &Buffers<'_, f64, S, P>,
     ) where
         I: 'a,
+        H: 'a,
     {
-        let slots = &scratch.slots;
+        let slots = &*scratch.slots;
         let [first_response, second_response, first_wager, second_wager] = &mut args.values;
         let [first_mass, second_mass] = &mut args.response_mass;
         // A single common width lets the compiler share the bounds check
@@ -314,7 +351,7 @@ impl<I: Slot> Plan<I> {
         assert_eq!(width, args.check_mass.len());
         assert_eq!(width, args.check_value.len());
         for (row, tie) in rows {
-            let i = row.own as usize;
+            let i = row.own.into();
             assert!(i < width);
             let same = row.same.read(slots);
             let mass = remove(inputs.total, row.all, same, slots);
@@ -396,18 +433,18 @@ impl<I: Slot> Plan<I> {
 
 impl Check {
     #[inline(always)]
-    fn row<I: Slot>(
+    fn row<I: Slot, H: Slot, const S: usize, const P: usize>(
         self,
         hands: &Hands,
         player: usize,
         reach: &[f64],
         pay: [f64; 3],
-        row: &Row<I>,
+        row: &Row<I, H>,
         tie: Option<&Tie<I>>,
-        exact: &Scratch,
+        exact: &Buffers<'_, f64, S, P>,
     ) -> (f64, f64) {
-        let i = row.own as usize;
-        let slots = &exact.slots;
+        let i = row.own.into();
+        let slots = &*exact.slots;
         let remove = |mass: f64, [a, b]: [I; 2], same: f64| {
             (mass - a.read(slots) - b.read(slots) + same).max(0.0)
         };
@@ -429,7 +466,12 @@ impl Check {
 }
 
 #[inline(always)]
-fn remove<I: Slot>(total: Four, [a, b]: [I; 2], same: Four, slots: &[Four; MAX_SLOTS]) -> Four {
+fn remove<I: Slot, const S: usize>(
+    total: Four,
+    [a, b]: [I; 2],
+    same: Four,
+    slots: &[Four; S],
+) -> Four {
     max(
         add(sub(sub(total, a.read(slots)), b.read(slots)), same),
         ZERO,
@@ -438,13 +480,12 @@ fn remove<I: Slot>(total: Four, [a, b]: [I; 2], same: Four, slots: &[Four; MAX_S
 
 // Lazy, in canonical range order. A sparse all-in range costs only one
 // lookup per live opponent after the first near-cancellation in that lane.
-const WORDS: usize = MAX_BATCH_HANDS.div_ceil(64);
-struct LiveCombos([u64; WORDS]);
+struct LiveCombos<const W: usize>([u64; W]);
 
-impl LiveCombos {
+impl<const W: usize> LiveCombos<W> {
     fn collect(reach: &[f64]) -> Self {
-        debug_assert!(reach.len() <= MAX_BATCH_HANDS);
-        let mut words = [0; WORDS];
+        debug_assert!(reach.len() <= 64 * W);
+        let mut words = [0; W];
         for (word, weights) in words.iter_mut().zip(reach.chunks(64)) {
             for (j, &w) in weights.iter().enumerate() {
                 *word |= u64::from(w != 0.0) << j;
@@ -481,12 +522,12 @@ impl LiveCombos {
 }
 
 #[cold]
-fn correct_showdowns(
+fn correct_showdowns<const W: usize>(
     hands: &Hands,
     player: usize,
     reaches: [&[f64]; 4],
     showdown: [[f64; 3]; 4],
-    support: &[OnceCell<LiveCombos>; 4],
+    support: &[OnceCell<LiveCombos<W>>; 4],
     hand: usize,
     rare: u32,
     masses: &mut [f64; 4],
@@ -514,7 +555,7 @@ fn correct_showdowns(
 }
 
 #[inline(always)]
-fn wager_fold_mass(
+fn wager_fold_mass<const W: usize>(
     hands: &Hands,
     player: usize,
     hand: usize,
@@ -522,7 +563,7 @@ fn wager_fold_mass(
     call: f64,
     fold: &[f64],
     live: bool,
-    support: &OnceCell<LiveCombos>,
+    support: &OnceCell<LiveCombos<W>>,
 ) -> f64 {
     if !live {
         return 0.0;
@@ -539,12 +580,12 @@ fn wager_fold_mass(
 }
 
 #[cold]
-fn direct_fold_mass(
+fn direct_fold_mass<const W: usize>(
     hands: &Hands,
     player: usize,
     hand: usize,
     fold: &[f64],
-    support: &OnceCell<LiveCombos>,
+    support: &OnceCell<LiveCombos<W>>,
 ) -> f64 {
     let mut mass = 0.0;
     support
@@ -563,9 +604,18 @@ mod tests {
         assert_five_terminal_reaches(256, 255);
     }
 
+    #[test]
+    fn wide_terminal_reaches_match_values_and_compatible_masses() {
+        assert_five_terminal_reaches(768, 512);
+        assert_five_terminal_reaches(MAX_FULL_BATCH_HANDS, MAX_FULL_BATCH_HANDS);
+    }
+
     fn assert_five_terminal_reaches(first_width: usize, second_width: usize) {
         let mut support = bench::support(first_width, second_width);
-        std::sync::Arc::get_mut(&mut support).unwrap().batched = true;
+        let options = std::sync::Arc::get_mut(&mut support).unwrap();
+        let full = first_width.max(second_width) > MAX_HANDS;
+        options.batched = true;
+        options.full_index = full;
         let hands = Hands::new(support, &[48, 37, 22, 3, 15]);
         let showdown = [
             [-4.0, 1.5, 7.0],
@@ -575,7 +625,11 @@ mod tests {
         ];
         let fold_pay = [4.0, 6.0];
         let legacy_limit = TrainingSchedule::WideFlopBatched.batch_hand_limit();
-        let extended_limit = TrainingSchedule::WideFlopBatchedExtended.batch_hand_limit();
+        let extended_limit = if full {
+            MAX_FULL_BATCH_HANDS
+        } else {
+            TrainingSchedule::WideFlopBatchedExtended.batch_hand_limit()
+        };
         for p in 0..2 {
             let q = 1 - p;
             let width = hands.combos[p].len();
@@ -608,7 +662,7 @@ mod tests {
                 .expect("fixture includes a private blocker and compatible alternative");
             if other > 192 {
                 assert!(
-                    tiny_live >= 192,
+                    tiny_live / 64 == (other - 1) / 64,
                     "the wide fallback must visit its final mask word"
                 );
             }
@@ -729,6 +783,14 @@ mod tests {
                             "case={case}, seat={p}, root_is_ours={root_is_ours}"
                         );
                     }
+                    if full {
+                        let scale = check.iter().sum::<f64>();
+                        for i in 0..width {
+                            let (mass, value) = direct(i, &check, check_showdown);
+                            assert!((check_mass[i] - mass).abs() <= 2e-12 * scale);
+                            assert!((check_value[i] - value).abs() <= 2e-12 * scale);
+                        }
+                    }
                     for lane in 0..4 {
                         let mass_scale = reaches[lane].iter().sum::<f64>();
                         let payoff_scale =
@@ -759,7 +821,7 @@ mod tests {
                     }
                     let close_parent = direct(blocked_own, &parent, [0.0; 3]).0;
                     assert_eq!(
-                        wager_fold_mass(
+                        wager_fold_mass::<FULL_WORDS>(
                             &hands,
                             p,
                             blocked_own,

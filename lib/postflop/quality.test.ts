@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useBatchedFlopSchedule, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useBatchedFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 import type { PostflopGameSpec } from './types';
@@ -105,8 +105,33 @@ describe('interactive solve quality', () => {
     expect(check(64, 0.01)).toEqual(regular);
     expect(check(64, 0.02)).toEqual(regular);
   });
-  it('starts seeded checks early and bounds the next check after a miss', () => {
-    const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, 'wide-flop-seeded');
+  it('admits Standard compact flops from 257 through 1176 live hands with at least 64 per player', () => {
+    const game = benchmarkGame('flop-stress-deep-full');
+    game.betting.maxRaises = 0;
+    const [bets] = game.betting.streets[2].bets;
+    game.betting.streets[2].bets = [[bets[0]], [bets[0]]];
+    const select = (first: number, second: number, target = 0.005, cells = 10_000_000) => {
+      const ranges = [game.ranges[0].slice(0, first), game.ranges[1].slice(0, second)] as PostflopGameSpec['ranges'];
+      // Neither a zero-weight hand nor a hand containing 2c can make up 64 live rows.
+      if (second === 63) ranges[1].push({ ...game.ranges[1].at(-1)!, weight: 0 }, { comboKey: 0, weight: 1 });
+      return useCompactFlopSchedule({ ...game, ranges }, {
+        maximumPrivateRows: Math.max(first, second), comboActionCellsUpperBound: cells,
+      }, target);
+    };
+    expect(select(256, 64)).toBe(false);
+    expect(select(257, 64)).toBe(true);
+    expect(select(64, 257)).toBe(true);
+    expect(select(512, 512)).toBe(true);
+    expect(select(768, 768)).toBe(true);
+    expect(select(1176, 1176)).toBe(true);
+    expect(select(1177, 1176)).toBe(false);
+    expect(select(1176, 63)).toBe(false);
+    expect(select(63, 1176)).toBe(false);
+    expect(select(1176, 1176, 0.001)).toBe(false);
+    expect(select(1176, 1176, 0.005, 9_999_999)).toBe(false);
+  });
+  it.each(['wide-flop-seeded', 'wide-flop-compact'] as const)('starts %s checks early and bounds the next check after a miss', schedule => {
+    const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, schedule);
     const next = (at: number, nashConvBb: number) => checks.next(at, { nashConvBb, requestedTargetBb: 0.01 });
     expect(checks.first).toBe(112);
     expect(next(112, 0.01001)).toBe(116);

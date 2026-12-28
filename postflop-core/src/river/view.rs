@@ -86,7 +86,7 @@ impl RiverSolve {
                 .position(|a| a.id == *action)
                 .ok_or_else(|| invalid("action", "action path is not in this frozen game"))?;
             let p = n.state.to_act.unwrap() as usize;
-            let policy = self.average_policy(n);
+            let policy = self.average_policy(id);
             for (h, w) in reach[p].iter_mut().enumerate() {
                 *w *= policy[h * n.actions.len() + a];
             }
@@ -100,7 +100,7 @@ impl RiverSolve {
         let mut terminal = None;
         if let Some(p) = n.state.to_act {
             let p = p as usize;
-            let policy = self.average_policy(n);
+            let policy = self.average_policy(id);
             let masses = kernel.masses(p, &reach[1 - p]);
             // Qualification captured profile numerators at these exact
             // ordered nodes. The view still computes its own posterior masses

@@ -17,9 +17,9 @@ starts at **2% of starting pot**, Balanced at 1%, and Standard retains 0.5%.
 The core/audit default and frozen benchmark stay at 0.5%; historical gates are
 not relaxed or relabeled. Every served result still passes its displayed target
 using full profile/best-response evaluation of its actual frozen f64 policy.
-Changing a tolerance changes stopping time, not ranges, cards, actions or rules.
-It cannot make an oversized tree fit in memory. No ten-second guarantee follows
-from this setting.
+The tolerance can change the training schedule, memory layout and stopping time.
+Ranges, cards, actions and rules stay fixed. Every selected layout must fit
+the explicit budget. No tolerance guarantees a ten-second solve.
 The [2026-12-08 timing receipt](../../data/postflop/interactive-speed-2026-12-08.json)
 records the measured trade-off and retains all 24 input cases, including refusals
 and the remaining slow monotone turn.
@@ -48,6 +48,18 @@ best responses in f64 and [combines terminal river fold and call
 calculations](dcfr-river-checks-2026-12-22.md). Both earlier batched
 schedules remain available for explicit replay with their original caps.
 A new solve can return different frequencies at the same quality target.
+
+For Standard flops with more than 256 live combinations on either side,
+the worker also tries [compact DCFR](dcfr-compact-2026-12-27.md). This
+requires threads, at least 64 live combinations per player, stacks at
+least ten times the pot, ten million projected cells, all-ins enabled,
+no raises and one ordinary river bet per player. The worker checks the
+compact layout against the selected budget even when the dense layout
+would exceed it. Training keeps 16-bit regrets and average masses with
+separate scales. Full f64 qualification, hashing and navigation read the
+same normalized strategy. On the measured 100 BB tree, selecting 2 GiB
+allows every legal flop combination for both players. Larger betting
+trees can still exceed the budget.
 
 The [deep-turn river-size study](river-sizes-2026-12-14.md) found that no
 single added river wager consistently met both omitted-action screens across

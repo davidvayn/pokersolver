@@ -1,3 +1,6 @@
+import { runoutSchedule, useBatchedFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import type { PostflopGameSpec, RiverOptions, TrainingSchedule } from './types';
+
 /** Execution changes only: every backend solves the same exact f64 game. */
 export type ComputeLanes = 0 | 4 | 8 | 10;
 export interface SolverPlan {
@@ -45,9 +48,22 @@ export function chooseSolverPlan(
   hardwareConcurrency: number,
 ): SolverPlan {
   const serial = planner(0);
-  if (!serial.fits || boardCards === 5 || !sharedMemory
-    || !Number.isSafeInteger(hardwareConcurrency) || hardwareConcurrency < 4
-    || serial.maximumPrivateRows < 8 || serial.comboActionCellsUpperBound < 100_000) return serial;
+  if (!serial.fits) return serial;
+  for (const count of threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency)) {
+    const plan = checkedPlan(serial, planner(count));
+    if (plan.fits) return plan;
+  }
+  return serial;
+}
+
+function threadedLanes(
+  serial: SolverPlan,
+  boardCards: number,
+  sharedMemory: boolean,
+  hardwareConcurrency: number,
+): ComputeLanes[] {
+  if (boardCards === 5 || !sharedMemory || !Number.isSafeInteger(hardwareConcurrency) || hardwareConcurrency < 4
+    || serial.maximumPrivateRows < 8 || serial.comboActionCellsUpperBound < 100_000) return [];
   // A flop traverses both turn and river arrivals on every update.
   // Enough disjoint chance work is available at smaller widths than on turns.
   const eightLaneCells = boardCards === 3 ? 2_000_000 : 5_000_000;
@@ -55,12 +71,57 @@ export function chooseSolverPlan(
   if (boardCards === 3 && hardwareConcurrency >= 10 && serial.comboActionCellsUpperBound >= 4_000_000) {
     lanes.unshift(10);
   }
-  for (const count of lanes) {
-    const plan = planner(count);
-    if (plan.gameKey !== serial.gameKey || plan.memoryBudgetBytes !== serial.memoryBudgetBytes) {
-      throw new Error('Solving-layout preflight changed game or budget');
-    }
-    if (plan.fits) return plan;
+  return lanes;
+}
+
+function checkedPlan(reference: SolverPlan, candidate: SolverPlan): SolverPlan {
+  if (candidate.gameKey !== reference.gameKey || candidate.memoryBudgetBytes !== reference.memoryBudgetBytes) {
+    throw new Error('Solving-layout preflight changed game or budget');
   }
-  return serial;
+  return candidate;
+}
+
+/** Preview and start use the same layout and never change the game's budget. */
+export function chooseWorkerPlan(
+  planner: (lanes: ComputeLanes, schedule?: TrainingSchedule) => SolverPlan,
+  game: PostflopGameSpec,
+  options: RiverOptions,
+  sharedMemory: boolean,
+  hardwareConcurrency: number,
+): { plan: SolverPlan; schedule?: TrainingSchedule } {
+  const serial = planner(0);
+  if (serial.memoryBudgetBytes !== options.memoryBudgetBytes) {
+    throw new Error('Solving-layout preflight changed the requested budget');
+  }
+  const boardCards = game.board.length;
+  const { targetPotFraction } = options;
+  let compactRefusal: SolverPlan | undefined;
+  if (useCompactFlopSchedule(game, serial, targetPotFraction)) {
+    // Compact tables can fit within a budget that rules out serial f64.
+    const schedule = 'wide-flop-compact';
+    for (const lanes of threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency)) {
+      const plan = checkedPlan(serial, planner(lanes, schedule));
+      if (plan.fits) return { plan, schedule };
+      if (!compactRefusal || plan.estimatedPeakBytes < compactRefusal.estimatedPeakBytes) {
+        compactRefusal = plan;
+      }
+    }
+  }
+
+  const plan = chooseSolverPlan(lanes => lanes === 0 ? serial : planner(lanes), boardCards, sharedMemory, hardwareConcurrency);
+  if (!plan.fits && compactRefusal && compactRefusal.estimatedPeakBytes < plan.estimatedPeakBytes) {
+    return { plan: compactRefusal, schedule: 'wide-flop-compact' };
+  }
+  const wideFlop = useWideFlopSchedule(game);
+  const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
+  if (runout) {
+    // Keep older schedules at the lane count selected for their f64 tables.
+    const schedules: TrainingSchedule[] = useBatchedFlopSchedule(game, plan, targetPotFraction)
+      ? ['wide-flop-seeded', runout] : [runout];
+    for (const schedule of schedules) {
+      const tables = checkedPlan(plan, planner(plan.workerThreads, schedule));
+      if (tables.fits) return { plan: tables, schedule };
+    }
+  }
+  return { plan, schedule: wideFlop ? 'wide-flop' : undefined };
 }

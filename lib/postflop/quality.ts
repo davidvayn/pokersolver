@@ -66,12 +66,12 @@ export function runoutSchedule(width: number) {
   return null;
 }
 
-export function useBatchedFlopSchedule(
+function eligibleBatchedFlop(
   game: PostflopGameSpec,
-  plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'workerThreads'>,
+  comboActionCellsUpperBound: number,
   targetPotFraction: number,
 ): boolean {
-  return plan.workerThreads > 0 && targetPotFraction === 0.005 && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS
+  return targetPotFraction === 0.005 && comboActionCellsUpperBound >= LARGE_FLOP_CELLS
     && game.betting.maxRaises === 0 && game.betting.streets[2].bets.every(sizes => {
       if (sizes.length !== 1) return false;
       // Exclude fixed sizes that can never be distinct from the shove.
@@ -79,11 +79,29 @@ export function useBatchedFlopSchedule(
       const [size] = sizes;
       return size.kind === 'pot' || (size.chips >= game.betting.minBet && size.chips < Math.min(...game.stacks));
     })
-    && useWideFlopSchedule(game)
+    && useWideFlopSchedule(game);
+}
+
+export function useBatchedFlopSchedule(
+  game: PostflopGameSpec,
+  plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'workerThreads'>,
+  targetPotFraction: number,
+): boolean {
+  return plan.workerThreads > 0 && eligibleBatchedFlop(game, plan.comboActionCellsUpperBound, targetPotFraction)
     && game.ranges.every(range => {
       const count = liveCombos(game, range, 257);
       return count >= 64 && count <= 256;
     });
+}
+
+export function useCompactFlopSchedule(
+  game: PostflopGameSpec,
+  plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'maximumPrivateRows'>,
+  targetPotFraction: number,
+): boolean {
+  return plan.maximumPrivateRows > 256 && plan.maximumPrivateRows <= 1176
+    && eligibleBatchedFlop(game, plan.comboActionCellsUpperBound, targetPotFraction)
+    && game.ranges.every(range => liveCombos(game, range, 64) >= 64);
 }
 
 // Call only after the all-in tables fit at the chosen lane count. Keep
@@ -93,7 +111,9 @@ export function runoutChecks(
   targetPotFraction: number,
   schedule?: TrainingSchedule,
 ) {
-  if (schedule === 'wide-flop-seeded') return { first: 112, next: nextBatchedCheck };
+  if (schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact') {
+    return { first: 112, next: nextBatchedCheck };
+  }
   return plan.maximumPrivateRows > 32 && runoutSchedule(plan.maximumPrivateRows) !== null
     && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && targetPotFraction <= 0.005
     ? { first: 128, next: nextDenseCheck }

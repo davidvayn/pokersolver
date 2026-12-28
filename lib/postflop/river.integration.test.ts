@@ -7,6 +7,7 @@ import { benchmarkGame } from './fixtures';
 import reference from '@/data/postflop/reference-v1.json';
 import turnRecord from '@/data/postflop/turn-m3-validation.json';
 import { evaluate } from '@/lib/evaluator';
+import { decodeSolverPlan } from './backend';
 import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView, TrainingSchedule } from './types';
 
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
@@ -112,11 +113,36 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       expect(JSON.parse(session.check())).toEqual(result.snapshot);
     } finally { session.free(); }
   });
+  it('replays compact training in scalar WASM past the old 256-hand cap', () => {
+    const game = benchmarkGame('flop-stress-deep-full');
+    game.ranges = [game.ranges[0].slice(0, 257), game.ranges[1].slice(-64)];
+    game.betting.maxRaises = 0;
+    game.betting.streets[0].bets = [[], []];
+    game.betting.streets[1].bets = [[], []];
+    const bet = { kind: 'to', chips: 1_000 } as const;
+    game.betting.streets[2].bets = [[bet], [bet]];
+    const trainingSchedule = 'wide-flop-compact';
+    const encoded = JSON.stringify({ game, trainingSchedule });
+    const plan = decodeSolverPlan(wasm.postflop_solver_plan(encoded, 0), 0);
+    expect(plan.maximumPrivateRows).toBe(257);
+    expect(plan.fits).toBe(true);
+    const result = native(game, 4, false, trainingSchedule);
+    const session = new wasm.RiverSession(encoded);
+    try {
+      session.step(1);
+      session.step(3);
+      const snapshot: RiverSnapshot = JSON.parse(session.check());
+      expect(snapshot).toEqual(result.snapshot);
+      expect(snapshot.estimatedPeakBytes).toBe(plan.estimatedPeakBytes);
+      expect(snapshot.quality.requestedPotFraction).toBe(0.005);
+    } finally { session.free(); }
+  });
   it.each([
     ['wide-flop', 'exact-flop-turn-river-weighted-dcfr-f64-v1'],
     ['wide-flop-batched', 'exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1'],
     ['wide-flop-batched-extended', 'exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1'],
     ['wide-flop-seeded', 'exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1'],
+    ['wide-flop-compact', 'exact-flop-turn-river-weighted-dcfr-compact-v1'],
     ['wide-flop-extended', 'exact-flop-turn-river-weighted-dcfr-extended-f64-v1'],
     ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
@@ -125,7 +151,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: schedule}))).toThrow(/flop root/);
     game.board = [0, 5, 10]; game.stacks = [1000,1000];
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
-    if (schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended' || schedule === 'wide-flop-seeded') {
+    if (schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended' || schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact') {
       game.betting.minBet = 500;
       game.lastFullRaise = game.betting.minBet;
       game.betting.maxRaises = 0;
@@ -152,7 +178,10 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     }
     const classic = run();
     expect(run('classic')).toEqual(classic);
-    if (schedule !== 'wide-flop') {
+    if (schedule === 'wide-flop-compact') {
+      const options = { targetPotFraction: 0.005, memoryBudgetBytes: weighted.estimatedPeakBytes - 1 };
+      expect(() => new wasm.RiverSession(JSON.stringify({ game, options, trainingSchedule: schedule }))).toThrow(/memory-budget|projected/);
+    } else if (schedule !== 'wide-flop') {
       const previous = run('wide-flop');
       expect(weighted.estimatedPeakBytes).toBeGreaterThan(previous.estimatedPeakBytes);
       expect(weighted.strategyKey).not.toBe(previous.strategyKey);

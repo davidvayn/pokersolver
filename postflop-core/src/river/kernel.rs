@@ -8,10 +8,11 @@ use crate::{
 use std::{ops::Deref, sync::Arc};
 
 mod indexed;
-pub(super) use indexed::{batch_scratch_bytes, BATCH_INDEX_RESERVE};
+pub(super) use indexed::{batch_scratch_bytes, full_index_bytes, BATCH_INDEX_RESERVE};
 
 // Four f32 reach lanes and one exact check share the same compiled board plan.
 pub(super) const MAX_BATCH_HANDS: usize = indexed::MAX_HANDS;
+pub(super) const MAX_FULL_BATCH_HANDS: usize = indexed::FULL_HANDS;
 pub(super) struct RiverBatch<'a> {
     pub player: usize,
     // Our two responses to an opposing wager, then their two calls.
@@ -32,6 +33,7 @@ pub(super) struct Support {
     pub combos: [Vec<Combo>; 2],
     pub(super) extra_index_bytes_per_hand: usize,
     pub(super) batched: bool,
+    pub(super) full_index: bool,
     flop_root: bool,
     masks: [Vec<u64>; 2],
     max_blocked: [usize; 2],
@@ -916,6 +918,7 @@ impl Support {
         Self {
             extra_index_bytes_per_hand: 0,
             batched: false,
+            full_index: false,
             flop_root: game.spec.board.len() == 3,
             max_blocked,
             combos,
@@ -1034,7 +1037,7 @@ impl Hands {
         self.masses_into(player, reach, &mut out);
         out
     }
-    fn masses_into(&self, player: usize, reach: &[f64], out: &mut [f64]) {
+    pub(super) fn masses_into(&self, player: usize, reach: &[f64], out: &mut [f64]) {
         let mut total = Marginal::zero();
         for (i, (&c, &w)) in self.combos[1 - player].iter().zip(reach).enumerate() {
             if self.valid[1 - player][i] {
@@ -1229,7 +1232,7 @@ impl Hands {
     }
 
     pub(super) fn supports_batched_river(&self, player: usize, limit: usize) -> bool {
-        debug_assert!(limit <= MAX_BATCH_HANDS);
+        debug_assert!(limit <= MAX_FULL_BATCH_HANDS);
         self.combos
             .iter()
             .all(|combos| (64..=limit).contains(&combos.len()))

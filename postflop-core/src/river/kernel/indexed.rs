@@ -9,6 +9,12 @@ pub(in crate::river) use batch::batch_scratch_bytes;
 
 pub(super) const MAX_HANDS: usize = 256;
 const MAX_SLOTS: usize = 2048;
+pub(super) const FULL_HANDS: usize = 49 * 48 / 2;
+// At most seven additions per valid opponent: two all-card marginals,
+// two rank-prefix marginals, and three tied-group sums. The original
+// reach occupies the first width + 1 slots, including the zero sentinel.
+const FULL_SLOTS: usize = (8 * FULL_HANDS + 1).next_power_of_two();
+const FULL_WORDS: usize = FULL_HANDS.div_ceil(64);
 
 // Choosing the index changes arithmetic on the batched schedule. Keep a
 // fixed header allowance across wasm32 and native targets. Reserve the
@@ -19,32 +25,93 @@ const EXTRA_HEADER: usize = BATCH_HEADER - 64;
 const _: () = assert!(size_of::<Indexed>() <= BATCH_HEADER);
 pub(in crate::river) const BATCH_INDEX_RESERVE: u64 = (EXTRA_HEADER * 2 * (49 * 48 / 2)) as u64;
 
-struct Scratch {
-    slots: [f64; MAX_SLOTS],
-    prefix: [f64; MAX_HANDS + 1],
+pub(in crate::river) fn full_index_bytes(
+    widths: [usize; 2],
+    board_len: usize,
+    workers: usize,
+) -> u64 {
+    if widths.into_iter().max().unwrap() <= MAX_HANDS {
+        return 0;
+    }
+    let boards = match board_len {
+        3 => FULL_HANDS,
+        4 => 48,
+        _ => 1,
+    };
+    // Per direction, 16 bytes per own row for existing ranks and groups,
+    // plus up to 20 bytes in the index and 28 per opposing row in its sums.
+    // The two directions use at most 64 bytes per hand in the two ranges.
+    // Layout already reserves 32. Fixed index headers and blocker words
+    // fit the existing board metadata allowance.
+    let retained = 32 * widths.into_iter().sum::<usize>() * boards;
+    // A lane can retain scalar f64, f32x4 training, and f64x2 sibling buffers.
+    // Reserve all three on both targets so preflight agrees across platforms.
+    let scratch = workers.max(1) * (40 * (FULL_SLOTS + FULL_HANDS + 1) + 1024);
+    // During initialization one builder and its conversion buffers are live.
+    (retained + scratch + 256 * 1024) as u64
+}
+
+struct Scratch<Slots, Prefix> {
+    slots: Slots,
+    prefix: Prefix,
+}
+
+type LegacyScratch<T> = Scratch<[T; MAX_SLOTS], [T; MAX_HANDS + 1]>;
+type FullScratch<T> = Scratch<Box<[T; FULL_SLOTS]>, Box<[T; FULL_HANDS + 1]>>;
+type Buffers<'a, T, const S: usize, const P: usize> = Scratch<&'a mut [T; S], &'a mut [T; P]>;
+
+impl<T: Copy> LegacyScratch<T> {
+    const fn new(zero: T) -> Self {
+        Self {
+            slots: [zero; MAX_SLOTS],
+            prefix: [zero; MAX_HANDS + 1],
+        }
+    }
+
+    fn buffers(&mut self) -> Buffers<'_, T, MAX_SLOTS, { MAX_HANDS + 1 }> {
+        Scratch {
+            slots: &mut self.slots,
+            prefix: &mut self.prefix,
+        }
+    }
+}
+
+impl<T: Copy> FullScratch<T> {
+    fn new(zero: T) -> Self {
+        fn boxed<T: Copy, const N: usize>(value: T) -> Box<[T; N]> {
+            vec![value; N].into_boxed_slice().try_into().ok().unwrap()
+        }
+        Self {
+            slots: boxed(zero),
+            prefix: boxed(zero),
+        }
+    }
+
+    fn buffers(&mut self) -> Buffers<'_, T, FULL_SLOTS, { FULL_HANDS + 1 }> {
+        Scratch {
+            slots: &mut self.slots,
+            prefix: &mut self.prefix,
+        }
+    }
 }
 
 thread_local! {
     // Terminal evaluation is synchronous and cannot recurse. Each lane can
     // reuse its own scratch, writing every slot that the current plan reads.
-    static SCRATCH: RefCell<Scratch> = const {
-        RefCell::new(Scratch {
-            slots: [0.0; MAX_SLOTS],
-            prefix: [0.0; MAX_HANDS + 1],
-        })
-    };
+    static SCRATCH: RefCell<LegacyScratch<f64>> = const { RefCell::new(LegacyScratch::new(0.0)) };
+    static FULL_SCRATCH: RefCell<FullScratch<f64>> = RefCell::new(FullScratch::new(0.0));
 }
 
 trait Slot: Copy + Into<usize> {
     fn encode(slot: u16) -> Self;
 
     #[inline(always)]
-    fn read<T: Copy>(self, slots: &[T; MAX_SLOTS]) -> T {
-        // The builder checks every slot at compile time. Masking the 11-bit
+    fn read<T: Copy, const S: usize>(self, slots: &[T; S]) -> T {
+        // The builder checks every slot at compile time. Masking the
         // offset lets WASM omit bounds branches without unchecked accesses.
-        const { assert!(MAX_SLOTS.is_power_of_two()) }
-        debug_assert!(self.into() < MAX_SLOTS);
-        slots[self.into() & (MAX_SLOTS - 1)]
+        const { assert!(S.is_power_of_two()) }
+        debug_assert!(self.into() < S);
+        slots[self.into() & (S - 1)]
     }
 }
 
@@ -60,18 +127,18 @@ impl Slot for u16 {
     }
 }
 
-struct Row<I> {
-    own: u8,
+struct Row<I, H = u8> {
+    own: H,
     same: I,
     all: [I; 2],
     start: I,
     lower: [I; 2],
 }
 
-impl Row<u16> {
-    fn encode<I: Slot>(&self) -> Row<I> {
+impl Row<u16, u16> {
+    fn encode<I: Slot, H: Slot>(&self) -> Row<I, H> {
         Row {
-            own: self.own,
+            own: H::encode(self.own),
             same: I::encode(self.same),
             all: self.all.map(I::encode),
             start: I::encode(self.start),
@@ -102,15 +169,15 @@ impl Tie<u16> {
 }
 
 #[repr(C, packed)]
-struct Sum<I> {
+struct Sum<I, H = u8> {
     left: I,
-    right: u8,
+    right: H,
 }
 
-struct Plan<I> {
-    rows: Box<[Row<I>]>,
+struct Plan<I, H = u8> {
+    rows: Box<[Row<I, H>]>,
     ties: Box<[Tie<I>]>,
-    sums: Box<[Sum<I>]>,
+    sums: Box<[Sum<I, H>]>,
 }
 
 pub(super) struct Indexed {
@@ -122,37 +189,50 @@ pub(super) struct Indexed {
 enum IndexPlan {
     Compact(Plan<u8>),
     Wide(Plan<u16>),
+    Full(Box<FullPlan>),
 }
 
-struct Builder {
-    width: usize,
-    sums: Vec<Sum<u16>>,
-    previous: [(u16, u16); MAX_SLOTS],
+struct FullPlan {
+    plan: Plan<u16, u16>,
+    blocked: [u64; FULL_WORDS],
 }
-impl Builder {
+
+const _: () = {
+    assert!(size_of::<Row<u16, u16>>() <= 14);
+    assert!(size_of::<Tie<u16>>() <= 6);
+    assert!(size_of::<Sum<u16, u16>>() <= 4);
+    assert!(BATCH_HEADER + size_of::<FullPlan>() <= 384);
+};
+
+struct Builder<'a> {
+    width: usize,
+    sums: Vec<Sum<u16, u16>>,
+    previous: &'a mut [(u16, u16)],
+}
+impl Builder<'_> {
     fn cards(&mut self, slots: &mut [u16; 52], h: super::Ranked) -> Option<()> {
         for c in h.combo.cards() {
             let slot = &mut slots[c as usize];
-            *slot = self.add(*slot, h.id() as u8)?;
+            *slot = self.add(*slot, h.index)?;
         }
         Some(())
     }
 
-    fn add(&mut self, a: u16, b: u8) -> Option<u16> {
+    fn add(&mut self, a: u16, b: u16) -> Option<u16> {
         if a == 0 {
-            return Some(u16::from(b) + 1);
+            return Some(b + 1);
         }
         // Lower and tied sums often repeat a canonical card prefix.
         let (rhs, slot) = self.previous[a as usize];
-        if rhs == u16::from(b) + 1 {
+        if rhs == b + 1 {
             return Some(slot);
         }
         let next = self.width + self.sums.len() + 1;
-        if next >= MAX_SLOTS {
+        if next >= self.previous.len() {
             return None;
         }
         self.sums.push(Sum { left: a, right: b });
-        self.previous[a as usize] = (u16::from(b) + 1, next as u16);
+        self.previous[a as usize] = (b + 1, next as u16);
         Some(next as u16)
     }
 }
@@ -164,24 +244,41 @@ impl Indexed {
     }
 
     pub(super) fn compile(h: &Hands, p: usize) -> Option<Box<Self>> {
+        let width = h.combos[0].len().max(h.combos[1].len());
+        if h.narrow[p].is_some() || width > FULL_HANDS {
+            return None;
+        }
+        if width > MAX_HANDS {
+            if !h.full_index {
+                return None;
+            }
+            Self::compile_plan(h, p, &mut vec![(0, 0); FULL_SLOTS], true)
+        } else {
+            Self::compile_plan(h, p, &mut [(0, 0); MAX_SLOTS], false)
+        }
+    }
+
+    fn compile_plan(
+        h: &Hands,
+        p: usize,
+        previous: &mut [(u16, u16)],
+        full: bool,
+    ) -> Option<Box<Self>> {
         let q = 1 - p;
         let width = h.combos[q].len();
         let own_width = h.combos[p].len();
-        if width > MAX_HANDS || own_width > MAX_HANDS || h.narrow[p].is_some() {
-            return None;
-        }
         let mut b = Builder {
             width,
             sums: Vec::new(),
-            previous: [(0, 0); MAX_SLOTS],
+            previous,
         };
         let mut all = [0; 52];
-        let mut blocked = [0; MAX_HANDS / 64];
+        let mut blocked = [0; FULL_WORDS];
         for (j, c) in h.combos[q].iter().enumerate() {
             if h.valid[q][j] {
                 for card in c.cards() {
                     let slot = &mut all[card as usize];
-                    *slot = b.add(*slot, j as u8)?;
+                    *slot = b.add(*slot, j as u16)?;
                 }
             } else {
                 blocked[j / 64] |= 1u64 << (j % 64);
@@ -203,7 +300,7 @@ impl Indexed {
             let mut tied = [0; 52];
             let mut total = 0;
             for hand in &h.sorted[q][start..group.tie_end as usize] {
-                total = b.add(total, hand.id() as u8)?;
+                total = b.add(total, hand.index)?;
                 b.cards(&mut tied, *hand)?;
             }
             for hand in &h.sorted[p][own..group.own_end as usize] {
@@ -211,7 +308,7 @@ impl Indexed {
                 let cards = hand.combo.cards();
                 let same = h.same[p][i].map_or(0, |j| j as u16 + 1);
                 let row = Row {
-                    own: i as u8,
+                    own: hand.index,
                     same,
                     all: cards.map(|c| all[c as usize]),
                     start: start as u16,
@@ -232,6 +329,14 @@ impl Indexed {
         }
         rows.extend(tied_rows);
 
+        if full {
+            let plan = Plan::compile(&rows, &ties, b.sums, 20 * own_width + 28 * width)?;
+            return Some(Box::new(Self {
+                plan: IndexPlan::Full(Box::new(FullPlan { plan, blocked })),
+                mass_sums: mass_sums as u16,
+                blocked: [0; MAX_HANDS / 64],
+            }));
+        }
         // Reclaim space from blocker-removed rows and shared rank groups.
         // The projection includes 32 bytes per root row plus board metadata.
         let base = size_of_val(h.valid[p].as_ref())
@@ -256,8 +361,15 @@ impl Indexed {
         Some(Box::new(Self {
             plan,
             mass_sums: mass_sums as u16,
-            blocked,
+            blocked: blocked[..MAX_HANDS / 64].try_into().unwrap(),
         }))
+    }
+
+    fn blocked(&self) -> &[u64] {
+        match &self.plan {
+            IndexPlan::Full(plan) => &plan.blocked,
+            _ => &self.blocked,
+        }
     }
 
     #[inline]
@@ -273,7 +385,7 @@ impl Indexed {
         // both thresholds share the same canonical sum. A supplied nonzero
         // blocked weight still affects only the direct-payoff threshold.
         for (word, &blocked) in self
-            .blocked
+            .blocked()
             .iter()
             .take(reach.len().div_ceil(64))
             .enumerate()
@@ -316,17 +428,37 @@ impl Indexed {
             }
             return;
         }
-        SCRATCH.with_borrow_mut(|scratch| {
-            let w = &mut scratch.slots;
-            let small = total * 1e-4;
-            let count = self.mass_sums as usize;
-            match &self.plan {
-                IndexPlan::Compact(plan) => plan
-                    .fold::<ADD_TO_CALL>(h, p, reach, payoff, out, masses, w, count, total, small),
-                IndexPlan::Wide(plan) => plan
-                    .fold::<ADD_TO_CALL>(h, p, reach, payoff, out, masses, w, count, total, small),
-            }
-        });
+        let small = total * 1e-4;
+        let count = self.mass_sums as usize;
+        if let IndexPlan::Full(full) = &self.plan {
+            FULL_SCRATCH.with_borrow_mut(|scratch| {
+                full.plan.fold::<ADD_TO_CALL, FULL_SLOTS>(
+                    h,
+                    p,
+                    reach,
+                    payoff,
+                    out,
+                    masses,
+                    &mut scratch.slots,
+                    count,
+                    total,
+                    small,
+                );
+            });
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| {
+                let w = &mut scratch.slots;
+                match &self.plan {
+                    IndexPlan::Compact(plan) => plan.fold::<ADD_TO_CALL, MAX_SLOTS>(
+                        h, p, reach, payoff, out, masses, w, count, total, small,
+                    ),
+                    IndexPlan::Wide(plan) => plan.fold::<ADD_TO_CALL, MAX_SLOTS>(
+                        h, p, reach, payoff, out, masses, w, count, total, small,
+                    ),
+                    IndexPlan::Full(_) => unreachable!(),
+                }
+            });
+        }
         if !ADD_TO_CALL && masses.iter().any(|&m| m != 0.) {
             for (v, &m) in out.iter_mut().zip(masses.iter()) {
                 *v = m * payoff;
@@ -353,37 +485,66 @@ impl Indexed {
         let small = full * 1e-4;
         let mass_small = total * 1e-4;
         masses.fill(0.0);
-        SCRATCH.with_borrow_mut(|Scratch { slots, prefix }| {
-            let mut sum = 0.0;
-            for (cell, hand) in prefix[1..].iter_mut().zip(&h.sorted[q]) {
-                sum += reach[hand.id()];
-                *cell = sum;
-            }
-            match &self.plan {
+        if let IndexPlan::Full(full) = &self.plan {
+            FULL_SCRATCH.with_borrow_mut(|scratch| {
+                full.plan.showdown(
+                    h,
+                    p,
+                    reach,
+                    pay,
+                    out,
+                    masses,
+                    scratch.buffers(),
+                    total,
+                    small,
+                    mass_small,
+                );
+            });
+        } else {
+            SCRATCH.with_borrow_mut(|scratch| match &self.plan {
                 IndexPlan::Compact(plan) => plan.showdown(
-                    h, p, reach, pay, out, masses, slots, prefix, total, small, mass_small,
+                    h,
+                    p,
+                    reach,
+                    pay,
+                    out,
+                    masses,
+                    scratch.buffers(),
+                    total,
+                    small,
+                    mass_small,
                 ),
                 IndexPlan::Wide(plan) => plan.showdown(
-                    h, p, reach, pay, out, masses, slots, prefix, total, small, mass_small,
+                    h,
+                    p,
+                    reach,
+                    pay,
+                    out,
+                    masses,
+                    scratch.buffers(),
+                    total,
+                    small,
+                    mass_small,
                 ),
-            }
-        });
+                IndexPlan::Full(_) => unreachable!(),
+            });
+        }
         if masses.iter().all(|&m| m == 0.0) {
             out.fill(0.0);
         }
     }
 }
 
-impl<I: Slot> Plan<I> {
+impl<I: Slot, H: Slot> Plan<I, H> {
     fn compile(
-        rows: &[Row<u16>],
+        rows: &[Row<u16, u16>],
         ties: &[Tie<u16>],
-        sums: Vec<Sum<u16>>,
+        sums: Vec<Sum<u16, u16>>,
         budget: usize,
     ) -> Option<Self> {
-        if rows.len() * size_of::<Row<I>>()
+        if rows.len() * size_of::<Row<I, H>>()
             + ties.len() * size_of::<Tie<I>>()
-            + sums.len() * size_of::<Sum<I>>()
+            + sums.len() * size_of::<Sum<I, H>>()
             > budget
         {
             return None;
@@ -395,37 +556,37 @@ impl<I: Slot> Plan<I> {
                 .into_iter()
                 .map(|s| Sum {
                     left: I::encode(s.left),
-                    right: s.right,
+                    right: H::encode(s.right),
                 })
                 .collect(),
         })
     }
 
     #[inline]
-    fn fill_slots(reach: &[f64], sums: &[Sum<I>], w: &mut [f64; MAX_SLOTS]) {
+    fn fill_slots<const S: usize>(reach: &[f64], sums: &[Sum<I, H>], w: &mut [f64; S]) {
         let start = reach.len() + 1;
         w[1..start].copy_from_slice(reach);
         Self::add_sums(w, start, sums, |a, b| a + b);
     }
 
     #[inline(always)]
-    fn add_sums<T: Copy>(
-        slots: &mut [T; MAX_SLOTS],
+    fn add_sums<T: Copy, const S: usize>(
+        slots: &mut [T; S],
         start: usize,
-        sums: &[Sum<I>],
+        sums: &[Sum<I, H>],
         add: impl Fn(T, T) -> T,
     ) {
         // Each right operand is a private hand. The left operand can
         // reference either a private hand or a previously computed sum.
-        assert!(start + sums.len() <= MAX_SLOTS);
+        assert!(start + sums.len() <= S);
         for (k, sum) in sums.iter().enumerate() {
             let left = sum.left;
-            let right = usize::from(sum.right) + 1;
+            let right = sum.right.into() + 1;
             slots[start + k] = add(left.read(slots), slots[right]);
         }
     }
 
-    fn fold<const ADD_TO_CALL: bool>(
+    fn fold<const ADD_TO_CALL: bool, const S: usize>(
         &self,
         h: &Hands,
         p: usize,
@@ -433,14 +594,14 @@ impl<I: Slot> Plan<I> {
         payoff: f64,
         out: &mut [f64],
         masses: &mut [f64],
-        w: &mut [f64; MAX_SLOTS],
+        w: &mut [f64; S],
         count: usize,
         total: f64,
         small: f64,
     ) {
         Self::fill_slots(reach, &self.sums[..count], w);
         for row in &self.rows {
-            let i = row.own as usize;
+            let i = row.own.into();
             let [a, b] = row.all;
             let m = total - a.read(w) - b.read(w) + row.same.read(w);
             let mass = if m <= small {
@@ -458,7 +619,7 @@ impl<I: Slot> Plan<I> {
         }
     }
 
-    fn showdown(
+    fn showdown<const S: usize, const P: usize>(
         &self,
         h: &Hands,
         p: usize,
@@ -466,15 +627,19 @@ impl<I: Slot> Plan<I> {
         pay: [f64; 3],
         out: &mut [f64],
         masses: &mut [f64],
-        w: &mut [f64; MAX_SLOTS],
-        prefix: &[f64; MAX_HANDS + 1],
+        Scratch { slots, prefix }: Buffers<'_, f64, S, P>,
         total: f64,
         small: f64,
         mass_small: f64,
     ) {
-        Self::fill_slots(reach, &self.sums, w);
+        let mut sum = 0.0;
+        for (cell, hand) in prefix[1..].iter_mut().zip(&h.sorted[1 - p]) {
+            sum += reach[hand.id()];
+            *cell = sum;
+        }
+        Self::fill_slots(reach, &self.sums, slots);
         let (zero_ties, tied) = self.rows.split_at(self.rows.len() - self.ties.len());
-        Self::showdown_rows::<false>(
+        Self::showdown_rows::<false, S, P>(
             zero_ties,
             &[],
             h,
@@ -483,19 +648,20 @@ impl<I: Slot> Plan<I> {
             pay,
             out,
             masses,
-            w,
+            slots,
             prefix,
             total,
             small,
             mass_small,
         );
-        Self::showdown_rows::<true>(
-            tied, &self.ties, h, p, reach, pay, out, masses, w, prefix, total, small, mass_small,
+        Self::showdown_rows::<true, S, P>(
+            tied, &self.ties, h, p, reach, pay, out, masses, slots, prefix, total, small,
+            mass_small,
         );
     }
 
-    fn showdown_rows<const TIES: bool>(
-        rows: &[Row<I>],
+    fn showdown_rows<const TIES: bool, const S: usize, const P: usize>(
+        rows: &[Row<I, H>],
         ties: &[Tie<I>],
         h: &Hands,
         p: usize,
@@ -503,8 +669,8 @@ impl<I: Slot> Plan<I> {
         pay: [f64; 3],
         out: &mut [f64],
         masses: &mut [f64],
-        w: &[f64; MAX_SLOTS],
-        prefix: &[f64; MAX_HANDS + 1],
+        w: &[f64; S],
+        prefix: &[f64; P],
         total: f64,
         small: f64,
         mass_small: f64,
@@ -515,7 +681,7 @@ impl<I: Slot> Plan<I> {
         let remove =
             |mass: f64, [a, b]: [I; 2], same: f64| (mass - a.read(w) - b.read(w) + same).max(0.0);
         for (j, row) in rows.iter().enumerate() {
-            let i = row.own as usize;
+            let i = row.own.into();
             let same = row.same.read(w);
             let mut m = remove(total, row.all, same);
             if m <= mass_small {
@@ -526,7 +692,7 @@ impl<I: Slot> Plan<I> {
                 h.direct_value(p, i, reach, pay)
             } else {
                 // Rank prefixes are compiled from the opposing valid rows
-                // and their index cannot exceed MAX_HANDS.
+                // and their index cannot exceed the plan's width.
                 let lower = prefix[row.start.into()];
                 m * pay[0]
                     + remove(lower, row.lower, 0.0) * win
@@ -547,22 +713,13 @@ mod paired {
     use super::*;
     use core::arch::wasm32::*;
 
-    struct PairScratch {
-        slots: [v128; MAX_SLOTS],
-        prefix: [v128; MAX_HANDS + 1],
-    }
-
     const ZERO: v128 = f64x2(0.0, 0.0);
 
     thread_local! {
         // Each slot keeps the two sibling reaches together. Its lane always
         // follows the same dependency chain as the corresponding scalar slot.
-        static PAIR_SCRATCH: RefCell<PairScratch> = const {
-            RefCell::new(PairScratch {
-                slots: [ZERO; MAX_SLOTS],
-                prefix: [ZERO; MAX_HANDS + 1],
-            })
-        };
+        static PAIR_SCRATCH: RefCell<LegacyScratch<v128>> = const { RefCell::new(LegacyScratch::new(ZERO)) };
+        static FULL_PAIR_SCRATCH: RefCell<FullScratch<v128>> = RefCell::new(FullScratch::new(ZERO));
     }
 
     struct Inputs<'a> {
@@ -606,76 +763,70 @@ mod paired {
                     return false;
                 }
             }
-            PAIR_SCRATCH.with_borrow_mut(|scratch| {
-                let [left, right] = reach;
-                let len = h.combos[q].len();
-                assert_eq!(left.len(), len);
-                assert_eq!(right.len(), len);
-                let mut full = ZERO;
-                for (slot, (&a, &b)) in scratch.slots[1..=len]
-                    .iter_mut()
-                    .zip(left.iter().zip(right))
-                {
-                    let weights = f64x2(a, b);
-                    *slot = weights;
-                    full = f64x2_add(full, weights);
-                }
-                let total = self.pair_total(&scratch.slots, &h.valid[q], full);
-                // Scalar zero-reach and nonfinite paths keep their existing
-                // behavior, including which output buffers they write.
-                let [a, b] = split(total);
-                let [c, d] = split(full);
-                if a <= 0.0 || b <= 0.0 || !c.is_finite() || !d.is_finite() {
-                    return false;
-                }
-                for (values, weights) in out.iter_mut().zip(masses.iter_mut()) {
-                    values.fill(0.0);
-                    weights.fill(0.0);
-                }
-                let scale = f64x2_splat(1e-4);
-                let inputs = Inputs {
-                    hands: h,
-                    player: p,
+            let count = self.mass_sums as usize;
+            let blocked = self.blocked();
+            if let IndexPlan::Full(full) = &self.plan {
+                return FULL_PAIR_SCRATCH.with_borrow_mut(|scratch| {
+                    full.plan.pair(
+                        h,
+                        p,
+                        reach,
+                        payoffs,
+                        showdown,
+                        out,
+                        masses,
+                        scratch.buffers(),
+                        count,
+                        blocked,
+                    )
+                });
+            }
+            PAIR_SCRATCH.with_borrow_mut(|scratch| match &self.plan {
+                IndexPlan::Compact(plan) => plan.pair(
+                    h,
+                    p,
                     reach,
-                    total,
-                    mass_small: f64x2_mul(total, scale),
-                    value_small: f64x2_mul(full, scale),
-                };
-                let mass_sums = self.mass_sums as usize;
-                match &self.plan {
-                    IndexPlan::Compact(plan) => {
-                        plan.pair(&inputs, payoffs, showdown, out, masses, scratch, mass_sums);
-                    }
-                    IndexPlan::Wide(plan) => {
-                        plan.pair(&inputs, payoffs, showdown, out, masses, scratch, mass_sums);
-                    }
-                }
-                true
+                    payoffs,
+                    showdown,
+                    out,
+                    masses,
+                    scratch.buffers(),
+                    count,
+                    blocked,
+                ),
+                IndexPlan::Wide(plan) => plan.pair(
+                    h,
+                    p,
+                    reach,
+                    payoffs,
+                    showdown,
+                    out,
+                    masses,
+                    scratch.buffers(),
+                    count,
+                    blocked,
+                ),
+                IndexPlan::Full(_) => unreachable!(),
             })
         }
+    }
 
-        fn pair_total(&self, slots: &[v128; MAX_SLOTS], valid: &[bool], full: v128) -> v128 {
-            for (word, &blocked) in self
-                .blocked
-                .iter()
-                .take(valid.len().div_ceil(64))
-                .enumerate()
-            {
-                let mut blocked = blocked;
-                while blocked != 0 {
-                    let j = word * 64 + blocked.trailing_zeros() as usize;
-                    if v128_any_true(f64x2_ne(slots[j + 1], ZERO)) {
-                        return slots[1..]
-                            .iter()
-                            .zip(valid)
-                            .filter(|&(_, &live)| live)
-                            .fold(ZERO, |sum, (&next, _)| f64x2_add(sum, next));
-                    }
-                    blocked &= blocked - 1;
+    fn pair_total(slots: &[v128], blocked: &[u64], valid: &[bool], full: v128) -> v128 {
+        for (word, &blocked) in blocked.iter().take(valid.len().div_ceil(64)).enumerate() {
+            let mut blocked = blocked;
+            while blocked != 0 {
+                let j = word * 64 + blocked.trailing_zeros() as usize;
+                if v128_any_true(f64x2_ne(slots[j + 1], ZERO)) {
+                    return slots[1..]
+                        .iter()
+                        .zip(valid)
+                        .filter(|&(_, &live)| live)
+                        .fold(ZERO, |sum, (&next, _)| f64x2_add(sum, next));
                 }
+                blocked &= blocked - 1;
             }
-            full
         }
+        full
     }
 
     #[inline(always)]
@@ -720,31 +871,74 @@ mod paired {
     }
 
     #[inline(always)]
-    fn blocker<I: Slot>(m: v128, [a, b]: [I; 2], same: v128, slots: &[v128; MAX_SLOTS]) -> v128 {
+    fn blocker<I: Slot, const S: usize>(
+        m: v128,
+        [a, b]: [I; 2],
+        same: v128,
+        slots: &[v128; S],
+    ) -> v128 {
         // A row can only reference reach or sum slots of its own plan.
         let (a, b) = (a.read(slots), b.read(slots));
         f64x2_add(f64x2_sub(f64x2_sub(m, a), b), same)
     }
 
-    impl<I: Slot> Plan<I> {
-        fn pair(
+    impl<I: Slot, H: Slot> Plan<I, H> {
+        fn pair<const S: usize, const P: usize>(
             &self,
-            inputs: &Inputs<'_>,
+            h: &Hands,
+            p: usize,
+            reach: [&[f64]; 2],
             payoffs: [[f64; 3]; 2],
             showdown: bool,
             out: &mut [&mut [f64]; 2],
             masses: &mut [&mut [f64]; 2],
-            scratch: &mut PairScratch,
+            scratch: Buffers<'_, v128, S, P>,
             mass_sums: usize,
-        ) {
-            let start = inputs.reach[0].len() + 1;
+            blocked: &[u64],
+        ) -> bool {
+            let q = 1 - p;
+            let [left, right] = reach;
+            let len = h.combos[q].len();
+            assert_eq!(left.len(), len);
+            assert_eq!(right.len(), len);
+            let mut full = ZERO;
+            for (slot, (&a, &b)) in scratch.slots[1..=len]
+                .iter_mut()
+                .zip(left.iter().zip(right))
+            {
+                let weights = f64x2(a, b);
+                *slot = weights;
+                full = f64x2_add(full, weights);
+            }
+            let total = pair_total(scratch.slots, blocked, &h.valid[q], full);
+            // Scalar zero-reach and nonfinite paths keep their existing
+            // behavior, including which output buffers they write.
+            let [a, b] = split(total);
+            let [c, d] = split(full);
+            if a <= 0.0 || b <= 0.0 || !c.is_finite() || !d.is_finite() {
+                return false;
+            }
+            for (values, weights) in out.iter_mut().zip(masses.iter_mut()) {
+                values.fill(0.0);
+                weights.fill(0.0);
+            }
+            let scale = f64x2_splat(1e-4);
+            let inputs = Inputs {
+                hands: h,
+                player: p,
+                reach,
+                total,
+                mass_small: f64x2_mul(total, scale),
+                value_small: f64x2_mul(full, scale),
+            };
+            let start = len + 1;
             let sums = if showdown {
                 &self.sums
             } else {
                 &self.sums[..mass_sums]
             };
-            Self::add_sums(&mut scratch.slots, start, sums, |a, b| f64x2_add(a, b));
-            let slots = &scratch.slots;
+            Self::add_sums(scratch.slots, start, sums, |a, b| f64x2_add(a, b));
+            let slots = &*scratch.slots;
             if showdown {
                 let mut sum = ZERO;
                 for (cell, hand) in scratch.prefix[1..]
@@ -756,8 +950,18 @@ mod paired {
                     *cell = sum;
                 }
                 let (zero_ties, tied) = self.rows.split_at(self.rows.len() - self.ties.len());
-                Self::pair_rows::<false>(zero_ties, &[], inputs, payoffs, out, masses, scratch);
-                Self::pair_rows::<true>(tied, &self.ties, inputs, payoffs, out, masses, scratch);
+                Self::pair_rows::<false, S, P>(
+                    zero_ties,
+                    &[],
+                    &inputs,
+                    payoffs,
+                    out,
+                    masses,
+                    &scratch,
+                );
+                Self::pair_rows::<true, S, P>(
+                    tied, &self.ties, &inputs, payoffs, out, masses, &scratch,
+                );
                 for (out, masses) in out.iter_mut().zip(masses) {
                     if masses.iter().all(|&m| m == 0.0) {
                         out.fill(0.0);
@@ -765,7 +969,7 @@ mod paired {
                 }
             } else {
                 for row in &self.rows {
-                    let i = row.own as usize;
+                    let i = row.own.into();
                     let same = row.same.read(slots);
                     let compatible = blocker(inputs.total, row.all, same, slots);
                     let [a, b] = split(inputs.mass(compatible, i));
@@ -782,24 +986,25 @@ mod paired {
                     }
                 }
             }
+            true
         }
 
-        fn pair_rows<const TIES: bool>(
-            rows: &[Row<I>],
+        fn pair_rows<const TIES: bool, const S: usize, const P: usize>(
+            rows: &[Row<I, H>],
             ties: &[Tie<I>],
             inputs: &Inputs<'_>,
             payoffs: [[f64; 3]; 2],
             out: &mut [&mut [f64]; 2],
             masses: &mut [&mut [f64]; 2],
-            scratch: &PairScratch,
+            scratch: &Buffers<'_, v128, S, P>,
         ) {
-            let slots = &scratch.slots;
+            let slots = &*scratch.slots;
             let pay = [0, 1, 2].map(|a| f64x2(payoffs[0][a], payoffs[1][a]));
             let win = f64x2_sub(pay[2], pay[0]);
             let tie = f64x2_sub(pay[1], pay[0]);
             let empty_tie = f64x2_mul(ZERO, tie);
             for (j, row) in rows.iter().enumerate() {
-                let i = row.own as usize;
+                let i = row.own.into();
                 // The builder's original-reach and prefix indices are bounded.
                 let same = row.same.read(slots);
                 let prefix = scratch.prefix[row.start.into()];

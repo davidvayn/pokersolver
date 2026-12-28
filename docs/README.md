@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [Compact DCFR through all 1,176 flop combinations per player](solver/dcfr-compact-2026-12-27.md)
 - [Starting DCFR from showdown equity on wide flops](solver/dcfr-seeded-2026-12-26.md)
 - [Five river outcomes in one DCFR training pass](solver/dcfr-five-outcomes-2026-12-25.md)
 - [DCFR training costs and the five-second budget for 128 hands](solver/dcfr-training-cost-2026-12-23.md)

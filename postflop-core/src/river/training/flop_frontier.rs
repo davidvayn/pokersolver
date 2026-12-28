@@ -70,7 +70,7 @@ impl Training<'_> {
             (self.game, self.nodes, self.hands, self.context_kernel);
         let (runouts, discount, batch_hand_limit) =
             (self.runouts, self.discount, self.batch_hand_limit);
-        let early_average = self.early_average;
+        let owner_only = self.owner_only;
         let mut jobs = Vec::with_capacity(first.cards.len() * histories);
         {
             let mut position = self.base;
@@ -126,7 +126,7 @@ impl Training<'_> {
                             context_kernel,
                             runouts,
                             batch_hand_limit,
-                            early_average,
+                            owner_only,
                             regrets: job.regrets,
                             average: job.average,
                             base: n.offset,

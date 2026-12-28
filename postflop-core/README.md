@@ -116,10 +116,12 @@ one uninterrupted training trajectory rather than restarting each solve.
 
 ## Exact bounded execution backends
 
-The working layout retains two f64 tables (regrets/averages), not a third
-full-size normalized policy. Each visited node is normalized into depth-local
-scratch. Frozen views and hashes normalize the same average rows on demand;
-neither algorithm parameters, arithmetic order nor policy fingerprints change.
+Dense layouts retain two f64 tables for regrets and averages. The versioned
+[`wide-flop-compact` schedule](../docs/solver/dcfr-compact-2026-12-27.md)
+stores those tables as i16 and u16 with separate f64 scales. Each visited
+node is normalized into bounded scratch. Frozen views, both best responses
+and hashes normalize the same average rows on demand in f64. Earlier
+algorithms preserve their original arithmetic and replay identities.
 The implementation-specific `postflop_solver_plan(json, 0|4|8|10)` export reports
 the complete retained-row/node/scratch bound and fit before table allocation.
 It is separate from M1 inspection's historical proposed-layout census. Native
@@ -128,7 +130,7 @@ It is separate from M1 inspection's historical proposed-layout census. Native
 Eligible larger browser games share one tree and two tables across bounded
 chance-branch lanes. Rust splits disjoint contiguous subtree slices; the parent
 reduces child values in original public-card order. No nested parallelism,
-private-hand abstraction, precision reduction or copied per-worker tables are
+private-hand abstraction or copied per-worker tables are
 used. Four, eight and ten lanes use three, seven and nine helper workers
 respectively, plus the coordinator. The threaded module requires shared
 memory and SIMD128. The worker checks both features before selecting a pool.

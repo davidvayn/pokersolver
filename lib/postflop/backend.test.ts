@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { chooseSolverPlan, decodeSolverPlan, type ComputeLanes, type SolverPlan } from './backend';
+import { chooseSolverPlan, chooseWorkerPlan, decodeSolverPlan, type ComputeLanes, type SolverPlan } from './backend';
+import { benchmarkGame } from './fixtures';
+import type { TrainingSchedule } from './types';
 
 const plan = (lanes: ComputeLanes, changes: Partial<SolverPlan> = {}): SolverPlan => ({
   schemaVersion: 1, gameKey: 'a'.repeat(64), estimatedPeakBytes: 100_000_000 + lanes * 5_000_000,
@@ -83,4 +85,63 @@ describe('actual-layout reply validation', () => {
       expect(() => decodeSolverPlan(JSON.stringify({ ok: true, result: { ...plan(4), ...changes } }), 4)).toThrow();
     }
   );
+});
+
+describe('worker training layout selection', () => {
+  const options = { memoryBudgetBytes: 512 * 1024 * 1024, targetPotFraction: 0.005 };
+  const game = benchmarkGame('flop-stress-deep-full');
+  game.betting.maxRaises = 0;
+  const bet = { kind: 'pot', basisPoints: 5000 } as const;
+  game.betting.streets[2].bets = [[bet], [bet]];
+  const layout = (lanes: ComputeLanes, estimatedPeakBytes: number, maximumPrivateRows = 1176) => plan(lanes, {
+    estimatedPeakBytes, maximumPrivateRows, fits: estimatedPeakBytes <= options.memoryBudgetBytes,
+  });
+
+  it('tries compact threaded layouts when the classic serial tables exceed the budget', () => {
+    const planner = vi.fn((lanes: ComputeLanes, schedule?: TrainingSchedule) =>
+      layout(lanes, schedule === 'wide-flop-compact' && lanes === 8 ? 520_000_000 : 600_000_000));
+    expect(chooseWorkerPlan(planner, game, options, true, 10)).toEqual({
+      plan: layout(8, 520_000_000), schedule: 'wide-flop-compact',
+    });
+    expect(planner.mock.calls).toEqual([[0], [10, 'wide-flop-compact'], [8, 'wide-flop-compact']]);
+  });
+
+  it('reports the lowest available memory rejection for preview and start', () => {
+    const planner = (lanes: ComputeLanes, schedule?: TrainingSchedule) =>
+      layout(lanes, schedule === 'wide-flop-compact' ? 700_000_000 + lanes * 1_000_000 : 1_000_000_000);
+    expect(chooseWorkerPlan(planner, game, options, true, 10)).toEqual({
+      plan: layout(4, 704_000_000), schedule: 'wide-flop-compact',
+    });
+    expect(chooseWorkerPlan(planner, game, options, false, 10)).toEqual({
+      plan: layout(0, 1_000_000_000), schedule: 'wide-flop',
+    });
+  });
+
+  it('falls back to the existing schedule when compact storage exceeds the budget', () => {
+    const planner = (lanes: ComputeLanes, schedule?: TrainingSchedule) =>
+      layout(lanes, schedule === 'wide-flop-compact' ? 600_000_000 : 400_000_000);
+    expect(chooseWorkerPlan(planner, game, options, true, 10)).toEqual({
+      plan: layout(10, 400_000_000), schedule: 'wide-flop',
+    });
+  });
+
+  it('retains both the seeded and runout fallback at 256 hands', () => {
+    const narrow = { ...game, ranges: [game.ranges[0].slice(0, 256), game.ranges[1].slice(0, 64)] } satisfies typeof game;
+    for (const [seededBytes, schedule] of [[500_000_000, 'wide-flop-seeded'], [600_000_000, 'wide-flop-extended']] as const) {
+      const planner = vi.fn((lanes: ComputeLanes, schedule?: TrainingSchedule) =>
+        layout(lanes, schedule === 'wide-flop-seeded' ? seededBytes : 450_000_000, 256));
+      const chosen = chooseWorkerPlan(planner, narrow, options, true, 10);
+      expect(chosen.schedule).toBe(schedule);
+      expect(chosen.plan.workerThreads).toBe(10);
+      expect(planner.mock.calls).not.toContainEqual([10, 'wide-flop-compact']);
+    }
+  });
+
+  it('rejects inconsistent compact plan data before trying another layout', () => {
+    const planner = vi.fn((lanes: ComputeLanes) => ({
+      ...layout(lanes, 1_000_000_000), gameKey: (lanes ? 'b' : 'a').repeat(64),
+    }));
+    expect(() => chooseWorkerPlan(planner, game, options, true, 10)).toThrow(/changed game or budget/);
+    expect(planner).toHaveBeenCalledTimes(2);
+  });
 });

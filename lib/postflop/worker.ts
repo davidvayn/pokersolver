@@ -1,9 +1,9 @@
 import * as portable from './pkg/postflop_core.js';
-import { chooseSolverPlan, decodeSolverPlan } from './backend';
+import { chooseWorkerPlan, decodeSolverPlan } from './backend';
 import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases, TrainingSchedule } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { runoutChecks, runoutSchedule, shouldCheckPolicy, useBatchedFlopSchedule, useWideFlopSchedule } from './quality';
+import { runoutChecks, shouldCheckPolicy } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // One session per task-owned worker. The client terminates the worker on cancel,
@@ -86,39 +86,17 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
   try {
     let mark = performance.now(); const wasm = await portable.default(); memory = wasm.memory;
     phases.assetInitializationMs = performance.now() - mark;
-    const encoded = JSON.stringify({ game: request.game, options: request.options });
     mark = performance.now();
     const threadedSupport = self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,5,4,1,3,1,1]))
       // Only the threaded module uses SIMD. Check i8x16.splat before importing it.
       && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,8,1,6,0,65,0,253,15,11]));
-    let plan = chooseSolverPlan(lanes => decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes),
-      request.game.board.length, threadedSupport, self.navigator.hardwareConcurrency);
-    // Try all-in tables at the original plan's lane count. The extra
-    // storage must never displace lanes or exclude a previously legal solve.
-    // Preview and start perform exactly the same budget check.
-    wideFlop = useWideFlopSchedule(request.game);
-    const encode = (trainingSchedule: TrainingSchedule) =>
+    const encode = (trainingSchedule?: TrainingSchedule) =>
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
-    let sessionInput = wideFlop ? encode('wide-flop') : encoded;
-    const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
-    const schedules: TrainingSchedule[] = !runout ? []
-      : useBatchedFlopSchedule(request.game, plan, request.options.targetPotFraction)
-        ? ['wide-flop-seeded', runout] : [runout];
-    for (const schedule of schedules) {
-      const candidate = encode(schedule);
-      const tables = decodeSolverPlan(portable.postflop_solver_plan(candidate, plan.workerThreads), plan.workerThreads);
-      if (tables.gameKey !== plan.gameKey || tables.memoryBudgetBytes !== plan.memoryBudgetBytes) {
-        throw new Error('Runout planning changed the game or budget');
-      }
-      if (tables.fits) {
-        sessionInput = candidate;
-        plan = tables;
-        checks = runoutChecks(plan, request.options.targetPotFraction, schedule);
-        nextCheck = checks.first;
-        break;
-      }
-    }
+    const { plan, schedule } = chooseWorkerPlan(
+      (lanes, schedule) => decodeSolverPlan(portable.postflop_solver_plan(encode(schedule), lanes), lanes),
+      request.game, request.options, threadedSupport, self.navigator.hardwareConcurrency,
+    );
     if (request.kind === 'preview') {
       // No thread pool or policy allocation. A solve always runs its own check.
       const inspect: CoreRequest = { schemaVersion: 1, op: 'inspect', game: request.game };
@@ -129,7 +107,15 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       self.postMessage({ schemaVersion: 1, kind: 'plan', jobId, plan, rootActions } satisfies PreviewReply);
       return;
     }
+    if (!plan.fits) {
+      throw new Error(`memory-budget: projected ${plan.estimatedPeakBytes} bytes exceeds explicit budget ${plan.memoryBudgetBytes}; no actions or hands were removed`);
+    }
     largeTree = plan.comboActionCellsUpperBound >= 5_000_000;
+    wideFlop = schedule !== undefined;
+    if (schedule && schedule !== 'wide-flop') {
+      checks = runoutChecks(plan, request.options.targetPotFraction, schedule);
+      nextCheck = checks.first;
+    }
     phases.preparationMs += performance.now() - mark;
     if (plan.workerThreads) {
       mark = performance.now();
@@ -143,7 +129,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     }
     engine.postflop_reset_allocation_peak();
     mark = performance.now();
-    session = new engine.RiverSession(sessionInput);
+    session = new engine.RiverSession(encode(schedule));
     // Keep navigation reuse small; this quota is separate from WASM allocation
     // diagnostics and is released with the task-owned worker on replacement.
     viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));

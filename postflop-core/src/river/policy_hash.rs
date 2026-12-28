@@ -1,5 +1,5 @@
 //! Frozen f64 row validation and canonical little-endian policy identities.
-use super::{tree::Node, RiverSolve};
+use super::{compact, tree::Node, RiverSolve};
 use crate::{invalid, rules::Phase, CoreError};
 use sha2::{Digest, Sha256};
 
@@ -7,6 +7,33 @@ const CHUNK_NODES: usize = 4096;
 const BYTE_BUFFER: usize = 8192;
 const CHUNK_DOMAIN: &[u8] = b"postflop-policy-chunk-v1\0";
 const ROOT_DOMAIN: &[u8] = b"postflop-policy-root-v1\0";
+
+#[derive(Clone, Copy)]
+pub(super) enum Averages<'a> {
+    Dense(&'a [f64]),
+    Compact(&'a [u16], &'a [[f64; 2]]),
+}
+
+impl Averages<'_> {
+    pub(super) fn len(self) -> usize {
+        match self {
+            Self::Dense(values) => values.len(),
+            Self::Compact(values, _) => values.len(),
+        }
+    }
+
+    #[inline]
+    pub(super) fn policy(self, id: usize, node: &Node, dst: &mut [f64]) {
+        let cells = node.offset..node.offset + dst.len();
+        let actions = node.actions.len();
+        match self {
+            Self::Dense(values) => RiverSolve::normalize(&values[cells], dst, actions),
+            Self::Compact(values, scales) => {
+                compact::policy(&values[cells], scales[id][1], dst, actions);
+            }
+        }
+    }
+}
 
 pub(super) fn append(hash: &mut Sha256, values: &[f64], buffer: &mut [u8]) {
     assert!(buffer.len() >= 8 && buffer.len() % 8 == 0);
@@ -39,7 +66,7 @@ struct ChunkReceipt {
 
 pub(super) fn verify_parallel(
     nodes: &[Node],
-    average: &[f64],
+    average: Averages<'_>,
     seat_widths: [usize; 2],
     policy_capacity: usize,
     lanes: usize,
@@ -58,7 +85,7 @@ pub(super) fn verify_parallel(
 
 fn verify_chunks(
     nodes: &[Node],
-    average: &[f64],
+    average: Averages<'_>,
     seat_widths: [usize; 2],
     policy_capacity: usize,
     lanes: usize,
@@ -98,14 +125,14 @@ fn verify_chunks(
                 }
             }
             let mut residual = 0.0f64;
-            for n in &nodes[start..end] {
+            for (id, n) in (start..end).zip(&nodes[start..end]) {
                 if n.state.phase != Phase::Decision {
                     continue;
                 }
                 let actions = n.actions.len();
                 let length = actions * seat_widths[n.state.to_act.unwrap() as usize];
                 let policy = &mut policy[..length];
-                RiverSolve::normalize(&average[n.offset..n.offset + length], policy, actions);
+                average.policy(id, n, policy);
                 for row in policy.chunks(actions) {
                     if row.iter().any(|p| !p.is_finite() || *p < 0.0 || *p > 1.0) {
                         return Err(invalid("numerics", "invalid frozen probability"));
@@ -175,7 +202,7 @@ mod tests {
         let mut average: Vec<_> = (0..solve.average.len())
             .map(|i| (i % 17 + 1) as f64)
             .collect();
-        let hash = |average: &[f64], lanes, chunk_nodes| {
+        let hash = |average: Averages<'_>, lanes, chunk_nodes| {
             let mut identity = Sha256::new();
             let residual = verify_chunks(
                 &solve.nodes,
@@ -189,18 +216,37 @@ mod tests {
             .unwrap();
             (identity.finalize(), residual)
         };
-        let baseline = hash(&average, 1, 2);
+        let baseline = hash(Averages::Dense(&average), 1, 2);
         for lanes in [0, 2, 4, 10] {
-            assert_eq!(hash(&average, lanes, 2), baseline);
+            assert_eq!(hash(Averages::Dense(&average), lanes, 2), baseline);
         }
-        let paused = verify_chunks(&solve.nodes, &average, widths, capacity, 4, None, 2).unwrap();
+        let count = average.len();
+        let mut packed = vec![0; count];
+        let mut dense = vec![0.0; count];
+        let scales = vec![[1.0; 2]; solve.nodes.len()];
+        let multi_action = solve.nodes.iter().rfind(|n| n.actions.len() > 1).unwrap();
+        packed[multi_action.offset] = u16::MAX;
+        dense[multi_action.offset] = f64::from(u16::MAX);
+        assert_eq!(
+            hash(Averages::Compact(&packed, &scales), 4, 2),
+            hash(Averages::Dense(&dense), 1, 2)
+        );
+        let paused = verify_chunks(
+            &solve.nodes,
+            Averages::Dense(&average),
+            widths,
+            capacity,
+            4,
+            None,
+            2,
+        )
+        .unwrap();
         assert_eq!(paused.to_bits(), baseline.1.to_bits());
-        let other_partition = hash(&average, 4, 1);
+        let other_partition = hash(Averages::Dense(&average), 4, 1);
         assert_ne!(other_partition.0, baseline.0);
         assert_eq!(other_partition.1.to_bits(), baseline.1.to_bits());
-        let multi_action = solve.nodes.iter().find(|n| n.actions.len() > 1).unwrap();
         average[multi_action.offset] += 123.0;
-        assert_ne!(hash(&average, 4, 2).0, baseline.0);
+        assert_ne!(hash(Averages::Dense(&average), 4, 2).0, baseline.0);
     }
 
     #[test]
@@ -210,7 +256,7 @@ mod tests {
         average[0] = f64::INFINITY;
         let err = verify_chunks(
             &solve.nodes,
-            &average,
+            Averages::Dense(&average),
             solve.game.spec.ranges.each_ref().map(Vec::len),
             solve
                 .scratch

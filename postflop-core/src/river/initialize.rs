@@ -1,7 +1,7 @@
 //! Warm start for the seeded flop schedule. A small, positive regret prior
 //! changes the first strategies. No prior is added to average-policy mass.
 //! The frozen strategy is still evaluated against the entire legal tree.
-use super::{Hands, Node, ValidatedGame};
+use super::{compact::pack_regret, Hands, Node, ValidatedGame};
 
 // Three f64 vectors per seat and unordered board, Vec headers, the
 // board list and allocator headroom. Priors and one sort buffer are
@@ -9,6 +9,11 @@ use super::{Hands, Node, ValidatedGame};
 pub(super) fn scratch_bytes(game: &ValidatedGame) -> u64 {
     let hands = game.spec.ranges.iter().map(Vec::len).sum::<usize>() as u64;
     (1 + 49 + 49 * 48 / 2) * (24 * hands + 512) + 32 * hands
+}
+
+pub(super) fn compact_scratch_bytes(game: &ValidatedGame, row_cells: u64, workers: usize) -> u64 {
+    // Each lane packs one node at a time, with one reusable f64 buffer.
+    scratch_bytes(game) + workers.max(1) as u64 * (row_cells * 8 + 256)
 }
 
 struct Strength {
@@ -233,6 +238,69 @@ pub(super) fn seed(
     fill(nodes, regrets);
 }
 
+pub(super) fn seed_compact(
+    game: &ValidatedGame,
+    nodes: &[Node],
+    boards: &[Vec<u8>],
+    hands: &[Hands],
+    context_kernel: &[usize],
+    regrets: &mut [i16],
+    scales: &mut [[f64; 2]],
+) {
+    let priors = std::array::from_fn(|p| game.spec.ranges[p].iter().map(|h| h.weight).collect());
+    let strength = strengths(boards, hands, context_kernel, &priors);
+    let cells = |node: &Node| {
+        node.state
+            .to_act
+            .map_or(0, |p| priors[p as usize].len() * node.actions.len())
+    };
+    let fill = |nodes: &[Node], regrets: &mut [i16], scales: &mut [[f64; 2]]| {
+        let base = nodes[0].offset;
+        let mut scratch = vec![0.0; nodes.iter().map(cells).max().unwrap()];
+        for (node, scale) in nodes.iter().zip(scales) {
+            let Some(p) = node.state.to_act.map(usize::from) else {
+                continue;
+            };
+            if node.actions.len() < 2 {
+                continue;
+            }
+            let index = node.offset - base;
+            let row = &mut scratch[..cells(node)];
+            row.fill(0.0);
+            fill_node(
+                node,
+                p,
+                &strength[context_kernel[node.context]][p],
+                game.spec.units_per_bb,
+                row,
+            );
+            scale[0] = pack_regret(row, &mut regrets[index..index + row.len()]);
+        }
+    };
+
+    #[cfg(feature = "parallel")]
+    if super::layout::workers() > 0 {
+        let chunk_nodes = nodes.len().div_ceil(super::layout::workers());
+        rayon::scope(|scope| {
+            let mut remaining_rows = regrets;
+            let mut remaining_scales = scales;
+            let mut parts = nodes.chunks(chunk_nodes).peekable();
+            while let Some(chunk) = parts.next() {
+                let len = parts.peek().map_or(remaining_rows.len(), |next| {
+                    next[0].offset - chunk[0].offset
+                });
+                let (rows, row_tail) = remaining_rows.split_at_mut(len);
+                let (scales, scale_tail) = remaining_scales.split_at_mut(chunk.len());
+                scope.spawn(move |_| fill(chunk, rows, scales));
+                remaining_rows = row_tail;
+                remaining_scales = scale_tail;
+            }
+        });
+        return;
+    }
+    fill(nodes, regrets, scales);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +316,58 @@ mod tests {
         v.finish(&[1., 2., 100., 2.], &mut [3, 1, 2, 0]);
         assert_eq!(v.equity, [0.25, 0.25, 0., 0.75]);
         assert_eq!(v.percentile, [0.25, 0.25, 0., 0.75]);
+    }
+
+    #[test]
+    fn compact_seed_packs_each_node_and_leaves_average_scales_alone() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: crate::GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        game.board.truncate(3);
+        game.ranges[0].push(crate::game::ComboWeight {
+            combo_key: crate::cards::Combo::new(12, 13).key() as u16,
+            weight: 2.0,
+        });
+        game.betting.include_all_in = false;
+        game.betting.max_raises = Some(0);
+        for street in &mut game.betting.streets {
+            street.bets.iter_mut().for_each(Vec::clear);
+        }
+        game.betting.streets[2].bets[0].push(crate::rules::Size::To { chips: 1000 });
+        let request = serde_json::json!({"game":game, "trainingSchedule":"wide-flop-seeded"});
+        let solve = RiverSolve::from_json(&request.to_string()).unwrap();
+        let mut packed = vec![0; solve.regrets.len()];
+        let mut scales = vec![[0.0, 1.0]; solve.nodes.len()];
+        seed_compact(
+            &solve.game,
+            &solve.nodes,
+            &solve.boards,
+            &solve.hands,
+            &solve.context_kernel,
+            &mut packed,
+            &mut scales,
+        );
+
+        let mut expected = vec![0; packed.len()];
+        for (node, scale) in solve.nodes.iter().zip(scales) {
+            assert_eq!(scale[1], 1.0);
+            let Some(p) = node.state.to_act.map(usize::from) else {
+                assert_eq!(scale[0], 0.0);
+                continue;
+            };
+            if node.actions.len() < 2 {
+                assert_eq!(scale[0], 0.0);
+                continue;
+            }
+            let len = solve.game.spec.ranges[p].len() * node.actions.len();
+            let range = node.offset..node.offset + len;
+            assert_eq!(
+                scale[0],
+                pack_regret(&solve.regrets[range.clone()], &mut expected[range]),
+            );
+        }
+        assert_eq!(packed, expected);
     }
 
     #[test]

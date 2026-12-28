@@ -3,6 +3,9 @@ use super::{kernel::Hands, tree::Node};
 use crate::{game::ValidatedGame, payoff, rules::Phase};
 use std::collections::HashMap;
 
+mod compact;
+pub(super) use compact::{compact_peak, COMPACT_WIDTH};
+
 pub(super) const SMALL_WIDTH: usize = 32;
 pub(super) const DENSE_WIDTH: usize = 128;
 pub(super) const MAX_WIDTH: usize = 256;
@@ -24,7 +27,12 @@ struct MatrixKey {
 
 pub(super) struct Runouts {
     nodes: Vec<u8>,
-    matrices: Vec<[Vec<f64>; 2]>,
+    matrices: Matrices,
+}
+
+enum Matrices {
+    Dense(Vec<[Vec<f64>; 2]>),
+    Compact(Box<compact::Compact>),
 }
 
 // Above 128 hands the marginal plan can require more offsets per hand.
@@ -232,8 +240,42 @@ impl Runouts {
         }
         Some(Self {
             nodes: prepared_nodes,
-            matrices,
+            matrices: Matrices::Dense(matrices),
         })
+    }
+
+    pub(super) fn compile_compact(
+        game: &ValidatedGame,
+        nodes: &[Node],
+        boards: &[Vec<u8>],
+        hands: &[Hands],
+        context_kernel: &[usize],
+    ) -> Option<Self> {
+        let (nodes, matrices) =
+            compact::Compact::compile(game, nodes, boards, hands, context_kernel)?;
+        Some(Self {
+            nodes,
+            matrices: Matrices::Compact(Box::new(matrices)),
+        })
+    }
+
+    pub(super) fn values_at(
+        &self,
+        id: usize,
+        p: usize,
+        opponent: &[f64],
+        out: &mut [f64],
+        prefix: &Hands,
+    ) -> bool {
+        let Matrices::Compact(matrices) = &self.matrices else {
+            return self.values(id, p, opponent, out);
+        };
+        let index = self.nodes[id];
+        if index == NO_KERNEL {
+            return false;
+        }
+        matrices.values(index as usize, p, opponent, out, prefix);
+        true
     }
 
     pub(super) fn values(&self, id: usize, p: usize, opponent: &[f64], out: &mut [f64]) -> bool {
@@ -241,6 +283,9 @@ impl Runouts {
         if index == NO_KERNEL {
             return false;
         }
+        let Matrices::Dense(matrices) = &self.matrices else {
+            return false;
+        };
         let (reach, tail) = opponent.as_chunks::<4>();
         let mut live = [0; MAX_WIDTH / 4];
         let mut len = 0;
@@ -255,7 +300,7 @@ impl Runouts {
         let sparse = opponent.len() > SMALL_WIDTH && len < reach.len() / 2;
         for (value, weights) in out
             .iter_mut()
-            .zip(self.matrices[index as usize][p].chunks_exact(opponent.len()))
+            .zip(matrices[index as usize][p].chunks_exact(opponent.len()))
         {
             let (weights, trailing) = weights.as_chunks::<4>();
             // Four independent accumulators bound the dependency chain and
@@ -545,6 +590,61 @@ mod tests {
         )
         .unwrap();
         check_asymmetric_runouts(&solver);
+    }
+
+    #[test]
+    fn compact_runouts_match_the_original_walk_with_odd_and_even_pots() {
+        for symmetric in [false, true] {
+            for odd in [false, true] {
+                let mut game = asymmetric_game([9, 13]);
+                game.pot_before_street = 2000 + u64::from(odd);
+                if symmetric {
+                    game.ranges[1] = game.ranges[0].clone();
+                }
+                let solver = RiverSolve::new(game, SolveOptions::default()).unwrap();
+                let runouts = Runouts::compile_compact(
+                    &solver.game,
+                    &solver.nodes,
+                    &solver.boards,
+                    &solver.hands,
+                    &solver.context_kernel,
+                )
+                .unwrap();
+                for prefix in [3, 4] {
+                    let (id, _) = runouts
+                        .nodes
+                        .iter()
+                        .enumerate()
+                        .find(|&(id, &matrix)| {
+                            matrix != NO_KERNEL && solver.nodes[id].state.board.len() == prefix
+                        })
+                        .unwrap();
+                    let hands = solver.kernel(solver.nodes[id].context);
+                    for p in 0..2 {
+                        let other = solver.game.spec.ranges[1 - p].len();
+                        for sparse in [false, true] {
+                            let reach: Vec<_> = (0..other)
+                                .map(|j| match (sparse, j % 4) {
+                                    (_, 0) => 1e-20,
+                                    (true, 1) => 0.7,
+                                    (true, _) => 0.0,
+                                    (false, _) => (j + 1) as f64 * 0.07,
+                                })
+                                .collect();
+                            let expected = original_walk(&solver, id, p, &reach);
+                            let mut actual = vec![0.0; expected.len()];
+                            assert!(runouts.values_at(id, p, &reach, &mut actual, hands));
+                            for (a, b) in actual.into_iter().zip(expected) {
+                                assert!(
+                                    (a - b).abs() < 2e-11,
+                                    "symmetric={symmetric} odd={odd} prefix={prefix} p={p} sparse={sparse}: {a} != {b}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! own row. The average policy is frozen before evaluating or serving it.
 #[cfg(test)]
 mod codec;
+mod compact;
 mod initialize;
 mod kernel;
 mod layout;
@@ -36,6 +37,7 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_COMPACT_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-compact-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-extended-f64-v1";
@@ -52,6 +54,7 @@ pub enum TrainingSchedule {
     WideFlopBatched,
     WideFlopBatchedExtended,
     WideFlopSeeded,
+    WideFlopCompact,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -72,6 +75,7 @@ impl TrainingSchedule {
     fn batch_hand_limit(self) -> usize {
         match self {
             Self::WideFlopBatched => runout::DENSE_WIDTH,
+            Self::WideFlopCompact => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -172,6 +176,7 @@ pub struct RiverSolve {
     hands: Vec<Hands>,
     context_kernel: Vec<usize>,
     training_runouts: Option<runout::Runouts>,
+    packed: Option<training::PackedTables>,
     regrets: Vec<f64>,
     average: Vec<f64>,
     iterations: u32,
@@ -222,6 +227,10 @@ impl RiverSolve {
         }
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
+        if schedule == TrainingSchedule::WideFlopCompact {
+            let estimate = layout::compact_peak(&game, &census, workers)?;
+            return Ok((game, census, estimate));
+        }
         let mut estimate = layout::peak(&game, &census, workers)?;
         if schedule == TrainingSchedule::WideFlopSeeded {
             // The temporary strength tables are dropped before the average
@@ -305,6 +314,8 @@ impl RiverSolve {
         }
         let mut support = Support::new(&game);
         support.batched = schedule.is_batched();
+        let compact = schedule == TrainingSchedule::WideFlopCompact;
+        support.full_index = compact;
         if schedule.uses_tables(&game) {
             support.extra_index_bytes_per_hand =
                 runout::extra_index_bytes(game.spec.ranges.each_ref().map(Vec::len));
@@ -325,12 +336,17 @@ impl RiverSolve {
                 })
             })
             .collect();
-        let training_runouts = if schedule.uses_tables(&game) {
+        let training_runouts = if compact {
+            runout::Runouts::compile_compact(&game, &nodes, &boards, &hands, &context_kernel)
+        } else if schedule.uses_tables(&game) {
             runout::Runouts::compile(&game, &nodes, &boards, &hands, &context_kernel)
         } else {
             None
         };
         let array = || -> Result<Vec<f64>, CoreError> {
+            if compact {
+                return Ok(Vec::new());
+            }
             let mut v = Vec::new();
             v.try_reserve_exact(cells)
                 .map_err(|_| invalid("allocation", "unable to allocate bounded river tables"))?;
@@ -340,6 +356,19 @@ impl RiverSolve {
         let rows = game.spec.ranges.iter().map(Vec::len).max().unwrap();
         let scratch = scratch::frames(&nodes, rows, workers > 0);
         let parallel_scratch = scratch::parallel_frames(&nodes, rows, workers);
+        let packed = if compact {
+            Some(training::PackedTables::new(
+                &game,
+                &nodes,
+                &boards,
+                &hands,
+                &context_kernel,
+                cells,
+                workers,
+            )?)
+        } else {
+            None
+        };
         let mut regrets = array()?;
         if schedule == TrainingSchedule::WideFlopSeeded {
             initialize::seed(
@@ -359,6 +388,7 @@ impl RiverSolve {
             hands,
             context_kernel,
             training_runouts,
+            packed,
             regrets,
             average: array()?,
             iterations: 0,
@@ -433,15 +463,18 @@ impl RiverSolve {
             }
         }
     }
-    fn average_policy(&self, node: &Node) -> Vec<f64> {
+    fn averages(&self) -> policy_hash::Averages<'_> {
+        match &self.packed {
+            Some(packed) => policy_hash::Averages::Compact(&packed.average, &packed.scales),
+            None => policy_hash::Averages::Dense(&self.average),
+        }
+    }
+    fn average_policy(&self, id: usize) -> Vec<f64> {
+        let node = &self.nodes[id];
         let length =
             node.actions.len() * self.game.spec.ranges[node.state.to_act.unwrap() as usize].len();
         let mut policy = vec![0.0; length];
-        Self::normalize(
-            &self.average[node.offset..node.offset + length],
-            &mut policy,
-            node.actions.len(),
-        );
+        self.averages().policy(id, node, &mut policy);
         policy
     }
     /// Bounded batch; the adapter yields between batches. Worker termination can
@@ -478,6 +511,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopBatched
                     | TrainingSchedule::WideFlopBatchedExtended
                     | TrainingSchedule::WideFlopSeeded
+                    | TrainingSchedule::WideFlopCompact
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -499,8 +533,28 @@ impl RiverSolve {
                     linear.powi(2)
                 },
             };
-            // The second walk is the last reader of undiscounted regrets.
             for p in 0..2 {
+                if let Some(packed) = &mut self.packed {
+                    // Regret matching normalizes only positive entries, all
+                    // multiplied by the same factor. Apply both discounts
+                    // before quantization so each cell is written just once.
+                    packed.train(
+                        &self.game,
+                        &self.nodes,
+                        &self.hands,
+                        &self.context_kernel,
+                        self.training_runouts.as_ref(),
+                        p,
+                        &ones[..priors[p].len()],
+                        &priors[1 - p],
+                        &mut value[..priors[p].len()],
+                        &mut scratch,
+                        &mut self.parallel_scratch,
+                        factors,
+                    );
+                    continue;
+                }
+                // Preserve the original discount order for dense replays.
                 self.train(
                     0,
                     p,
@@ -530,7 +584,11 @@ impl RiverSolve {
     ) {
         training::Training {
             discount,
-            early_average,
+            owner_only: early_average.map(|average| Discount {
+                positive: 1.0,
+                negative: 1.0,
+                average,
+            }),
             game: &self.game,
             nodes: &self.nodes,
             hands: &self.hands,
@@ -653,7 +711,7 @@ impl RiverSolve {
         let count = n.actions.len();
         let length = count * self.game.spec.ranges[actor].len();
         let policy = &mut frame.policy[..length];
-        Self::normalize(&self.average[n.offset..n.offset + length], policy, count);
+        self.averages().policy(id, n, policy);
         // A final fold/call has no strategic continuation. Use the same
         // f64 compatible masses for both leaves on an own decision. Against
         // a frozen opponent the two leaf reaches can be priced together.
@@ -888,6 +946,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopCompact => WIDE_FLOP_COMPACT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopSeeded => WIDE_FLOP_SEEDED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopExtended => {
                 WIDE_FLOP_EXTENDED_ALGORITHM
@@ -917,7 +976,7 @@ impl RiverSolve {
         if self.schedule.is_batched() {
             residual = policy_hash::verify_parallel(
                 &self.nodes,
-                &self.average,
+                self.averages(),
                 self.game.spec.ranges.each_ref().map(Vec::len),
                 policy_capacity,
                 self.parallel_scratch.len(),
@@ -993,8 +1052,12 @@ impl RiverSolve {
             geometry_nodes: self.geometry_nodes,
             board_contexts: self.boards.len(),
             board_kernels: self.hands.len(),
-            layout: "shared-betting-geometry-distinct-history-lazy-f64-v2",
-            combo_action_cells: self.average.len(),
+            layout: if self.packed.is_some() {
+                "shared-betting-geometry-distinct-history-i16-u16-v1"
+            } else {
+                "shared-betting-geometry-distinct-history-lazy-f64-v2"
+            },
+            combo_action_cells: self.averages().len(),
             estimated_peak_bytes: self.estimate,
             ev_basis: "incremental-from-study-root",
             quality,
@@ -1016,7 +1079,7 @@ impl RiverSolve {
             .ok_or_else(|| invalid("unfinished", "check the frozen average first"))?;
         Ok(
             serde_json::json!({"snapshot":s,"game":self.game.spec,"nodes":self.nodes.iter().enumerate().map(|(id,n)|{
-            let rows=if let Some(p)=n.state.to_act{let policy=self.average_policy(n);(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":policy[h*n.actions.len()..(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
+            let rows=if let Some(p)=n.state.to_act{let policy=self.average_policy(id);(0..self.game.spec.ranges[p as usize].len()).map(|h|serde_json::json!({"comboKey":self.game.spec.ranges[p as usize][h].combo_key,"probabilities":policy[h*n.actions.len()..(h+1)*n.actions.len()]})).collect::<Vec<_>>()}else{vec![]};
             serde_json::json!({"id":id,"state":self.node_state(id),"actions":n.actions,"cards":n.cards,"children":n.children,"rows":rows})
         }).collect::<Vec<_>>()}),
         )
@@ -1213,7 +1276,7 @@ mod tests {
                 }
                 let actor = n.state.to_act.unwrap() as usize;
                 seen[actor] = true;
-                let policy = solve.average_policy(n);
+                let policy = solve.average_policy(id);
                 for p in 0..2 {
                     let rows = solve.game.spec.ranges[p].len();
                     let other = solve.game.spec.ranges[1 - p].len();
