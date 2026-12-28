@@ -354,6 +354,27 @@ rows per seat. Training can reuse integer all-in counts across histories
 with the same board, keeping ties separately when needed for odd chips.
 Qualification still traverses the full legal card tree in f64.
 
+The flop-only `"wide-flop-accelerated"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-accelerated-v1`. It retains the
+compact layout, seed, discounts, chance tree and full evaluation. At a
+batched river, the common scale cancels during regret matching. Normalize
+the positive i16 codes directly in f32, with uniform play when none is
+positive. When a single action has all positive mass its probability is
+exactly one. Opponent rows are read-only on this walk. The owner stages
+only the updated decision, accumulating its two maxima during the update
+and packing the new regrets and average masses into the original slices.
+Scalar code and four-hand SIMD blocks use the same f32 operations.
+
+On full-width indexes the accelerated training sweep streams the rank
+groups, accumulating card-removal totals for lower and tied hands.
+The four wager lanes use f32. Check/check and both fold masses use f64
+before the owner update. Sparse cancellation falls back to compatible
+opponents. Other river shapes keep the general compact path. Threaded
+WASM also converts four integer all-in counts at once using the same
+four f64 reduction chains as scalar code. No river cards are sampled.
+This version can learn a different policy. The original compact schedule
+remains available for explicit replay.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -382,7 +403,7 @@ cards in each history. More histories fall back before changing any rows.
 At most 147 jobs with up to 256 hands use the 512 KiB successor-capture
 allowance after the prior views have been cleared.
 
-All four batched schedules use a parallel reduction for the frozen strategy key.
+All batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
 node and cell boundaries, and normalized f64 probabilities in canonical
 order. The outer SHA-256 includes the game, algorithm and iteration header,
@@ -399,12 +420,12 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 129–256. A miss at the original lane count keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Above 256 hands in the larger range, the browser tries compact training
+Above 256 hands in the larger range, the browser tries accelerated training
 for the same Standard tree conditions as seeded training below, with
 at least 64 live hands on **each** side. It tries the eligible threaded
 lane counts in descending order even when serial f64 exceeds the budget.
 If none fits, the original `"wide-flop"` budget checks still apply.
-Compact and seeded solves use the same checkpoint rule.
+Accelerated, compact and seeded solves use the same checkpoint rule.
 
 Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten

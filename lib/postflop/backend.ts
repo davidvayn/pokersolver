@@ -95,13 +95,13 @@ export function chooseWorkerPlan(
   }
   const boardCards = game.board.length;
   const { targetPotFraction } = options;
+  const compactSchedule = 'wide-flop-accelerated';
   let compactRefusal: SolverPlan | undefined;
   if (useCompactFlopSchedule(game, serial, targetPotFraction)) {
     // Compact tables can fit within a budget that rules out serial f64.
-    const schedule = 'wide-flop-compact';
     for (const lanes of threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency)) {
-      const plan = checkedPlan(serial, planner(lanes, schedule));
-      if (plan.fits) return { plan, schedule };
+      const plan = checkedPlan(serial, planner(lanes, compactSchedule));
+      if (plan.fits) return { plan, schedule: compactSchedule };
       if (!compactRefusal || plan.estimatedPeakBytes < compactRefusal.estimatedPeakBytes) {
         compactRefusal = plan;
       }
@@ -110,7 +110,7 @@ export function chooseWorkerPlan(
 
   const plan = chooseSolverPlan(lanes => lanes === 0 ? serial : planner(lanes), boardCards, sharedMemory, hardwareConcurrency);
   if (!plan.fits && compactRefusal && compactRefusal.estimatedPeakBytes < plan.estimatedPeakBytes) {
-    return { plan: compactRefusal, schedule: 'wide-flop-compact' };
+    return { plan: compactRefusal, schedule: compactSchedule };
   }
   const wideFlop = useWideFlopSchedule(game);
   const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;

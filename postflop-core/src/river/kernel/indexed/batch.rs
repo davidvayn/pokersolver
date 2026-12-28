@@ -7,6 +7,8 @@ use super::{
 };
 use std::cell::{OnceCell, RefCell};
 
+mod streamed;
+
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 mod vector {
     pub(super) use core::arch::wasm32::{
@@ -600,17 +602,23 @@ mod tests {
 
     #[test]
     fn five_terminal_reaches_match_values_and_compatible_masses() {
-        assert_five_terminal_reaches(128, 97);
-        assert_five_terminal_reaches(256, 255);
+        assert_five_terminal_reaches(128, 97, false);
+        assert_five_terminal_reaches(256, 255, false);
     }
 
     #[test]
     fn wide_terminal_reaches_match_values_and_compatible_masses() {
-        assert_five_terminal_reaches(768, 512);
-        assert_five_terminal_reaches(MAX_FULL_BATCH_HANDS, MAX_FULL_BATCH_HANDS);
+        assert_five_terminal_reaches(768, 512, false);
+        assert_five_terminal_reaches(MAX_FULL_BATCH_HANDS, MAX_FULL_BATCH_HANDS, false);
     }
 
-    fn assert_five_terminal_reaches(first_width: usize, second_width: usize) {
+    #[test]
+    fn streamed_terminal_reaches_match_values_and_compatible_masses() {
+        assert_five_terminal_reaches(768, 512, true);
+        assert_five_terminal_reaches(MAX_FULL_BATCH_HANDS, MAX_FULL_BATCH_HANDS, true);
+    }
+
+    fn assert_five_terminal_reaches(first_width: usize, second_width: usize, streamed: bool) {
         let mut support = bench::support(first_width, second_width);
         let options = std::sync::Arc::get_mut(&mut support).unwrap();
         let full = first_width.max(second_width) > MAX_HANDS;
@@ -758,7 +766,7 @@ mod tests {
                     let reaches = [&first[..], &second, &calls[0], &calls[1]];
                     let mut values: [Vec<f64>; 4] = std::array::from_fn(|_| vec![f64::NAN; width]);
                     let mut masses: [Vec<f64>; 2] = std::array::from_fn(|_| vec![f64::NAN; width]);
-                    hands.batched_river_into(RiverBatch {
+                    let batch = RiverBatch {
                         player: p,
                         reaches,
                         fold_reaches: [&folds[0], &folds[1]],
@@ -771,17 +779,25 @@ mod tests {
                         root_is_ours,
                         values: values.each_mut().map(Vec::as_mut_slice),
                         response_mass: masses.each_mut().map(Vec::as_mut_slice),
-                    });
-                    for (actual, reference) in check_value
-                        .iter()
-                        .zip(&reference_value)
-                        .chain(check_mass.iter().zip(&reference_mass))
-                    {
-                        assert_eq!(
-                            actual.to_bits(),
-                            reference.to_bits(),
-                            "case={case}, seat={p}, root_is_ours={root_is_ours}"
-                        );
+                    };
+                    if streamed {
+                        hands.indexed[p]
+                            .as_ref()
+                            .unwrap()
+                            .batch_streamed(&hands, batch);
+                    } else {
+                        hands.batched_river_into(batch);
+                        for (actual, reference) in check_value
+                            .iter()
+                            .zip(&reference_value)
+                            .chain(check_mass.iter().zip(&reference_mass))
+                        {
+                            assert_eq!(
+                                actual.to_bits(),
+                                reference.to_bits(),
+                                "case={case}, seat={p}, root_is_ours={root_is_ours}"
+                            );
+                        }
                     }
                     if full {
                         let scale = check.iter().sum::<f64>();

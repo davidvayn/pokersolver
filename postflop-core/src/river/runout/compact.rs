@@ -459,24 +459,79 @@ fn dot<T: Copy + Into<f64>>(
     sparse: Option<&[usize]>,
 ) -> f64 {
     let (counts, trailing) = counts.as_chunks::<4>();
-    let mut accum = [0.0; 4];
-    if let Some(live) = sparse {
-        for &j in live {
-            for k in 0..4 {
-                accum[k] += counts[j][k].into() * reach[j][k];
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let accum = dot_simd(counts, reach, sparse);
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    let accum = {
+        let mut accum = [0.0; 4];
+        if let Some(live) = sparse {
+            for &j in live {
+                for k in 0..4 {
+                    accum[k] += counts[j][k].into() * reach[j][k];
+                }
+            }
+        } else {
+            for (counts, weights) in counts.iter().zip(reach) {
+                for k in 0..4 {
+                    accum[k] += counts[k].into() * weights[k];
+                }
             }
         }
-    } else {
-        for (counts, weights) in counts.iter().zip(reach) {
-            for k in 0..4 {
-                accum[k] += counts[k].into() * weights[k];
-            }
-        }
-    }
+        accum
+    };
     trailing
         .iter()
         .zip(tail)
         .fold(accum.into_iter().sum(), |sum, (&count, &w)| {
             sum + count.into() * w
         })
+}
+
+// Keep the four original reduction chains in the same order. Convert
+// independent i8/i16 all-in counts four at a time, including sparse runs.
+#[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+#[inline]
+fn dot_simd<T: Copy + Into<f64>>(
+    counts: &[[T; 4]],
+    weights: &[[f64; 4]],
+    sparse: Option<&[usize]>,
+) -> [f64; 4] {
+    use core::arch::wasm32::*;
+    const { assert!(size_of::<T>() == 1 || size_of::<T>() == 2) };
+    let mut low = f64x2_splat(0.0);
+    let mut high = f64x2_splat(0.0);
+    let mut add = |counts: &[T; 4], weights: &[f64; 4]| {
+        // SAFETY: A chunk contains four signed counts and four f64 weights.
+        // Both loads may be unaligned. Only i8 and i16 instantiate this helper.
+        unsafe {
+            let narrow = if size_of::<T>() == 1 {
+                i16x8_extend_low_i8x16(v128_load32_zero(counts.as_ptr().cast()))
+            } else {
+                v128_load64_zero(counts.as_ptr().cast())
+            };
+            let lanes = i32x4_extend_low_i16x8(narrow);
+            let a = f64x2_convert_low_i32x4(lanes);
+            let b = f64x2_convert_low_i32x4(i64x2_shuffle::<1, 0>(lanes, lanes));
+            low = f64x2_add(low, f64x2_mul(a, v128_load(weights.as_ptr().cast())));
+            high = f64x2_add(
+                high,
+                f64x2_mul(b, v128_load(weights.as_ptr().add(2).cast())),
+            );
+        }
+    };
+    if let Some(live) = sparse {
+        for &j in live {
+            add(&counts[j], &weights[j]);
+        }
+    } else {
+        for (c, w) in counts.iter().zip(weights) {
+            add(c, w);
+        }
+    }
+    [
+        f64x2_extract_lane::<0>(low),
+        f64x2_extract_lane::<1>(low),
+        f64x2_extract_lane::<0>(high),
+        f64x2_extract_lane::<1>(high),
+    ]
 }

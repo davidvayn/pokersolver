@@ -1,6 +1,8 @@
 //! Block-floating storage for one public decision. Regrets and averages have
 //! independent maxima. Calculations use f64 after expanding the stored cells.
 
+pub(super) mod fast;
+
 const REGRET_CODES: f64 = i16::MAX as f64;
 const AVERAGE_CODES_SQUARED: f64 = (u16::MAX as f64) * (u16::MAX as f64);
 

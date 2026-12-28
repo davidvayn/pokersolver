@@ -130,7 +130,7 @@ describe('interactive solve quality', () => {
     expect(select(1176, 1176, 0.001)).toBe(false);
     expect(select(1176, 1176, 0.005, 9_999_999)).toBe(false);
   });
-  it.each(['wide-flop-seeded', 'wide-flop-compact'] as const)('starts %s checks early and bounds the next check after a miss', schedule => {
+  it.each(['wide-flop-seeded', 'wide-flop-compact', 'wide-flop-accelerated'] as const)('starts %s checks early and bounds the next check after a miss', schedule => {
     const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, schedule);
     const next = (at: number, nashConvBb: number) => checks.next(at, { nashConvBb, requestedTargetBb: 0.01 });
     expect(checks.first).toBe(112);

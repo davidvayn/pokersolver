@@ -111,7 +111,7 @@ export function runoutChecks(
   targetPotFraction: number,
   schedule?: TrainingSchedule,
 ) {
-  if (schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact') {
+  if (schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated') {
     return { first: 112, next: nextBatchedCheck };
   }
   return plan.maximumPrivateRows > 32 && runoutSchedule(plan.maximumPrivateRows) !== null

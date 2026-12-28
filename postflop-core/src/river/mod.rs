@@ -37,6 +37,8 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_ACCELERATED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-accelerated-v1";
 pub const WIDE_FLOP_COMPACT_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-compact-v1";
 pub const WIDE_FLOP_DENSE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-dense-f64-v1";
 pub const WIDE_FLOP_EXTENDED_ALGORITHM: &str =
@@ -55,6 +57,7 @@ pub enum TrainingSchedule {
     WideFlopBatchedExtended,
     WideFlopSeeded,
     WideFlopCompact,
+    WideFlopAccelerated,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -75,10 +78,16 @@ impl TrainingSchedule {
     fn batch_hand_limit(self) -> usize {
         match self {
             Self::WideFlopBatched => runout::DENSE_WIDTH,
-            Self::WideFlopCompact => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
+            Self::WideFlopCompact | Self::WideFlopAccelerated => {
+                kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH)
+            }
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
+    }
+
+    fn is_compact(self) -> bool {
+        matches!(self, Self::WideFlopCompact | Self::WideFlopAccelerated)
     }
 
     fn is_batched(self) -> bool {
@@ -227,7 +236,7 @@ impl RiverSolve {
         }
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
-        if schedule == TrainingSchedule::WideFlopCompact {
+        if schedule.is_compact() {
             let estimate = layout::compact_peak(&game, &census, workers)?;
             return Ok((game, census, estimate));
         }
@@ -314,7 +323,7 @@ impl RiverSolve {
         }
         let mut support = Support::new(&game);
         support.batched = schedule.is_batched();
-        let compact = schedule == TrainingSchedule::WideFlopCompact;
+        let compact = schedule.is_compact();
         support.full_index = compact;
         if schedule.uses_tables(&game) {
             support.extra_index_bytes_per_hand =
@@ -365,6 +374,7 @@ impl RiverSolve {
                 &context_kernel,
                 cells,
                 workers,
+                schedule == TrainingSchedule::WideFlopAccelerated,
             )?)
         } else {
             None
@@ -512,6 +522,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopBatchedExtended
                     | TrainingSchedule::WideFlopSeeded
                     | TrainingSchedule::WideFlopCompact
+                    | TrainingSchedule::WideFlopAccelerated
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -946,6 +957,9 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopAccelerated => {
+                WIDE_FLOP_ACCELERATED_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopCompact => WIDE_FLOP_COMPACT_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopSeeded => WIDE_FLOP_SEEDED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopExtended => {

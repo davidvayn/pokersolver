@@ -118,7 +118,9 @@ one uninterrupted training trajectory rather than restarting each solve.
 
 Dense layouts retain two f64 tables for regrets and averages. The versioned
 [`wide-flop-compact` schedule](../docs/solver/dcfr-compact-2026-12-27.md)
-stores those tables as i16 and u16 with separate f64 scales. Each visited
+stores those tables as i16 and u16 with separate f64 scales. The
+[`wide-flop-accelerated` schedule](../docs/solver/dcfr-accelerated-2026-12-27.md)
+uses the same layout and reads the codes directly on eligible river decisions. Each visited
 node is normalized into bounded scratch. Frozen views, both best responses
 and hashes normalize the same average rows on demand in f64. Earlier
 algorithms preserve their original arithmetic and replay identities.

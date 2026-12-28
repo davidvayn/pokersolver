@@ -1246,6 +1246,13 @@ impl Hands {
             .batch(self, batch);
     }
 
+    pub(super) fn batched_river_streamed_into(&self, batch: RiverBatch<'_>) {
+        self.indexed[batch.player]
+            .as_ref()
+            .unwrap()
+            .batch_streamed(self, batch);
+    }
+
     pub(super) fn check_mass_into(
         &self,
         player: usize,

@@ -1,6 +1,8 @@
 //! Bounded working set for wide flops. Nodes and cells are in the same
 //! preorder as dense training. Each chance job owns a disjoint interval of
 //! both tables and the corresponding node scales.
+mod direct;
+
 use super::{
     accumulate, mask_reach, scratch, update_rows, ActionReaches, Discount, Hands, Node, Phase,
     RiverSolve, Runouts, Training, ValidatedGame,
@@ -16,6 +18,7 @@ pub(in crate::river) struct PackedTables {
     pub(in crate::river) average: Vec<u16>,
     pub(in crate::river) scales: Vec<[f64; 2]>,
     staging: Vec<Staging>,
+    accelerated: bool,
 }
 
 struct Staging {
@@ -40,6 +43,7 @@ impl PackedTables {
         context_kernel: &[usize],
         cells: usize,
         workers: usize,
+        accelerated: bool,
     ) -> Result<Self, CoreError> {
         let mut regrets = zeros(cells)?;
         let mut scales = zeros(nodes.len())?;
@@ -55,6 +59,7 @@ impl PackedTables {
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
+            accelerated,
             regrets,
             scales,
             average: zeros(cells)?,
@@ -85,6 +90,7 @@ impl PackedTables {
         discount: Discount,
     ) {
         let walk = Walk {
+            accelerated: self.accelerated,
             game,
             nodes,
             hands,
@@ -125,6 +131,7 @@ struct Tables<'a> {
 }
 
 struct Walk<'a> {
+    accelerated: bool,
     game: &'a ValidatedGame,
     nodes: &'a [Node],
     hands: &'a [Hands],
@@ -220,6 +227,9 @@ impl Walk<'_> {
             && n.state.board.len() == 5
             && n.end_offset - n.offset <= stage.regrets.len()
         {
+            if self.accelerated && self.river_direct(id, own, opponent, value, t, stage, scratch) {
+                return;
+            }
             self.river(id, end, own, opponent, value, t, stage, scratch);
             return;
         }
