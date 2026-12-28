@@ -375,6 +375,32 @@ four f64 reduction chains as scalar code. No river cards are sampled.
 This version can learn a different policy. The original compact schedule
 remains available for explicit replay.
 
+The flop-only `"wide-flop-priority"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-priority-v1`. It keeps the accelerated
+codec and complete two-player walks. On the river it halves the ordinary
+weighted increment for a bet or raise whose target exceeds eight times
+the current pot. Calls against commitments at least three quarters of
+the pot including the wager use 1/4 instead of 1/8. This only affects
+training. Chip payoffs and the frozen best-response evaluator stay fixed.
+
+For two or three strategic flop histories the parallel implementation
+collects each player's reaches before updating their ancestors. Up to
+147 disjoint turn jobs share one queue. For each two-wager river, a job
+compares the current strategy value to the best of the five already
+priced outcomes, including optimal fold/call responses. It samples
+one in sixteen private rows for this estimate, rotating the offset
+once per iteration. The per-hand gain is weighted by the acting player's
+initial weight and current reach. The opposing reach and public chance
+are already in the values. Each job updates its score to 75% of its
+previous score plus 25% of this estimate, then the next walk orders
+jobs by descending score with ties broken by node ID. All rows and
+all cards still train on every walk. The estimate never qualifies a result.
+
+The queue uses the existing 2 MiB chance-job allowance. An unsupported
+frontier falls back before altering any policy data. Reductions preserve
+the original card order. The [benchmark report](dcfr-priority-2026-12-28.md)
+also measures the effect of allowing deviations against a frozen river policy.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -420,12 +446,15 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 129–256. A miss at the original lane count keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Above 256 hands in the larger range, the browser tries accelerated training
+Above 256 hands in the larger range, the browser tries priority training
 for the same Standard tree conditions as seeded training below, with
 at least 64 live hands on **each** side. It tries the eligible threaded
 lane counts in descending order even when serial f64 exceeds the budget.
 If none fits, the original `"wide-flop"` budget checks still apply.
-Accelerated, compact and seeded solves use the same checkpoint rule.
+The priority schedule first checks after 100 iterations through 512
+hands, 108 iterations through 1,024 and 116 above that. Those initial
+intervals are empirical. It uses the same rule for subsequent checks
+as accelerated, compact and seeded solves.
 
 Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten

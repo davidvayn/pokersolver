@@ -16,6 +16,8 @@ const STANDARD_POT_FRACTION: f64 = 0.005;
 const COMPACT_SCHEDULE: &str = "wide-flop-compact";
 const ACCELERATED_SCHEDULE: &str = "wide-flop-accelerated";
 const ACCELERATED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-accelerated-v1";
+const PRIORITY_SCHEDULE: &str = "wide-flop-priority";
+const PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
 
 #[test]
 fn compact_plans_fit_the_full_rainbow_benchmark_tree_in_two_gib() {
@@ -48,7 +50,7 @@ fn compact_plans_fit_the_full_rainbow_benchmark_tree_in_two_gib() {
         assert!(!classic.fits);
         assert_eq!(classic.public_nodes_upper_bound, 338_654);
 
-        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE] {
+        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE, PRIORITY_SCHEDULE] {
             let plan = RiverSolve::plan(&request(&game, schedule, BUDGET_BYTES), 10).unwrap();
             assert!(plan.fits, "{schedule} with {width} hands: {plan:?}");
             assert_eq!(plan.worker_threads, 10);
@@ -77,7 +79,7 @@ fn compact_construction_enforces_the_exact_plan_budget() {
     let game = representative_game();
     let lanes = if cfg!(feature = "parallel") { 10 } else { 0 };
     with_lanes(lanes, || {
-        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE] {
+        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE, PRIORITY_SCHEDULE] {
             let plan = RiverSolve::plan(&request(&game, schedule, BUDGET_BYTES), lanes).unwrap();
             let short = request(&game, schedule, plan.estimated_peak_bytes - 1);
             let error = RiverSolve::from_json(&short)
@@ -145,27 +147,7 @@ fn accelerated_wide_river_replay_matches_across_batch_boundaries_and_lanes() {
     // Checks on the earlier streets keep the complete ordered runout tree small.
     game.betting.streets[0].bets = [vec![], vec![]];
     game.betting.streets[2].bets[1] = game.betting.streets[2].bets[0].clone();
-    let combos: Vec<_> = all_combos()
-        .into_iter()
-        .filter(|hand| hand.cards().iter().all(|card| !game.board.contains(card)))
-        .collect();
-    game.ranges = [
-        combos
-            .iter()
-            .step_by(4)
-            .take(257)
-            .copied()
-            .map(weighted)
-            .collect(),
-        combos
-            .iter()
-            .rev()
-            .step_by(4)
-            .take(259)
-            .copied()
-            .map(weighted)
-            .collect(),
-    ];
+    set_wide_ranges(&mut game);
     let request = request(&game, ACCELERATED_SCHEDULE, BUDGET_BYTES);
     let plan = RiverSolve::plan(&request, 0).unwrap();
     assert!(plan.fits);
@@ -178,6 +160,12 @@ fn accelerated_wide_river_replay_matches_across_batch_boundaries_and_lanes() {
         let snapshot = solve.check().unwrap();
         check_snapshot(&snapshot, &request, ACCELERATED_ALGORITHM, 0);
         assert_eq!(snapshot.board_contexts, 1 + 49 + 49 * 48);
+        // Snapshot produced by the previous native accelerated release.
+        assert_eq!(
+            snapshot.strategy_key,
+            "b7d15ea8d090ee46dfefd28ad22a9c1d1c4a6374c4c26456bc00e01ce2cf2775"
+        );
+        assert_close(snapshot.quality.nash_conv_bb, 0.24878112867067792);
         frozen_snapshot(&snapshot)
     });
     assert_eq!(
@@ -192,17 +180,132 @@ fn accelerated_wide_river_replay_matches_across_batch_boundaries_and_lanes() {
 }
 
 #[test]
+fn priority_wide_called_histories_replay_across_batch_boundaries_and_lanes() {
+    let mut game = priority_game();
+    set_wide_ranges(&mut game);
+    let ordinary =
+        RiverSolve::plan(&request(&game, ACCELERATED_SCHEDULE, BUDGET_BYTES), 0).unwrap();
+    let request = request(&game, PRIORITY_SCHEDULE, BUDGET_BYTES);
+    let plan = RiverSolve::plan(&request, 0).unwrap();
+    assert!(plan.fits);
+    assert_eq!(plan.maximum_private_rows, 259);
+    assert_eq!(plan.game_key, ordinary.game_key);
+    let expected = with_lanes(0, || {
+        let mut solve = RiverSolve::from_json(&request).unwrap();
+        solve.step(24).unwrap();
+        let _ = solve.check().unwrap();
+        solve.step(8).unwrap();
+        let snapshot = solve.check().unwrap();
+        check_snapshot(&snapshot, &request, PRIORITY_ALGORITHM, 0);
+        assert_eq!(snapshot.iterations, 32);
+        assert_eq!(snapshot.board_contexts, 1 + 49 + 49 * 48);
+        assert_eq!(snapshot.nodes as u64, ordinary.public_nodes_upper_bound);
+        assert_eq!(
+            snapshot.combo_action_cells as u64,
+            ordinary.combo_action_cells_upper_bound
+        );
+        frozen_snapshot(&snapshot)
+    });
+    let lanes = if cfg!(feature = "parallel") { 10 } else { 0 };
+    assert_eq!(
+        replay_snapshot(&request, PRIORITY_ALGORITHM, 32, lanes),
+        expected
+    );
+}
+
+#[test]
+fn dropping_priority_training_allows_a_deterministic_fresh_solve() {
+    let request = request(&priority_game(), PRIORITY_SCHEDULE, BUDGET_BYTES);
+    let (previous, key) = with_lanes(0, || {
+        let mut solve = RiverSolve::from_json(&request).unwrap();
+        solve.step(24).unwrap();
+        let snapshot = solve.check().unwrap();
+        solve.step(1).unwrap();
+        assert!(solve.snapshot().is_none());
+        (frozen_snapshot(&snapshot), snapshot.strategy_key)
+    });
+
+    with_lanes(0, || {
+        let mut solve = RiverSolve::from_json(&request).unwrap();
+        assert_eq!(solve.iterations(), 0);
+        assert!(solve.snapshot().is_none());
+        assert_eq!(solve.view(&key, &[]).err().unwrap().code, "unfinished");
+        solve.step(24).unwrap();
+        let snapshot = solve.check().unwrap();
+        check_snapshot(&snapshot, &request, PRIORITY_ALGORITHM, 0);
+        assert_eq!(frozen_snapshot(&snapshot), previous);
+    });
+}
+
+#[test]
+fn accelerated_qualification_tracks_a_rebound_above_the_standard_target() {
+    let request = request(&representative_game(), ACCELERATED_SCHEDULE, BUDGET_BYTES);
+    with_lanes(0, || {
+        let mut solve = RiverSolve::from_json(&request).unwrap();
+        solve.step(34).unwrap();
+        let first = solve.check().unwrap();
+        check_snapshot(&first, &request, ACCELERATED_ALGORITHM, 0);
+        assert_eq!(
+            first.strategy_key,
+            "07e210e6d8dc88f3526747f82c74167e805bbd82c6d4cd8d49efa36bda80a916"
+        );
+        assert!(first.quality.qualified);
+        assert!(solve.view(&first.strategy_key, &[]).is_ok());
+
+        solve.step(1).unwrap();
+        assert!(solve.snapshot().is_none());
+        let rebound = solve.check().unwrap();
+        check_snapshot(&rebound, &request, ACCELERATED_ALGORITHM, 0);
+        assert_eq!(
+            rebound.strategy_key,
+            "ca10a2ef45fe3ac5bf2044330d8f57cfca4c7bb26e19df7792accbb4edbf25e5"
+        );
+        assert!(!rebound.quality.qualified);
+        assert_eq!(
+            solve.view(&rebound.strategy_key, &[]).err().unwrap().code,
+            "unfinished"
+        );
+
+        solve.step(5).unwrap();
+        let recovered = solve.check().unwrap();
+        check_snapshot(&recovered, &request, ACCELERATED_ALGORITHM, 0);
+        assert!(recovered.quality.qualified);
+        assert_eq!(
+            solve.view(&first.strategy_key, &[]).err().unwrap().code,
+            "strategy-key"
+        );
+        assert!(solve.view(&recovered.strategy_key, &[]).is_ok());
+    });
+}
+
+#[test]
 fn compact_frozen_standard_result_matches_independent_pairwise_responses() {
-    assert_frozen_standard_result_matches_pairs(COMPACT_SCHEDULE, WIDE_FLOP_COMPACT_ALGORITHM);
+    assert_frozen_standard_result_matches_pairs(
+        representative_game(),
+        COMPACT_SCHEDULE,
+        WIDE_FLOP_COMPACT_ALGORITHM,
+    );
 }
 
 #[test]
 fn accelerated_frozen_standard_result_matches_independent_pairwise_responses() {
-    assert_frozen_standard_result_matches_pairs(ACCELERATED_SCHEDULE, ACCELERATED_ALGORITHM);
+    assert_frozen_standard_result_matches_pairs(
+        representative_game(),
+        ACCELERATED_SCHEDULE,
+        ACCELERATED_ALGORITHM,
+    );
 }
 
-fn assert_frozen_standard_result_matches_pairs(schedule: &str, algorithm: &str) {
-    let game = representative_game();
+#[test]
+fn priority_frozen_standard_result_matches_independent_pairwise_responses() {
+    assert_frozen_standard_result_matches_pairs(
+        priority_game(),
+        PRIORITY_SCHEDULE,
+        PRIORITY_ALGORITHM,
+    );
+}
+
+fn assert_frozen_standard_result_matches_pairs(game: GameSpec, schedule: &str, algorithm: &str) {
     let request = request(&game, schedule, BUDGET_BYTES);
     with_lanes(0, || {
         let mut solve = RiverSolve::from_json(&request).unwrap();
@@ -260,6 +363,41 @@ fn representative_game() -> GameSpec {
         vec![Size::To { chips: 1000 }],
     ];
     game
+}
+
+fn priority_game() -> GameSpec {
+    let mut game = representative_game();
+    // Earlier wagers leave chips behind. Include four routes to the river:
+    // neither street called, either called alone, and both called.
+    game.stacks = [4000; 2];
+    game.betting.streets[0].bets[0] = vec![Size::To { chips: 1000 }];
+    game.betting.streets[1].bets[0] = vec![Size::To { chips: 1000 }];
+    game.betting.streets[2].bets[1] = game.betting.streets[2].bets[0].clone();
+    game
+}
+
+fn set_wide_ranges(game: &mut GameSpec) {
+    let combos: Vec<_> = all_combos()
+        .into_iter()
+        .filter(|hand| hand.cards().iter().all(|card| !game.board.contains(card)))
+        .collect();
+    game.ranges = [
+        combos
+            .iter()
+            .step_by(4)
+            .take(257)
+            .copied()
+            .map(weighted)
+            .collect(),
+        combos
+            .iter()
+            .rev()
+            .step_by(4)
+            .take(259)
+            .copied()
+            .map(weighted)
+            .collect(),
+    ];
 }
 
 fn weighted(hand: Combo) -> ComboWeight {

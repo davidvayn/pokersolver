@@ -784,7 +784,7 @@ mod tests {
                         hands.indexed[p]
                             .as_ref()
                             .unwrap()
-                            .batch_streamed(&hands, batch);
+                            .batch_streamed::<true>(&hands, batch);
                     } else {
                         hands.batched_river_into(batch);
                         for (actual, reference) in check_value

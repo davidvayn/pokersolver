@@ -127,6 +127,26 @@ impl Walk<'_> {
             1.0
         };
 
+        // Sample a rotating set of private rows to rank the next turn jobs.
+        // The five payoffs are already available. No extra showdown pass or
+        // change to any training probability is needed.
+        #[cfg(feature = "parallel")]
+        let br = &mut reaches.children[..width];
+        #[cfg(feature = "parallel")]
+        if let Some(first) = tables.sample {
+            let fold1 = terminal(&self.nodes[responses[0]], 0)[0];
+            let fold2 = terminal(&self.nodes[responses[1]], 0)[0];
+            for i in (first..width).step_by(16) {
+                let r = (fold1 * bet_mass[i]).max(bet_call_value[i])
+                    + (fold2 * shove_mass[i]).max(shove_call_value[i]);
+                let a = wager_value[i].max(all_in_value[i]);
+                br[i] = if root_is_ours {
+                    (r + check_value[i]).max(a)
+                } else {
+                    r + check_value[i].max(a)
+                };
+            }
+        }
         let response_data = [
             (responses[0], &bet_mass[..], &bet_call_value[..]),
             (responses[1], &shove_mass[..], &shove_call_value[..]),
@@ -182,6 +202,13 @@ impl Walk<'_> {
                     tables,
                     stage,
                 );
+            }
+        }
+        #[cfg(feature = "parallel")]
+        if let Some(first) = tables.sample {
+            for i in (first..width).step_by(16) {
+                tables.gain +=
+                    (br[i] - value[i]).max(0.0) * own[i] * self.game.spec.ranges[p][i].weight;
             }
         }
         true
@@ -326,8 +353,26 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
             average_max = average_max.max(mass);
         }
     }
-    scale[0] = pack_regret_with_max(next_regret, regrets, regret_max);
-    let average_scale = pack_average_with_max(next_average, average, average_max) * reference;
+    let vector_cells = done * ACTIONS;
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    simd::pack::<ACTIONS>(
+        &next_regret[..vector_cells],
+        &next_average[..vector_cells],
+        &mut regrets[..vector_cells],
+        &mut average[..vector_cells],
+        regret_max,
+        average_max,
+    );
+    scale[0] = pack_regret_with_max(
+        &next_regret[vector_cells..],
+        &mut regrets[vector_cells..],
+        regret_max,
+    );
+    let average_scale = pack_average_with_max(
+        &next_average[vector_cells..],
+        &mut average[vector_cells..],
+        average_max,
+    ) * reference;
     scale[1] = if average_max > 0.0 {
         average_scale.max(f64::from_bits(1))
     } else {
@@ -437,23 +482,175 @@ mod simd {
     }
 
     #[inline]
-    fn store_rows<const ACTIONS: usize>(out: &mut [f32], [a, b, c]: [v128; 3]) {
+    fn store_actions<const ACTIONS: usize>(out: &mut [f32], [a, b, c]: [v128; 3]) {
         let out = &mut out[..4 * ACTIONS];
-        let ab = i32x4_shuffle::<0, 4, 1, 5>(a, b);
-        let cd = i32x4_shuffle::<2, 6, 3, 7>(a, b);
-        // SAFETY: The checked slice holds exactly ACTIONS full vectors.
+        // SAFETY: The slice holds ACTIONS full vectors.
         unsafe {
             let dst = out.as_mut_ptr();
-            if ACTIONS == 2 {
-                v128_store(dst.cast(), ab);
-                v128_store(dst.add(4).cast(), cd);
+            v128_store(dst.cast(), a);
+            v128_store(dst.add(4).cast(), b);
+            if ACTIONS == 3 {
+                v128_store(dst.add(8).cast(), c);
+            }
+        }
+    }
+
+    struct Quantizer {
+        maximum: v128,
+        codes: v128,
+        factor: v128,
+    }
+
+    impl Quantizer {
+        fn new(maximum: f32, codes: f32) -> Self {
+            Self {
+                maximum: f32x4_splat(maximum),
+                codes: f32x4_splat(codes),
+                factor: f32x4_splat(codes / maximum),
+            }
+        }
+
+        #[inline]
+        fn round<const AVERAGE: bool, const DIVIDE: bool>(&self, values: v128) -> v128 {
+            let scaled = if DIVIDE {
+                f32x4_mul(f32x4_div(values, self.maximum), self.codes)
             } else {
-                let x = i32x4_shuffle::<0, 1, 4, 2>(ab, c);
-                let y = i32x4_shuffle::<3, 5, 6, 7>(ab, i32x4_shuffle::<0, 1, 4, 5>(c, cd));
-                let z = i32x4_shuffle::<2, 6, 7, 3>(c, cd);
-                v128_store(dst.cast(), x);
-                v128_store(dst.add(4).cast(), y);
-                v128_store(dst.add(8).cast(), z);
+                f32x4_mul(values, self.factor)
+            };
+            let rounded = if AVERAGE {
+                let minimum = v128_and(f32x4_gt(values, f32x4_splat(0.0)), f32x4_splat(1.0));
+                f32x4_pmax(f32x4_nearest(f32x4_sqrt(scaled)), minimum)
+            } else {
+                f32x4_nearest(scaled)
+            };
+            i32x4_trunc_sat_f32x4(rounded)
+        }
+
+        #[inline]
+        fn pack<const CELLS: usize, const AVERAGE: bool, const DIVIDE: bool, T>(
+            &self,
+            source: &[f32; CELLS],
+            out: &mut [T; CELLS],
+        ) {
+            const { assert!(size_of::<T>() == 2 && (CELLS == 8 || CELLS == 12)) };
+            let narrow = |a, b| {
+                if AVERAGE {
+                    u16x8_narrow_i32x4(a, b)
+                } else {
+                    i16x8_narrow_i32x4(a, b)
+                }
+            };
+            // SAFETY: CELLS is 8 or 12, so the slice holds two or three
+            // readable vectors and enough writable i16/u16 cells.
+            unsafe {
+                let a = self.round::<AVERAGE, DIVIDE>(v128_load(source.as_ptr().cast()));
+                let b = self.round::<AVERAGE, DIVIDE>(v128_load(source.as_ptr().add(4).cast()));
+                let ab = narrow(a, b);
+                if CELLS == 8 {
+                    let rows = i16x8_shuffle::<0, 4, 1, 5, 2, 6, 3, 7>(ab, ab);
+                    v128_store(out.as_mut_ptr().cast(), rows);
+                } else {
+                    let c = self.round::<AVERAGE, DIVIDE>(v128_load(source.as_ptr().add(8).cast()));
+                    let cc = narrow(c, c);
+                    let head = i16x8_shuffle::<0, 4, 8, 1, 5, 9, 2, 6>(ab, cc);
+                    let tail = i16x8_shuffle::<10, 3, 7, 11, 0, 0, 0, 0>(ab, cc);
+                    v128_store(out.as_mut_ptr().cast(), head);
+                    v128_store64_lane::<0>(tail, out.as_mut_ptr().add(8).cast());
+                }
+            }
+        }
+    }
+
+    pub(super) fn pack<const ACTIONS: usize>(
+        regret: &[f32],
+        average: &[f32],
+        regret_out: &mut [i16],
+        average_out: &mut [u16],
+        regret_max: f32,
+        average_max: f32,
+    ) {
+        const R_CODES: f32 = super::REGRET_CODES as f32;
+        const A_CODES_SQUARED: f32 = super::AVERAGE_CODES_SQUARED as f32;
+        if regret_max == 0.0 {
+            regret_out.fill(0);
+        }
+        if average_max == 0.0 {
+            average_out.fill(0);
+        }
+        let regret_scale = Quantizer::new(regret_max, R_CODES);
+        let average_scale = Quantizer::new(average_max, A_CODES_SQUARED);
+        let fast =
+            (R_CODES / regret_max).is_finite() && (A_CODES_SQUARED / average_max).is_finite();
+        if ACTIONS == 2 {
+            pack_blocks::<8>(
+                regret,
+                average,
+                regret_out,
+                average_out,
+                regret_max,
+                average_max,
+                regret_scale,
+                average_scale,
+                fast,
+            );
+        } else {
+            pack_blocks::<12>(
+                regret,
+                average,
+                regret_out,
+                average_out,
+                regret_max,
+                average_max,
+                regret_scale,
+                average_scale,
+                fast,
+            );
+        }
+    }
+
+    #[inline]
+    fn pack_blocks<const CELLS: usize>(
+        regret: &[f32],
+        average: &[f32],
+        regret_out: &mut [i16],
+        average_out: &mut [u16],
+        regret_max: f32,
+        average_max: f32,
+        regret_scale: Quantizer,
+        average_scale: Quantizer,
+        fast: bool,
+    ) {
+        let regret = regret.as_chunks::<CELLS>().0;
+        let average = average.as_chunks::<CELLS>().0;
+        let regret_out = regret_out.as_chunks_mut::<CELLS>().0;
+        let average_out = average_out.as_chunks_mut::<CELLS>().0;
+        if fast {
+            for (((r, a), r_out), a_out) in
+                regret.iter().zip(average).zip(regret_out).zip(average_out)
+            {
+                regret_scale.pack::<CELLS, false, false, _>(r, r_out);
+                average_scale.pack::<CELLS, true, false, _>(a, a_out);
+            }
+            return;
+        }
+        // Very small scales can overflow the reciprocal. Divide first, as
+        // in scalar packing. Empty rows were cleared once before this loop.
+        if regret_max != 0.0 {
+            for (r, out) in regret.iter().zip(regret_out) {
+                if (super::REGRET_CODES as f32 / regret_max).is_finite() {
+                    regret_scale.pack::<CELLS, false, false, _>(r, out);
+                } else {
+                    regret_scale.pack::<CELLS, false, true, _>(r, out);
+                }
+            }
+        }
+        if average_max != 0.0 {
+            for (a, out) in average.iter().zip(average_out) {
+                if (super::AVERAGE_CODES_SQUARED as f32 / average_max).is_finite() {
+                    average_scale.pack::<CELLS, true, false, _>(a, out);
+                } else {
+                    average_scale.pack::<CELLS, true, true, _>(a, out);
+                }
             }
         }
     }
@@ -551,8 +748,8 @@ mod simd {
                 a[action] = v128_bitselect(f32x4_pmax(mass, min_positive), mass, support);
                 max_average = f32x4_pmax(max_average, a[action]);
             }
-            store_rows::<ACTIONS>(&mut next_regret[offset..], r);
-            store_rows::<ACTIONS>(&mut next_average[offset..], a);
+            store_actions::<ACTIONS>(&mut next_regret[offset..], r);
+            store_actions::<ACTIONS>(&mut next_average[offset..], a);
         }
         (
             width,

@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [River priorities and full-range DCFR timings](solver/dcfr-priority-2026-12-28.md)
 - [Accelerated river training at 512, 768 and 1,176 hands per seat](solver/dcfr-accelerated-2026-12-27.md)
 - [Compact DCFR through all 1,176 flop combinations per player](solver/dcfr-compact-2026-12-27.md)
 - [Starting DCFR from showdown equity on wide flops](solver/dcfr-seeded-2026-12-26.md)

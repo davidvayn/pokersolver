@@ -6,7 +6,7 @@ use crate::{game::ValidatedGame, invalid, memory::MemoryPlan, CoreError};
 pub(super) const SUCCESSOR_CAPTURE_BYTES: usize = 512 * 1024;
 pub(super) const COMPACT_STAGING_CELLS_PER_HAND: usize = 32;
 const ADAPTER_ALLOWANCE_BYTES: u64 = 64 * 1024 * 1024;
-const COMPACT_CHANCE_JOBS_BYTES: u64 = 2 * 1024 * 1024;
+pub(super) const COMPACT_CHANCE_JOBS_BYTES: u64 = 2 * 1024 * 1024;
 const FLOP_RIVER_KERNELS: u64 = 49 * 48 / 2;
 
 pub(super) fn workers() -> usize {

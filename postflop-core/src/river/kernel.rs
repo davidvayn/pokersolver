@@ -38,6 +38,8 @@ pub(super) struct Support {
     masks: [Vec<u64>; 2],
     max_blocked: [usize; 2],
     same: [Vec<Option<usize>>; 2],
+    same_order: bool,
+    high_ends: [[u16; 52]; 2],
 }
 pub(super) struct Hands {
     support: Arc<Support>,
@@ -892,6 +894,16 @@ impl Support {
                 .map(|r| all[r.combo_key as usize])
                 .collect()
         });
+        let same_order = combos[0] == combos[1];
+        let high_ends = std::array::from_fn(|p| {
+            let mut end = 0;
+            std::array::from_fn(|high| {
+                while combos[p].get(end).is_some_and(|c| c.high as usize == high) {
+                    end += 1;
+                }
+                end as u16
+            })
+        });
         let same = std::array::from_fn(|p| {
             let mut lookup = [None; 1326];
             for (i, c) in combos[1 - p].iter().enumerate() {
@@ -924,6 +936,8 @@ impl Support {
             combos,
             masks,
             same,
+            same_order,
+            high_ends,
         }
     }
 }
@@ -1250,7 +1264,7 @@ impl Hands {
         self.indexed[batch.player]
             .as_ref()
             .unwrap()
-            .batch_streamed(self, batch);
+            .batch_streamed::<false>(self, batch);
     }
 
     pub(super) fn check_mass_into(

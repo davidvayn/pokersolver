@@ -111,6 +111,11 @@ export function runoutChecks(
   targetPotFraction: number,
   schedule?: TrainingSchedule,
 ) {
+  if (schedule === 'wide-flop-priority') {
+    // Near full support the first complete two-seat audit is expensive.
+    const first = plan.maximumPrivateRows <= 512 ? 100 : plan.maximumPrivateRows <= 1024 ? 108 : 116;
+    return { first, next: nextBatchedCheck };
+  }
   if (schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated') {
     return { first: 112, next: nextBatchedCheck };
   }

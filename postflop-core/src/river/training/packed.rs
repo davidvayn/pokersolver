@@ -2,6 +2,9 @@
 //! preorder as dense training. Each chance job owns a disjoint interval of
 //! both tables and the corresponding node scales.
 mod direct;
+#[cfg(feature = "parallel")]
+mod priority;
+use crate::river::TrainingSchedule;
 
 use super::{
     accumulate, mask_reach, scratch, update_rows, ActionReaches, Discount, Hands, Node, Phase,
@@ -19,6 +22,8 @@ pub(in crate::river) struct PackedTables {
     pub(in crate::river) scales: Vec<[f64; 2]>,
     staging: Vec<Staging>,
     accelerated: bool,
+    #[cfg(feature = "parallel")]
+    priority: Option<priority::Order>,
 }
 
 struct Staging {
@@ -43,7 +48,7 @@ impl PackedTables {
         context_kernel: &[usize],
         cells: usize,
         workers: usize,
-        accelerated: bool,
+        schedule: TrainingSchedule,
     ) -> Result<Self, CoreError> {
         let mut regrets = zeros(cells)?;
         let mut scales = zeros(nodes.len())?;
@@ -59,7 +64,10 @@ impl PackedTables {
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
-            accelerated,
+            accelerated: schedule != TrainingSchedule::WideFlopCompact,
+            #[cfg(feature = "parallel")]
+            priority: (schedule == TrainingSchedule::WideFlopPriority && workers > 0)
+                .then(priority::Order::default),
             regrets,
             scales,
             average: zeros(cells)?,
@@ -98,6 +106,8 @@ impl PackedTables {
             runouts,
             p,
             discount,
+            #[cfg(feature = "parallel")]
+            finished: &[],
         };
         let mut tables = Tables {
             regrets: &mut self.regrets,
@@ -105,8 +115,30 @@ impl PackedTables {
             scales: &mut self.scales,
             base: 0,
             first: 0,
+            #[cfg(feature = "parallel")]
+            sample: None,
+            #[cfg(feature = "parallel")]
+            gain: 0.0,
         };
         let (stage, lanes) = self.staging.split_first_mut().unwrap();
+        #[cfg(feature = "parallel")]
+        let branches = self.priority.as_mut().and_then(|order| {
+            walk.dispatch(
+                order,
+                own,
+                opponent,
+                &mut tables,
+                stage,
+                scratch,
+                parallel,
+                lanes,
+            )
+        });
+        #[cfg(feature = "parallel")]
+        let walk = Walk {
+            finished: branches.as_deref().unwrap_or_default(),
+            ..walk
+        };
         walk.visit(
             0,
             nodes.len(),
@@ -128,6 +160,10 @@ struct Tables<'a> {
     scales: &'a mut [[f64; 2]],
     base: usize,
     first: usize,
+    #[cfg(feature = "parallel")]
+    sample: Option<usize>,
+    #[cfg(feature = "parallel")]
+    gain: f64,
 }
 
 struct Walk<'a> {
@@ -139,6 +175,8 @@ struct Walk<'a> {
     runouts: Option<&'a Runouts>,
     p: usize,
     discount: Discount,
+    #[cfg(feature = "parallel")]
+    finished: &'a [priority::Branch],
 }
 
 impl Walk<'_> {
@@ -241,6 +279,16 @@ impl Walk<'_> {
                 })
             {
                 return;
+            }
+            #[cfg(feature = "parallel")]
+            if n.state.board.len() == 3 {
+                if let Some(done) = self.finished.iter().find(|b| b.id == id) {
+                    value.fill(0.0);
+                    for child in done.values.chunks_exact(own.len()) {
+                        accumulate(value, child);
+                    }
+                    return;
+                }
             }
             let chance = (48 - n.state.board.len()) as f64;
             let weighted = &mut frame.masses[..opponent.len()];
@@ -416,6 +464,8 @@ impl Walk<'_> {
                             scales: s,
                             base: n.offset,
                             first: child,
+                            sample: None,
+                            gain: 0.0,
                         },
                         out,
                     )

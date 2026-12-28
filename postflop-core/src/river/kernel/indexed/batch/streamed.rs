@@ -7,10 +7,16 @@ use crate::cards::Combo;
 
 #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
 mod pair {
-    use core::arch::wasm32::f64x2_extract_lane;
     pub(super) use core::arch::wasm32::{
-        f64x2 as pack, f64x2_add as add, f64x2_max as max, f64x2_sub as sub, v128 as Pair,
+        f64x2 as pack, f64x2_add as add, f64x2_le as le, f64x2_max as max, f64x2_mul as mul,
+        f64x2_splat as splat, f64x2_sub as sub, v128 as Pair,
     };
+    use core::arch::wasm32::{f64x2_extract_lane, i64x2_bitmask};
+
+    #[inline(always)]
+    pub(super) fn bits(mask: Pair) -> u32 {
+        i64x2_bitmask(mask) as u32
+    }
 
     #[inline(always)]
     pub(super) fn unpack(v: Pair) -> [f64; 2] {
@@ -45,6 +51,26 @@ mod pair {
     #[inline(always)]
     pub(super) fn max(a: Pair, b: Pair) -> Pair {
         [a[0].max(b[0]), a[1].max(b[1])]
+    }
+
+    #[inline(always)]
+    pub(super) fn splat(x: f64) -> Pair {
+        [x; 2]
+    }
+
+    #[inline(always)]
+    pub(super) fn mul(a: Pair, b: Pair) -> Pair {
+        [a[0] * b[0], a[1] * b[1]]
+    }
+
+    #[inline(always)]
+    pub(super) fn le(a: Pair, b: Pair) -> Pair {
+        std::array::from_fn(|i| if a[i] <= b[i] { -1.0 } else { 0.0 })
+    }
+
+    #[inline(always)]
+    pub(super) fn bits(mask: Pair) -> u32 {
+        u32::from(mask[0].is_sign_negative()) | (u32::from(mask[1].is_sign_negative()) << 1)
     }
 }
 
@@ -111,38 +137,40 @@ struct FoldMarginal {
 
 impl FoldMarginal {
     #[inline(always)]
-    fn insert(&mut self, high: usize, low: usize, w: pair::Pair) {
-        self.cards[high] = pair::add(self.cards[high], w);
-        self.cards[low] = pair::add(self.cards[low], w);
-        self.total = pair::add(self.total, w);
-    }
-
-    #[inline(always)]
-    fn remove(&self, high: usize, low: usize, same: pair::Pair) -> [f64; 2] {
-        pair::unpack(pair::max(
+    fn remove(&self, high: usize, low: usize, same: pair::Pair) -> pair::Pair {
+        pair::max(
             pair::add(
                 pair::sub(pair::sub(self.total, self.cards[high]), self.cards[low]),
                 same,
             ),
             PAIR_ZERO,
-        ))
+        )
     }
 }
 
 impl Indexed {
-    pub(in crate::river) fn batch_streamed(&self, hands: &Hands, batch: RiverBatch<'_>) {
+    pub(in crate::river) fn batch_streamed<const OUTPUT_CHECK_MASS: bool>(
+        &self,
+        hands: &Hands,
+        batch: RiverBatch<'_>,
+    ) {
         if matches!(&self.plan, IndexPlan::Full(_)) {
-            FULL_SCRATCH.with_borrow_mut(|scratch| sweep(hands, batch, scratch.buffers().slots));
+            FULL_SCRATCH.with_borrow_mut(|scratch| {
+                let packed = scratch.buffers().slots;
+                if hands.same_order {
+                    sweep::<_, true, OUTPUT_CHECK_MASS>(hands, batch, packed);
+                } else {
+                    sweep::<_, false, OUTPUT_CHECK_MASS>(hands, batch, packed);
+                }
+            });
         } else {
             self.batch(hands, batch);
         }
     }
 }
 
-fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut [Four; S]) {
-    let p = batch.player;
-    let q = 1 - p;
-    let width = hands.combos[q].len();
+fn ingress(hands: &Hands, batch: &RiverBatch<'_>, packed: &mut [Four]) -> (Marginal, FoldMarginal) {
+    let q = 1 - batch.player;
     let [a, b, c, d] = batch.reaches;
     let [fold_a, fold_b] = batch.fold_reaches;
     let mut all = Marginal::zero();
@@ -150,19 +178,58 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
         cards: [PAIR_ZERO; CARDS],
         total: PAIR_ZERO,
     };
-    packed[0] = ZERO;
-    for (j, (&combo, cell)) in hands.combos[q]
+    let mut rows = hands.combos[q]
         .iter()
-        .zip(&mut packed[1..=width])
-        .enumerate()
-    {
-        // The chance parent masks all board-blocked reaches.
-        let reach = pack(a[j] as f32, b[j] as f32, c[j] as f32, d[j] as f32);
-        *cell = reach;
-        let (high, low) = cards(combo);
-        all.insert(high, low, reach, batch.check_reach[j]);
-        folds.insert(high, low, pair::pack(fold_a[j], fold_b[j]));
+        .zip(packed)
+        .zip(a.iter().zip(b))
+        .zip(c.iter().zip(d))
+        .zip(batch.check_reach)
+        .zip(fold_a.iter().zip(fold_b));
+    let mut start = 0;
+    for (high, &end) in hands.high_ends[q].iter().enumerate() {
+        let end = end as usize;
+        let mut high_mass = ZERO;
+        let mut high_check = 0.0;
+        let mut high_fold = PAIR_ZERO;
+        for (((((&combo, cell), (&a, &b)), (&c, &d)), &check), (&fold_a, &fold_b)) in
+            rows.by_ref().take(end - start)
+        {
+            // Canonical combos with the same high card are contiguous. No
+            // earlier combo contains this card, so its accumulator starts
+            // from zero. Keep it in registers until the block ends.
+            let low = combo.low as usize & (CARDS - 1);
+            let reach = pack(a as f32, b as f32, c as f32, d as f32);
+            let folded = pair::pack(fold_a, fold_b);
+            *cell = reach;
+            high_mass = add(high_mass, reach);
+            high_check += check;
+            high_fold = pair::add(high_fold, folded);
+            all.cards[low] = add(all.cards[low], reach);
+            all.check_cards[low] += check;
+            folds.cards[low] = pair::add(folds.cards[low], folded);
+            all.total = add(all.total, reach);
+            all.check_total += check;
+            folds.total = pair::add(folds.total, folded);
+        }
+        all.cards[high] = high_mass;
+        all.check_cards[high] = high_check;
+        folds.cards[high] = high_fold;
+        start = end;
     }
+    (all, folds)
+}
+
+fn sweep<const S: usize, const SAME_ORDER: bool, const OUTPUT_CHECK_MASS: bool>(
+    hands: &Hands,
+    batch: RiverBatch<'_>,
+    packed: &mut [Four; S],
+) {
+    let p = batch.player;
+    let q = 1 - p;
+    let width = hands.combos[q].len();
+    let [fold_a, fold_b] = batch.fold_reaches;
+    packed[0] = ZERO;
+    let (all, folds) = ingress(hands, &batch, &mut packed[1..=width]);
 
     let small = mul(all.total, splat(1e-4));
     let active = unpack(all.total)
@@ -174,8 +241,10 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
             mask | u32::from(live) << lane
         });
     let check_small = all.check_total * 1e-4;
-    let fold_total = pair::unpack(folds.total);
-    let fold_small = fold_total.map(|total| total * 1e-4);
+    let [fold_total_a, fold_total_b] = pair::unpack(folds.total);
+    let fold_active = u32::from(fold_total_a != 0.0) | (u32::from(fold_total_b != 0.0) << 1);
+    let fold_small = pair::mul(folds.total, pair::splat(1e-4));
+    let fold_pay = pair::pack(batch.fold_pay[0], batch.fold_pay[1]);
     let showdown_support: [OnceCell<LiveCombos<FULL_WORDS>>; 4] =
         std::array::from_fn(|_| OnceCell::new());
     let fold_support: [OnceCell<LiveCombos<FULL_WORDS>>; 2] =
@@ -191,16 +260,24 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
     let [check_loss, check_tie, check_win] = batch.check_showdown;
     let check_win = check_win - check_loss;
     let check_tie = check_tie - check_loss;
-    for out in batch
-        .values
-        .iter_mut()
-        .chain(&mut batch.response_mass)
-        .chain([&mut batch.check_value, &mut batch.check_mass])
-    {
-        out.fill(0.0);
-    }
     let [first_response, second_response, first_wager, second_wager] = batch.values;
     let [first_mass, second_mass] = batch.response_mass;
+    if OUTPUT_CHECK_MASS {
+        clear_blocked(hands, q, [&mut *batch.check_mass]);
+    }
+    clear_blocked(
+        hands,
+        q,
+        [
+            &mut *first_response,
+            &mut *second_response,
+            &mut *first_wager,
+            &mut *second_wager,
+            &mut *first_mass,
+            &mut *second_mass,
+            &mut *batch.check_value,
+        ],
+    );
     let mut lower = Marginal::zero();
     let mut tied = Marginal::zero();
     let (mut own_start, mut opposing_start) = (0, 0);
@@ -224,7 +301,11 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
         for hand in &hands.sorted[p][own_start..own_end] {
             let i = hand.id();
             let (high, low) = cards(hand.combo);
-            let same = hands.same[p][i];
+            let same = if SAME_ORDER {
+                Some(i)
+            } else {
+                hands.same[p][i]
+            };
             let same_slot = same.map_or(0, |j| j + 1);
             let same_packed = load(same_slot);
             let same_check = same.map_or(0.0, |j| batch.check_reach[j]);
@@ -271,28 +352,29 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
                     check_mass * check_loss + weaker * check_win + equal * check_tie,
                 )
             };
-            batch.check_mass[i] = check_mass;
+            if OUTPUT_CHECK_MASS {
+                batch.check_mass[i] = check_mass;
+            }
             batch.check_value[i] = check_value;
 
             let same_fold = same.map_or(PAIR_ZERO, |j| pair::pack(fold_a[j], fold_b[j]));
-            let mut folded = folds.remove(high, low, same_fold);
-            for lane in 0..2 {
-                if folded[lane] <= fold_small[lane] && fold_total[lane] != 0.0 {
-                    folded[lane] = direct_fold_mass(
-                        hands,
-                        p,
-                        i,
-                        batch.fold_reaches[lane],
-                        &fold_support[lane],
-                    );
-                }
-            }
+            let folded = folds.remove(high, low, same_fold);
+            let rare = pair::bits(pair::le(folded, fold_small)) & fold_active;
+            let folded = if rare != 0 {
+                correct_folds(hands, p, i, folded, rare, batch.fold_reaches, &fold_support)
+            } else {
+                folded
+            };
+            let [left, right] = pair::unpack(pair::add(
+                pair::mul(folded, fold_pay),
+                pair::pack(values[2], values[3]),
+            ));
             first_mass[i] = masses[0];
             second_mass[i] = masses[1];
             first_response[i] = values[0];
             second_response[i] = values[1];
-            first_wager[i] = folded[0] * batch.fold_pay[0] + values[2];
-            second_wager[i] = folded[1] * batch.fold_pay[1] + values[3];
+            first_wager[i] = left;
+            second_wager[i] = right;
         }
         // The ties become the start of the next lower prefix. Clear only cards
         // touched by the group and keep their original sorted addition order.
@@ -310,6 +392,47 @@ fn sweep<const S: usize>(hands: &Hands, mut batch: RiverBatch<'_>, packed: &mut 
         own_start = own_end;
         opposing_start = tie_end;
     }
+}
+
+fn clear_blocked<const N: usize>(hands: &Hands, opposing: usize, mut outputs: [&mut [f64]; N]) {
+    if let Some(IndexPlan::Full(plan)) = hands.indexed[opposing].as_ref().map(|x| &x.plan) {
+        // The opposite-direction plan records our board-blocked rows. Every
+        // other row is overwritten by the rank sweep, including inactive lanes.
+        for (word, &blocked) in plan.blocked.iter().enumerate() {
+            let mut blocked = blocked;
+            while blocked != 0 {
+                let i = 64 * word + blocked.trailing_zeros() as usize;
+                for out in &mut outputs {
+                    out[i] = 0.0;
+                }
+                blocked &= blocked - 1;
+            }
+        }
+    } else {
+        for out in outputs {
+            out.fill(0.0);
+        }
+    }
+}
+
+#[cold]
+fn correct_folds(
+    hands: &Hands,
+    p: usize,
+    i: usize,
+    folded: pair::Pair,
+    rare: u32,
+    reaches: [&[f64]; 2],
+    support: &[OnceCell<LiveCombos<FULL_WORDS>>; 2],
+) -> pair::Pair {
+    let mut folded = pair::unpack(folded);
+    let mut rare = rare;
+    while rare != 0 {
+        let lane = rare.trailing_zeros() as usize;
+        folded[lane] = direct_fold_mass(hands, p, i, reaches[lane], &support[lane]);
+        rare &= rare - 1;
+    }
+    pair::pack(folded[0], folded[1])
 }
 
 #[cold]

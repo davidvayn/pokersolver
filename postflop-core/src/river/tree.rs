@@ -88,12 +88,22 @@ pub(super) fn build(
         // Scale regret increments for volatile wagers, never chip payoffs,
         // reach or the best-response calculation. Fixed positive weights
         // preserve the sign of each action's cumulative regret.
+        let priority_river =
+            schedule == super::TrainingSchedule::WideFlopPriority && s.board.len() == 5;
         let regret_weights = actions
             .iter()
             .map(|a| match (schedule.is_weighted(), a.kind) {
-                (true, "bet" | "raise") => (1.0 + a.target.unwrap() as f64 / s.pot() as f64)
-                    .sqrt()
-                    .recip(),
+                (true, "bet" | "raise") => {
+                    let ratio = a.target.unwrap() as f64 / s.pot() as f64;
+                    let weight = (1.0 + ratio).sqrt().recip();
+                    // Dampen very large river wagers and learn their defenses
+                    // faster. Both players still face the actual chip risk.
+                    if priority_river && ratio > 8.0 {
+                        0.5 * weight
+                    } else {
+                        weight
+                    }
+                }
                 // Ordinary calls can learn faster than responses to very
                 // large bets. The pot here already includes the wager.
                 (true, "call")
@@ -103,6 +113,7 @@ pub(super) fn build(
                 {
                     0.5
                 }
+                (true, "call") if priority_river => 0.25,
                 (true, "call") => 0.125,
                 _ => 1.0,
             })

@@ -140,6 +140,15 @@ describe('interactive solve quality', () => {
     expect(next(196, 0.01001)).toBe(200);
     expect(next(196, 1)).toBe(292);
   });
+  it.each([[512, 100], [513, 108], [1024, 108], [1025, 116], [1176, 116]])(
+    'checks priority training at %i hands and continues after a near miss', (maximumPrivateRows, first) => {
+      const checks = runoutChecks(
+        { maximumPrivateRows, comboActionCellsUpperBound: 350_946_624 }, 0.005, 'wide-flop-priority',
+      );
+      expect(checks.first).toBe(first);
+      expect(checks.next(first, { nashConvBb: 0.01001, requestedTargetBb: 0.01 })).toBe(first + 4);
+    },
+  );
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
     expect(next(0.01001)).toBe(136);
