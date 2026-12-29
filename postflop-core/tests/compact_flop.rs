@@ -20,11 +20,14 @@ const PRIORITY_SCHEDULE: &str = "wide-flop-priority";
 const PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
 const ADAPTIVE_SCHEDULE: &str = "wide-flop-adaptive";
 const ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
-const PACKED_SCHEDULES: [&str; 4] = [
+const SELECTIVE_SCHEDULE: &str = "wide-flop-selective";
+const SELECTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-selective-v1";
+const PACKED_SCHEDULES: [&str; 5] = [
     COMPACT_SCHEDULE,
     ACCELERATED_SCHEDULE,
     PRIORITY_SCHEDULE,
     ADAPTIVE_SCHEDULE,
+    SELECTIVE_SCHEDULE,
 ];
 
 #[test]
@@ -213,6 +216,16 @@ fn adaptive_wide_called_histories_replay_across_batch_boundaries_and_lanes() {
     );
 }
 
+#[test]
+fn selective_wide_called_histories_replay_across_batch_boundaries_and_lanes() {
+    assert_wide_called_histories_replay(
+        high_wager_game(),
+        SELECTIVE_SCHEDULE,
+        SELECTIVE_ALGORITHM,
+        24,
+    );
+}
+
 fn assert_wide_called_histories_replay(
     mut game: GameSpec,
     schedule: &str,
@@ -364,6 +377,29 @@ fn adaptive_frozen_standard_result_matches_independent_pairwise_responses() {
         ADAPTIVE_SCHEDULE,
         ADAPTIVE_ALGORITHM,
     );
+}
+
+#[test]
+fn selective_frozen_standard_result_matches_independent_pairwise_responses() {
+    let game = high_wager_game();
+    // The river menu is eligible for the direct kernel, but each range
+    // is too narrow. These walks must use the existing adaptive fallback.
+    assert!(game.ranges.iter().all(|range| range.len() < 64));
+    let fallback = replay_snapshot(
+        &request(&game, ADAPTIVE_SCHEDULE, BUDGET_BYTES),
+        ADAPTIVE_ALGORITHM,
+        24,
+        0,
+    );
+    let selective = replay_snapshot(
+        &request(&game, SELECTIVE_SCHEDULE, BUDGET_BYTES),
+        SELECTIVE_ALGORITHM,
+        24,
+        0,
+    );
+    assert_eq!(selective["gameKey"], fallback["gameKey"]);
+    assert_eq!(selective["quality"], fallback["quality"]);
+    assert_frozen_standard_result_matches_pairs(game, SELECTIVE_SCHEDULE, SELECTIVE_ALGORITHM);
 }
 
 fn assert_frozen_standard_result_matches_pairs(game: GameSpec, schedule: &str, algorithm: &str) {

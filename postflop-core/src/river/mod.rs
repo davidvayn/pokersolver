@@ -37,6 +37,7 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_SELECTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-selective-v1";
 pub const WIDE_FLOP_ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
 pub const WIDE_FLOP_PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
 pub const WIDE_FLOP_ACCELERATED_ALGORITHM: &str =
@@ -62,6 +63,7 @@ pub enum TrainingSchedule {
     WideFlopAccelerated,
     WideFlopPriority,
     WideFlopAdaptive,
+    WideFlopSelective,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -85,7 +87,8 @@ impl TrainingSchedule {
             Self::WideFlopCompact
             | Self::WideFlopAccelerated
             | Self::WideFlopPriority
-            | Self::WideFlopAdaptive => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
+            | Self::WideFlopAdaptive
+            | Self::WideFlopSelective => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -98,11 +101,19 @@ impl TrainingSchedule {
                 | Self::WideFlopAccelerated
                 | Self::WideFlopPriority
                 | Self::WideFlopAdaptive
+                | Self::WideFlopSelective
         )
     }
 
+    fn adaptive_openings(self) -> bool {
+        matches!(self, Self::WideFlopAdaptive | Self::WideFlopSelective)
+    }
+
     fn prioritizes_rivers(self) -> bool {
-        matches!(self, Self::WideFlopPriority | Self::WideFlopAdaptive)
+        matches!(
+            self,
+            Self::WideFlopPriority | Self::WideFlopAdaptive | Self::WideFlopSelective
+        )
     }
 
     fn is_batched(self) -> bool {
@@ -540,6 +551,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopAccelerated
                     | TrainingSchedule::WideFlopPriority
                     | TrainingSchedule::WideFlopAdaptive
+                    | TrainingSchedule::WideFlopSelective
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -557,7 +569,7 @@ impl RiverSolve {
                 },
                 // Cubic averaging gives slightly more weight to earlier
                 // policies when river opening values are refreshed in place.
-                average: if self.schedule == TrainingSchedule::WideFlopAdaptive {
+                average: if self.schedule.adaptive_openings() {
                     linear.powi(3)
                 } else if self.schedule.is_weighted() {
                     linear.powi(4)
@@ -583,6 +595,8 @@ impl RiverSolve {
                         &mut scratch,
                         &mut self.parallel_scratch,
                         factors,
+                        (self.schedule == TrainingSchedule::WideFlopSelective)
+                            .then_some(self.iterations + 1),
                     );
                     continue;
                 }
@@ -663,8 +677,16 @@ impl RiverSolve {
         scratch: &mut [scratch::EvalFrame],
         mut parallel: Option<&mut [scratch::ParallelFrame]>,
     ) {
-        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
         let n = &self.nodes[id];
+        if CERTIFYING && n.state.phase == Phase::Chance && n.offset == n.end_offset {
+            // A runout with no strategic rows has no way for the responder to
+            // change its payoff. One f64 chance walk supplies both vectors,
+            // with each card reduced in the same order as the profile.
+            self.evaluate_into::<false>(id, p, opponent, &mut [], value, scratch, parallel);
+            response.copy_from_slice(value);
+            return;
+        }
+        let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
         if n.state.phase != Phase::Chance && n.state.phase != Phase::Decision {
             self.kernel(n.context).values_into(
                 p,
@@ -978,6 +1000,9 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopSelective => {
+                WIDE_FLOP_SELECTIVE_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopAdaptive => {
                 WIDE_FLOP_ADAPTIVE_ALGORITHM
             }

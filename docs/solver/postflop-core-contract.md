@@ -417,6 +417,32 @@ Fold/call responses and generic walks still return the incoming policy's
 expectation. The queue estimate can therefore include this local update.
 Only the complete frozen f64 check can qualify the average strategy.
 
+The flop-only `"wide-flop-selective"` schedule identifies results as
+`exact-flop-turn-river-weighted-dcfr-selective-v1`. It inherits the
+adaptive opening rule and discounts. The first iteration records all
+averages. At iterations 2 through 43, a river using the direct five-outcome
+kernel adds three times its normal reach-weighted policy to the average
+when the sum of its root node ID and the iteration is divisible by three.
+Otherwise it discounts just the stored mass scale, preserving the codes.
+Both seats use the same group. This deterministic sampling changes the
+average strategy. Every regret update still uses fresh payoffs. Other
+nodes always record the usual average and all averages update from
+iteration 44 onward, independently of the worker's batch sizes.
+
+Adaptive and selective parallel walks with at least 256 hands on the
+acting side can dispatch up to three cached flop all-ins in the turn
+queue. Each uses four disjoint output slices following the first wave of
+turn jobs. The coordinator computes compatible masses once. Each lane
+retains the original f64 summation order within a row. The extra job
+records and buffers fit the existing 2 MiB allowance. A payoff needing
+the asymmetric odd-pot transpose still takes the original path.
+
+In the frozen audit a forced chance subtree with no strategic rows
+produces the same profile and best-response values. Compute this
+vector once for that seat. Other subtrees retain the full response
+maximization. The WASM SIMD decoder normalizes pairs of rows in f64
+using the same per-row sums, divisions and uniform fallback.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -462,16 +488,17 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 129–256. A miss at the original lane count keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Above 256 hands in the larger range, the browser tries adaptive training
+Above 256 hands in the larger range, the browser tries selective training
 for the same Standard tree conditions as seeded training below, with
 at least 64 live hands on **each** side. It tries the eligible threaded
 lane counts in descending order even when serial f64 exceeds the budget.
 If none fits, the original `"wide-flop"` budget checks still apply.
-The [adaptive schedule](dcfr-adaptive-2026-12-28.md) first checks after
-88 iterations through 512 hands, 100 through 1,024 and 108 above that.
-Explicit priority solves retain the previous 100, 108 and 116 intervals.
-These initial intervals are empirical. Both schedules use the same rule
-for subsequent checks as accelerated, compact and seeded solves.
+The [selective schedule](dcfr-selective-2026-12-29.md) first checks after
+88 iterations through 512 hands, 98 through 1,024 and 106 above that.
+Explicit [adaptive](dcfr-adaptive-2026-12-28.md) and priority solves retain
+their initial intervals of 88/100/108 and 100/108/116 respectively.
+These intervals are empirical. All three schedules use the same rule for
+subsequent checks as accelerated, compact and seeded solves.
 
 Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten

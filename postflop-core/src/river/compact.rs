@@ -134,7 +134,16 @@ pub(super) fn policy(source: &[u16], scale: f64, out: &mut [f64], actions: usize
     // The node scale cancels out when normalizing. Using the squared codes
     // directly also prevents underflow for positive rows on exceptionally
     // low-reach branches. Both qualification and views use this policy.
-    unpack_average(source, AVERAGE_CODES_SQUARED, out);
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let start = match actions {
+        2 => simd::policy_two(source, out),
+        3 => simd::policy_three(source, out),
+        _ => 0,
+    };
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    let start = 0;
+    let out = &mut out[start..];
+    unpack_average(&source[start..], AVERAGE_CODES_SQUARED, out);
     match actions {
         2 => normalize(out.as_chunks_mut::<2>().0),
         3 => normalize(out.as_chunks_mut::<3>().0),
@@ -275,6 +284,75 @@ mod simd {
         }
     }
 
+    // u16 squares and their two- or three-term sums are exactly
+    // representable in f64. Divide each lane by its own row denominator,
+    // with the same uniform convention on empty rows.
+    #[inline]
+    fn squared_pair(codes: v128) -> v128 {
+        let values = f64x2_convert_low_i32x4(codes);
+        f64x2_mul(values, values)
+    }
+
+    #[inline]
+    fn probability(pair: v128, total: v128, uniform: v128) -> v128 {
+        let live = f64x2_gt(total, f64x2_splat(0.0));
+        v128_bitselect(f64x2_div(pair, total), uniform, live)
+    }
+
+    pub(super) fn policy_two(source: &[u16], out: &mut [f64]) -> usize {
+        let (codes, tail) = source.as_chunks::<8>();
+        let uniform = f64x2_splat(0.5);
+        for (codes, values) in codes.iter().zip(out.as_chunks_mut::<8>().0) {
+            // SAFETY: Each input block covers sixteen readable bytes.
+            let packed = unsafe { v128_load(codes.as_ptr().cast()) };
+            let low = i32x4_extend_low_u16x8(packed);
+            let high = i32x4_extend_high_u16x8(packed);
+            let rows = [
+                low,
+                i64x2_shuffle::<1, 0>(low, low),
+                high,
+                i64x2_shuffle::<1, 0>(high, high),
+            ];
+            for (codes, out) in rows.into_iter().zip(values.as_chunks_mut::<2>().0) {
+                let squares = squared_pair(codes);
+                let total = f64x2_add(squares, i64x2_shuffle::<1, 0>(squares, squares));
+                let output = probability(squares, total, uniform);
+                // SAFETY: Each two-action row covers all sixteen output bytes.
+                unsafe { v128_store(out.as_mut_ptr().cast(), output) };
+            }
+        }
+        source.len() - tail.len()
+    }
+
+    pub(super) fn policy_three(source: &[u16], out: &mut [f64]) -> usize {
+        let (codes, tail) = source.as_chunks::<6>();
+        let uniform = f64x2_splat(1.0 / 3.0);
+        for (codes, values) in codes.iter().zip(out.as_chunks_mut::<6>().0) {
+            // SAFETY: Exactly six u16 cells are exposed by the two unaligned
+            // loads. The three output pairs each cover sixteen writable bytes.
+            unsafe {
+                let first = i32x4_extend_low_u16x8(v128_load64_zero(codes.as_ptr().cast()));
+                let rest = i32x4_extend_low_u16x8(v128_load32_zero(codes.as_ptr().add(4).cast()));
+                let a = squared_pair(i32x4_shuffle::<0, 3, 0, 0>(first, rest));
+                let b = squared_pair(i32x4_shuffle::<1, 4, 0, 0>(first, rest));
+                let c = squared_pair(i32x4_shuffle::<2, 5, 0, 0>(first, rest));
+                let total = f64x2_add(f64x2_add(a, b), c);
+                let a = probability(a, total, uniform);
+                let b = probability(b, total, uniform);
+                let c = probability(c, total, uniform);
+                let pairs = [
+                    i64x2_shuffle::<0, 2>(a, b),
+                    i64x2_shuffle::<0, 3>(c, a),
+                    i64x2_shuffle::<1, 3>(b, c),
+                ];
+                for (pair, output) in pairs.into_iter().zip(values.as_chunks_mut::<2>().0) {
+                    v128_store(output.as_mut_ptr().cast(), pair);
+                }
+            }
+        }
+        source.len() - tail.len()
+    }
+
     pub(super) fn unpack_regret(source: &[i16], unit: f64, out: &mut [f64]) -> usize {
         let unit = f64x2_splat(unit);
         for (codes, values) in source
@@ -350,6 +428,37 @@ mod tests {
         assert_eq!(&decoded[9..], &[1.0, 0.0, 0.0]);
         for row in decoded.chunks_exact(3) {
             assert!((row.iter().sum::<f64>() - 1.0).abs() < 1e-14);
+        }
+    }
+
+    #[test]
+    fn frozen_policy_matches_scalar_division_for_each_row() {
+        for actions in [2, 3] {
+            // Four rows use SIMD in both layouts. The fifth tests a tail.
+            let choices = [0, 1, 563, u16::MAX];
+            let mut codes: Vec<_> = (0..actions * 5)
+                .map(|i| choices[i % choices.len()])
+                .collect();
+            codes[..actions].fill(0);
+            codes[actions..2 * actions].fill(0);
+            codes[actions] = u16::MAX;
+            let mut actual = vec![f64::NAN; codes.len()];
+            policy(&codes, f64::from_bits(1), &mut actual, actions);
+            let mut expected: Vec<_> = codes.iter().map(|&code| f64::from(code).powi(2)).collect();
+            for row in expected.chunks_exact_mut(actions) {
+                let total = row.iter().sum::<f64>();
+                if total == 0.0 {
+                    row.fill(1.0 / actions as f64);
+                } else {
+                    for value in row {
+                        *value /= total;
+                    }
+                }
+            }
+            assert_eq!(
+                actual.into_iter().map(f64::to_bits).collect::<Vec<_>>(),
+                expected.into_iter().map(f64::to_bits).collect::<Vec<_>>()
+            );
         }
     }
 

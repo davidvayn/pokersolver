@@ -4,6 +4,8 @@ use crate::{game::ValidatedGame, payoff, rules::Phase};
 use std::collections::HashMap;
 
 mod compact;
+#[cfg(feature = "parallel")]
+pub(super) use compact::FlopRows;
 pub(super) use compact::{compact_peak, COMPACT_WIDTH};
 
 pub(super) const SMALL_WIDTH: usize = 32;
@@ -257,6 +259,18 @@ impl Runouts {
             nodes,
             matrices: Matrices::Compact(Box::new(matrices)),
         })
+    }
+
+    #[cfg(feature = "parallel")]
+    pub(super) fn flop_rows(&self, id: usize, p: usize) -> Option<FlopRows<'_>> {
+        let Matrices::Compact(matrices) = &self.matrices else {
+            return None;
+        };
+        let index = self.nodes[id];
+        if index == NO_KERNEL {
+            return None;
+        }
+        matrices.flop_rows(usize::from(index), p)
     }
 
     pub(super) fn values_at(
@@ -634,6 +648,24 @@ mod tests {
                             let expected = original_walk(&solver, id, p, &reach);
                             let mut actual = vec![0.0; expected.len()];
                             assert!(runouts.values_at(id, p, &reach, &mut actual, hands));
+                            #[cfg(feature = "parallel")]
+                            {
+                                let rows = runouts.flop_rows(id, p);
+                                assert_eq!(
+                                    rows.is_some(),
+                                    prefix == 3 && (symmetric || !odd || p == 0)
+                                );
+                                if let Some(rows) = rows {
+                                    let mut split = vec![0.0; actual.len()];
+                                    hands.masses_into(p, &reach, &mut split);
+                                    for (i, chunk) in split.chunks_mut(4).enumerate() {
+                                        rows.price(&reach, i * 4, chunk);
+                                    }
+                                    for (a, b) in split.iter().zip(&actual) {
+                                        assert_eq!(a.to_bits(), b.to_bits());
+                                    }
+                                }
+                            }
                             for (a, b) in actual.into_iter().zip(expected) {
                                 assert!(
                                     (a - b).abs() < 2e-11,

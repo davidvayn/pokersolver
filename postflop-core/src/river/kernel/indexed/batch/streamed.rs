@@ -13,6 +13,38 @@ mod pair {
     };
     use core::arch::wasm32::{f64x2_extract_lane, i64x2_bitmask};
 
+    use core::arch::wasm32::{
+        f32x4_demote_f64x2_zero, f64x2_promote_low_f32x4, i32x4_shuffle, i64x2_shuffle, v128_load,
+    };
+
+    #[inline(always)]
+    pub(super) fn promote_low(values: super::Four) -> Pair {
+        f64x2_promote_low_f32x4(values)
+    }
+
+    #[inline(always)]
+    pub(super) fn promote_high(values: super::Four) -> Pair {
+        f64x2_promote_low_f32x4(i64x2_shuffle::<1, 0>(values, values))
+    }
+
+    #[inline(always)]
+    pub(super) unsafe fn load_reaches(
+        reaches: [&[f64]; 4],
+        folded: [&[f64]; 2],
+        offset: usize,
+    ) -> ([super::Four; 2], [Pair; 2]) {
+        // SAFETY: The caller verifies that every source contains both rows.
+        let load = |v: &[f64]| unsafe { v128_load(v.as_ptr().add(offset).cast()) };
+        let [a, b, c, d] = reaches.map(|v| f32x4_demote_f64x2_zero(load(v)));
+        let ab = i32x4_shuffle::<0, 4, 1, 5>(a, b);
+        let cd = i32x4_shuffle::<0, 4, 1, 5>(c, d);
+        let [a, b] = folded.map(load);
+        (
+            [i64x2_shuffle::<0, 2>(ab, cd), i64x2_shuffle::<1, 3>(ab, cd)],
+            [i64x2_shuffle::<0, 2>(a, b), i64x2_shuffle::<1, 3>(a, b)],
+        )
+    }
+
     #[inline(always)]
     pub(super) fn bits(mask: Pair) -> u32 {
         i64x2_bitmask(mask) as u32
@@ -66,6 +98,16 @@ mod pair {
     #[inline(always)]
     pub(super) fn le(a: Pair, b: Pair) -> Pair {
         std::array::from_fn(|i| if a[i] <= b[i] { -1.0 } else { 0.0 })
+    }
+
+    #[inline(always)]
+    pub(super) fn promote_low(values: super::Four) -> Pair {
+        [f64::from(values[0]), f64::from(values[1])]
+    }
+
+    #[inline(always)]
+    pub(super) fn promote_high(values: super::Four) -> Pair {
+        [f64::from(values[2]), f64::from(values[3])]
     }
 
     #[inline(always)]
@@ -178,28 +220,23 @@ fn ingress(hands: &Hands, batch: &RiverBatch<'_>, packed: &mut [Four]) -> (Margi
         cards: [PAIR_ZERO; CARDS],
         total: PAIR_ZERO,
     };
-    let mut rows = hands.combos[q]
+    let combos = &hands.combos[q];
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    assert!(batch
+        .reaches
         .iter()
-        .zip(packed)
-        .zip(a.iter().zip(b))
-        .zip(c.iter().zip(d))
-        .zip(batch.check_reach)
-        .zip(fold_a.iter().zip(fold_b));
+        .chain(&batch.fold_reaches)
+        .all(|v| v.len() >= combos.len()));
     let mut start = 0;
     for (high, &end) in hands.high_ends[q].iter().enumerate() {
         let end = end as usize;
         let mut high_mass = ZERO;
         let mut high_check = 0.0;
         let mut high_fold = PAIR_ZERO;
-        for (((((&combo, cell), (&a, &b)), (&c, &d)), &check), (&fold_a, &fold_b)) in
-            rows.by_ref().take(end - start)
-        {
-            // Canonical combos with the same high card are contiguous. No
-            // earlier combo contains this card, so its accumulator starts
-            // from zero. Keep it in registers until the block ends.
+        // Canonical combos with the same high card are contiguous. Its
+        // accumulator starts from zero and stays in registers for this block.
+        let mut insert = |combo: Combo, cell: &mut Four, reach, folded, check| {
             let low = combo.low as usize & (CARDS - 1);
-            let reach = pack(a as f32, b as f32, c as f32, d as f32);
-            let folded = pair::pack(fold_a, fold_b);
             *cell = reach;
             high_mass = add(high_mass, reach);
             high_check += check;
@@ -210,6 +247,38 @@ fn ingress(hands: &Hands, batch: &RiverBatch<'_>, packed: &mut [Four]) -> (Margi
             all.total = add(all.total, reach);
             all.check_total += check;
             folds.total = pair::add(folds.total, folded);
+        };
+        #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+        let scalar_start = start;
+        #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+        let scalar_start = {
+            let vector_end = start + ((end - start) & !1);
+            let combos = combos[start..vector_end].as_chunks::<2>().0;
+            let checks = batch.check_reach[start..vector_end].as_chunks::<2>().0;
+            let cells = packed[start..vector_end].as_chunks_mut::<2>().0;
+            for (block, ((&[c0, c1], &[check0, check1]), [cell0, cell1])) in
+                combos.iter().zip(checks).zip(cells).enumerate()
+            {
+                // SAFETY: Both rows are inside this high-card block, and the
+                // length checks at ingress cover all canonical rows.
+                let ([reach0, reach1], [fold0, fold1]) = unsafe {
+                    pair::load_reaches(batch.reaches, batch.fold_reaches, start + 2 * block)
+                };
+                insert(c0, cell0, reach0, fold0, check0);
+                insert(c1, cell1, reach1, fold1, check1);
+            }
+            vector_end
+        };
+        for j in scalar_start..end {
+            let reach = pack(a[j] as f32, b[j] as f32, c[j] as f32, d[j] as f32);
+            let folded = pair::pack(fold_a[j], fold_b[j]);
+            insert(
+                combos[j],
+                &mut packed[j],
+                reach,
+                folded,
+                batch.check_reach[j],
+            );
         }
         all.cards[high] = high_mass;
         all.check_cards[high] = high_check;
@@ -313,10 +382,18 @@ fn sweep<const S: usize, const SAME_ORDER: bool, const OUTPUT_CHECK_MASS: bool>(
             let weaker = lower.remove(high, low, ZERO);
             let equal = tied.remove(high, low, same_packed);
             let value = add(add(mul(mass, loss), mul(weaker, win)), mul(equal, tie));
-            let mut masses = unpack(mass).map(f64::from);
-            let mut values = unpack(value).map(f64::from);
             let rare = bits(le(mass, small)) & active;
-            if rare != 0 {
+            let (response_mass, response_value, wager_value) = if rare == 0 {
+                (
+                    pair::promote_low(mass),
+                    pair::promote_low(value),
+                    pair::promote_high(value),
+                )
+            } else {
+                // Keep both scalar arrays and the extra mass lanes on the
+                // cancellation path. Normally only response mass is needed.
+                let mut masses = unpack(mass).map(f64::from);
+                let mut values = unpack(value).map(f64::from);
                 correct_showdowns(
                     hands,
                     p,
@@ -328,7 +405,14 @@ fn sweep<const S: usize, const SAME_ORDER: bool, const OUTPUT_CHECK_MASS: bool>(
                     &mut masses,
                     &mut values,
                 );
-            }
+                (
+                    pair::pack(masses[0], masses[1]),
+                    pair::pack(values[0], values[1]),
+                    pair::pack(values[2], values[3]),
+                )
+            };
+            [first_mass[i], second_mass[i]] = pair::unpack(response_mass);
+            [first_response[i], second_response[i]] = pair::unpack(response_value);
 
             let check_mass = all.remove_check(high, low, same_check);
             let (check_mass, check_value) = if check_mass <= check_small {
@@ -365,14 +449,7 @@ fn sweep<const S: usize, const SAME_ORDER: bool, const OUTPUT_CHECK_MASS: bool>(
             } else {
                 folded
             };
-            let [left, right] = pair::unpack(pair::add(
-                pair::mul(folded, fold_pay),
-                pair::pack(values[2], values[3]),
-            ));
-            first_mass[i] = masses[0];
-            second_mass[i] = masses[1];
-            first_response[i] = values[0];
-            second_response[i] = values[1];
+            let [left, right] = pair::unpack(pair::add(pair::mul(folded, fold_pay), wager_value));
             first_wager[i] = left;
             second_wager[i] = right;
         }

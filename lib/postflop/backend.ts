@@ -95,7 +95,7 @@ export function chooseWorkerPlan(
   }
   const boardCards = game.board.length;
   const { targetPotFraction } = options;
-  const compactSchedule = 'wide-flop-adaptive';
+  const compactSchedule = 'wide-flop-selective';
   let compactRefusal: SolverPlan | undefined;
   if (useCompactFlopSchedule(game, serial, targetPotFraction)) {
     // Compact tables can fit within a budget that rules out serial f64.

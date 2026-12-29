@@ -126,7 +126,10 @@ large river wager regret weights and ranks independent turn jobs by estimated
 river deviation gains. [`wide-flop-adaptive`](../docs/solver/dcfr-adaptive-2026-12-28.md)
 retains this queue and refreshes opening values within each eligible
 river walk. It doubles opening seed scales and uses cubic averaging.
-Every job still runs on every walk. Each visited
+[`wide-flop-selective`](../docs/solver/dcfr-selective-2026-12-29.md)
+rotates early river average updates, while all regret and payoff calculations
+still run on every walk. Eligible all-in rows share the turn job queue.
+Each visited
 node is normalized into bounded scratch. Frozen views, both best responses
 and hashes normalize the same average rows on demand in f64. Earlier
 algorithms preserve their original arithmetic and replay identities.

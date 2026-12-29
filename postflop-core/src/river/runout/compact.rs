@@ -296,6 +296,26 @@ impl Compact {
         ))
     }
 
+    #[cfg(feature = "parallel")]
+    pub(super) fn flop_rows(&self, index: usize, p: usize) -> Option<FlopRows<'_>> {
+        let prices = &self.prices[index];
+        if prices.slot != FLOP_SLOT {
+            return None;
+        }
+        let counts = self.flop.as_ref()?;
+        let net = &counts.net[if self.symmetric_support { 0 } else { p }];
+        // The odd-pot asymmetric transpose path needs its original traversal.
+        if net.is_empty() {
+            return None;
+        }
+        let price = &prices.players[p];
+        Some(FlopRows {
+            net,
+            ties: (price.ties != 0.0).then_some(&counts.ties),
+            price,
+        })
+    }
+
     pub(super) fn values(
         &self,
         index: usize,
@@ -321,6 +341,31 @@ impl Compact {
                 self.symmetric_support,
             );
         }
+    }
+}
+
+// A prepared flop matrix can price independent contiguous own-hand rows.
+// Every row still scans the complete opposing reach in the original order.
+#[cfg(feature = "parallel")]
+#[derive(Clone, Copy)]
+pub(in crate::river) struct FlopRows<'a> {
+    net: &'a [i16],
+    ties: Option<&'a [i16]>,
+    price: &'a Price,
+}
+
+#[cfg(feature = "parallel")]
+impl FlopRows<'_> {
+    pub(in crate::river) fn price(self, opponent: &[f64], first: usize, out: &mut [f64]) {
+        let start = first * opponent.len();
+        let end = start + out.len() * opponent.len();
+        price_rows(
+            &self.net[start..end],
+            self.ties.map(|ties| &ties[start..end]),
+            opponent,
+            self.price,
+            out,
+        );
     }
 }
 
@@ -424,30 +469,44 @@ impl<T: Copy + Into<f64>> Counts<T> {
             return;
         }
         let net = &self.net[if symmetric { 0 } else { p }];
-        let width = opponent.len();
-        let (reach, tail) = opponent.as_chunks::<4>();
-        let mut live = [0; COMPACT_WIDTH / 4];
-        let mut len = 0;
-        for (i, chunk) in reach.iter().enumerate() {
-            if chunk.iter().any(|&w| w != 0.0) {
-                live[len] = i;
-                len += 1;
-            }
+        price_rows(
+            net,
+            (price.ties != 0.0).then_some(&self.ties),
+            opponent,
+            price,
+            out,
+        );
+    }
+}
+
+#[inline]
+fn price_rows<T: Copy + Into<f64>>(
+    net: &[T],
+    ties: Option<&[T]>,
+    opponent: &[f64],
+    price: &Price,
+    out: &mut [f64],
+) {
+    let width = opponent.len();
+    let (reach, tail) = opponent.as_chunks::<4>();
+    let mut live = [0; COMPACT_WIDTH / 4];
+    let mut len = 0;
+    for (i, chunk) in reach.iter().enumerate() {
+        if chunk.iter().any(|&w| w != 0.0) {
+            live[len] = i;
+            len += 1;
         }
-        let sparse = (len < reach.len() / 2).then_some(&live[..len]);
-        for (i, (value, net)) in out.iter_mut().zip(net.chunks_exact(width)).enumerate() {
-            if *value == 0.0 {
-                continue;
-            }
-            let ties = if price.ties == 0.0 {
-                0.0
-            } else {
-                dot(&self.ties[i * width..(i + 1) * width], reach, tail, sparse)
-            };
-            *value = *value * price.baseline
-                + dot(net, reach, tail, sparse) * price.net
-                + ties * price.ties;
+    }
+    let sparse = (len < reach.len() / 2).then_some(&live[..len]);
+    for (i, (value, net)) in out.iter_mut().zip(net.chunks_exact(width)).enumerate() {
+        if *value == 0.0 {
+            continue;
         }
+        let ties = ties.map_or(0.0, |ties| {
+            dot(&ties[i * width..(i + 1) * width], reach, tail, sparse)
+        });
+        *value =
+            *value * price.baseline + dot(net, reach, tail, sparse) * price.net + ties * price.ties;
     }
 }
 

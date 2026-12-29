@@ -111,9 +111,13 @@ export function runoutChecks(
   targetPotFraction: number,
   schedule?: TrainingSchedule,
 ) {
+  // These are empirical first audit times for each version. A miss
+  // always schedules another full evaluation.
+  if (schedule === 'wide-flop-selective') {
+    const first = plan.maximumPrivateRows <= 512 ? 88 : plan.maximumPrivateRows <= 1024 ? 98 : 106;
+    return { first, next: nextBatchedCheck };
+  }
   if (schedule === 'wide-flop-adaptive') {
-    // Seed strength and immediate opening values move the first useful
-    // audit earlier. A missed check still requires a full new evaluation.
     const first = plan.maximumPrivateRows <= 512 ? 88 : plan.maximumPrivateRows <= 1024 ? 100 : 108;
     return { first, next: nextBatchedCheck };
   }

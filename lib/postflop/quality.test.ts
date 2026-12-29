@@ -149,17 +149,22 @@ describe('interactive solve quality', () => {
       expect(checks.next(first, { nashConvBb: 0.01001, requestedTargetBb: 0.01 })).toBe(first + 4);
     },
   );
-  it.each([[257, 88], [512, 88], [513, 100], [1024, 100], [1025, 108], [1176, 108]])(
-    'checks adaptive training at %i hands and bounds the delay after a miss', (maximumPrivateRows, first) => {
+  it.each([
+    ['wide-flop-adaptive', 88, 100, 108],
+    ['wide-flop-selective', 88, 98, 106],
+  ] as const)('checks %s at the measured widths and bounds the delay after a miss', (schedule, lo, mid, hi) => {
+    for (const [maximumPrivateRows, first] of [
+      [257, lo], [512, lo], [513, mid], [1024, mid], [1025, hi], [1176, hi],
+    ]) {
       const checks = runoutChecks(
-        { maximumPrivateRows, comboActionCellsUpperBound: 350_946_624 }, 0.005, 'wide-flop-adaptive',
+        { maximumPrivateRows, comboActionCellsUpperBound: 350_946_624 }, 0.005, schedule,
       );
       const next = (nashConvBb: number) => checks.next(first, { nashConvBb, requestedTargetBb: 0.01 });
-      expect(checks.first).toBe(first);
+      expect(checks.first, String(maximumPrivateRows)).toBe(first);
       expect(next(0.01001)).toBe(first + 4);
       expect(next(1)).toBe(first + 96);
-    },
-  );
+    }
+  });
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
     expect(next(0.01001)).toBe(136);

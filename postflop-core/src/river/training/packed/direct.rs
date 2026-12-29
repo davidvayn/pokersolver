@@ -9,6 +9,23 @@ use crate::river::{
 const REGRET_CODES: f64 = i16::MAX as f64;
 const AVERAGE_CODES_SQUARED: f64 = (u16::MAX as f64) * (u16::MAX as f64);
 
+// Always record the initial profile. While early policies are changing
+// rapidly, rotate the direct river subtrees in three groups. All seats
+// and actions at one river use the same sampling weight. Node IDs and
+// absolute iteration counts are independent of lane order and batching.
+fn average_weight(iteration: Option<u32>, id: usize) -> f64 {
+    match iteration {
+        Some(t @ 2..=43) => {
+            if (id % 3 + t as usize).is_multiple_of(3) {
+                3.0
+            } else {
+                0.0
+            }
+        }
+        _ => 1.0,
+    }
+}
+
 impl Walk<'_> {
     pub(super) fn river_direct(
         &self,
@@ -118,7 +135,8 @@ impl Walk<'_> {
             .into_iter()
             .map(|id| tables.scales[id - tables.first][1])
             .fold(0.0, f64::max);
-        let reference = if stored < 1e-24 {
+        let weight = average_weight(self.selective_iteration, id);
+        let reference = if weight != 0.0 && stored < 1e-24 {
             own.iter()
                 .copied()
                 .fold(stored, f64::max)
@@ -154,22 +172,25 @@ impl Walk<'_> {
         if root_is_ours {
             let offset = ours.offset - tables.base;
             let check_own = &mut frame.own[..width];
-            action_reaches::<3, true>(
-                &tables.regrets[offset..offset + 3 * width],
-                own,
-                [check_own, &mut [], &mut []],
-            );
+            if weight != 0.0 {
+                action_reaches::<3, true>(
+                    &tables.regrets[offset..offset + 3 * width],
+                    own,
+                    [check_own, &mut [], &mut []],
+                );
+            }
             for (id, mass, call) in response_data {
                 let node = &self.nodes[id];
                 update_decision::<2, true>(
                     id,
                     node,
-                    check_own,
+                    if weight != 0.0 { check_own } else { own },
                     [mass, call, mass],
                     terminal(node, 0)[0],
                     check_value,
                     self.discount,
                     false,
+                    weight,
                     reference,
                     tables,
                     stage,
@@ -185,6 +206,7 @@ impl Walk<'_> {
             value,
             self.discount.at(ours),
             self.adaptive,
+            weight,
             reference,
             tables,
             stage,
@@ -201,6 +223,7 @@ impl Walk<'_> {
                     value,
                     self.discount,
                     false,
+                    weight,
                     reference,
                     tables,
                     stage,
@@ -289,10 +312,12 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
     value: &mut [f64],
     discount: Discount,
     immediate: bool,
+    weight: f64,
     reference: f64,
     tables: &mut Tables,
     stage: &mut Staging,
 ) {
+    let record = weight != 0.0;
     let cells = own.len() * ACTIONS;
     let offset = node.offset - tables.base;
     let regrets = &mut tables.regrets[offset..offset + cells];
@@ -302,7 +327,7 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
         immediate,
         regret_unit: (scale[0] / REGRET_CODES) as f32,
         average_unit: ((scale[1] / reference) * (discount.average / AVERAGE_CODES_SQUARED)) as f32,
-        average_reach: discount.average / reference,
+        average_reach: weight * discount.average / reference,
         previous_average: scale[1] > 0.0 && discount.average > 0.0,
         positive: discount.positive as f32,
         negative: discount.negative as f32,
@@ -312,7 +337,13 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
     let next_regret = staging_f32(&mut stage.regrets, cells);
     let next_average = staging_f32(&mut stage.average, cells);
     #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
-    let (done, mut regret_max, mut average_max) = simd::update::<ACTIONS, RESPONSE>(
+    let kernel = if record {
+        simd::update::<ACTIONS, RESPONSE, true>
+    } else {
+        simd::update::<ACTIONS, RESPONSE, false>
+    };
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let (done, mut regret_max, mut average_max) = kernel(
         regrets,
         average,
         own,
@@ -345,6 +376,11 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
                 } else {
                     factors.negative
                 };
+            next_regret[cell] = regret;
+            regret_max = regret_max.max(regret.abs());
+            if !record {
+                continue;
+            }
             let code = f32::from(average[cell]);
             let mass = (code * code) * factors.average_unit + reach * policy[a];
             let supports =
@@ -354,9 +390,7 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
             } else {
                 mass
             };
-            next_regret[cell] = regret;
             next_average[cell] = mass;
-            regret_max = regret_max.max(regret.abs());
             average_max = average_max.max(mass);
         }
         // Opening decisions can pass the new continuation value to earlier
@@ -377,7 +411,11 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
         &next_regret[..vector_cells],
         &next_average[..vector_cells],
         &mut regrets[..vector_cells],
-        &mut average[..vector_cells],
+        if record {
+            &mut average[..vector_cells]
+        } else {
+            &mut []
+        },
         regret_max,
         average_max,
     );
@@ -386,6 +424,14 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
         &mut regrets[vector_cells..],
         regret_max,
     );
+    if !record {
+        // The discount applies to all existing masses equally. Moving
+        // just the shared scale preserves their relative probabilities.
+        if scale[1] > 0.0 {
+            scale[1] = (scale[1] * discount.average).max(f64::from_bits(1));
+        }
+        return;
+    }
     let average_scale = pack_average_with_max(
         &next_average[vector_cells..],
         &mut average[vector_cells..],
@@ -692,7 +738,7 @@ mod simd {
         width
     }
 
-    pub(super) fn update<const ACTIONS: usize, const RESPONSE: bool>(
+    pub(super) fn update<const ACTIONS: usize, const RESPONSE: bool, const RECORD: bool>(
         regrets: &[i16],
         average: &[u16],
         own: &[f64],
@@ -716,7 +762,7 @@ mod simd {
         for i in (0..width).step_by(4) {
             let offset = i * ACTIONS;
             let regrets = codes::<ACTIONS, false, _>(&regrets[offset..]);
-            let average = codes::<ACTIONS, true, _>(&average[offset..]);
+
             let sigma = policy::<ACTIONS>(regrets);
             let first = f32x4_mul(demote(load_f64(&children[0][i..])), fold);
             let second = demote(load_f64(&children[1][i..]));
@@ -728,35 +774,40 @@ mod simd {
             } else {
                 zero
             };
-            let [low, high] = load_f64(&own[i..]).map(|w| f64x2_mul(w, average_reach));
-            let reach_positive = i32x4_shuffle::<0, 2, 4, 6>(
-                f64x2_gt(low, f64x2_splat(0.0)),
-                f64x2_gt(high, f64x2_splat(0.0)),
-            );
-            let reach = v128_bitselect(
-                f32x4_pmax(demote([low, high]), min_positive),
-                zero,
-                reach_positive,
-            );
-
             let mut r = [zero; 3];
-            let mut a = [zero; 3];
             for (action, child) in [first, second, third].into_iter().enumerate().take(ACTIONS) {
                 let delta = f32x4_mul(f32x4_sub(child, expected), weights[action]);
                 let changed = f32x4_add(f32x4_mul(regrets[action], regret_unit), delta);
                 let discount = v128_bitselect(discount[0], discount[1], f32x4_ge(changed, zero));
                 r[action] = f32x4_mul(changed, discount);
                 max_regret = f32x4_pmax(max_regret, f32x4_abs(r[action]));
+            }
+            if RECORD {
+                let average = codes::<ACTIONS, true, _>(&average[offset..]);
+                let [low, high] = load_f64(&own[i..]).map(|w| f64x2_mul(w, average_reach));
+                let reach_positive = i32x4_shuffle::<0, 2, 4, 6>(
+                    f64x2_gt(low, f64x2_splat(0.0)),
+                    f64x2_gt(high, f64x2_splat(0.0)),
+                );
+                let reach = v128_bitselect(
+                    f32x4_pmax(demote([low, high]), min_positive),
+                    zero,
+                    reach_positive,
+                );
 
-                let code = average[action];
-                let old = f32x4_mul(f32x4_mul(code, code), average_unit);
-                let mass = f32x4_add(old, f32x4_mul(reach, sigma[action]));
-                let mut support = v128_and(reach_positive, f32x4_gt(sigma[action], zero));
-                if factors.previous_average {
-                    support = v128_or(support, f32x4_gt(code, zero));
+                let mut a = [zero; 3];
+                for action in 0..ACTIONS {
+                    let code = average[action];
+                    let old = f32x4_mul(f32x4_mul(code, code), average_unit);
+                    let mass = f32x4_add(old, f32x4_mul(reach, sigma[action]));
+                    let mut support = v128_and(reach_positive, f32x4_gt(sigma[action], zero));
+                    if factors.previous_average {
+                        support = v128_or(support, f32x4_gt(code, zero));
+                    }
+                    a[action] = v128_bitselect(f32x4_pmax(mass, min_positive), mass, support);
+                    max_average = f32x4_pmax(max_average, a[action]);
                 }
-                a[action] = v128_bitselect(f32x4_pmax(mass, min_positive), mass, support);
-                max_average = f32x4_pmax(max_average, a[action]);
+                store_actions::<ACTIONS>(&mut next_average[offset..], a);
             }
             if !RESPONSE && factors.immediate {
                 let next = policy::<3>(r);
@@ -774,7 +825,6 @@ mod simd {
             store_f64(&mut values[i..], [low, high]);
 
             store_actions::<ACTIONS>(&mut next_regret[offset..], r);
-            store_actions::<ACTIONS>(&mut next_average[offset..], a);
         }
         (
             width,
@@ -787,5 +837,31 @@ mod simd {
     fn horizontal_max(value: v128) -> f32 {
         let pairs = f32x4_pmax(value, i64x2_shuffle::<1, 0>(value, value));
         f32x4_extract_lane::<0>(pairs).max(f32x4_extract_lane::<1>(pairs))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::average_weight;
+    #[test]
+    fn rotate_all_river_groups_and_resume_full_averaging() {
+        for id in 0..6 {
+            assert_eq!(average_weight(None, id), 1.0);
+            assert_eq!(average_weight(Some(1), id), 1.0);
+            assert_eq!(average_weight(Some(44), id), 1.0);
+            for first in (2..=43).step_by(3) {
+                let weights = [0, 1, 2].map(|offset| average_weight(Some(first + offset), id));
+                assert_eq!(weights.iter().filter(|&&w| w == 3.0).count(), 1);
+                assert_eq!(weights.iter().sum::<f64>(), 3.0);
+            }
+        }
+        for t in 2..=43 {
+            assert_eq!(
+                (0..3)
+                    .filter(|&id| average_weight(Some(t), id) > 0.0)
+                    .count(),
+                1
+            );
+        }
     }
 }

@@ -62,7 +62,7 @@ impl PackedTables {
             &mut regrets,
             &mut scales,
         );
-        if schedule == TrainingSchedule::WideFlopAdaptive {
+        if schedule.adaptive_openings() {
             // Strengthen the opening prior without changing the seeded policy,
             // its support, or any average mass. Calls keep their original
             // scale because the pot already includes the outstanding wager.
@@ -75,7 +75,7 @@ impl PackedTables {
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
-            adaptive: schedule == TrainingSchedule::WideFlopAdaptive,
+            adaptive: schedule.adaptive_openings(),
             accelerated: schedule != TrainingSchedule::WideFlopCompact,
             #[cfg(feature = "parallel")]
             priority: (schedule.prioritizes_rivers() && workers > 0).then(priority::Order::default),
@@ -107,8 +107,10 @@ impl PackedTables {
         scratch: &mut [scratch::Frame],
         parallel: &mut [scratch::ParallelFrame],
         discount: Discount,
+        selective_iteration: Option<u32>,
     ) {
         let walk = Walk {
+            selective_iteration,
             accelerated: self.accelerated,
             adaptive: self.adaptive,
             game,
@@ -179,6 +181,7 @@ struct Tables<'a> {
 }
 
 struct Walk<'a> {
+    selective_iteration: Option<u32>,
     accelerated: bool,
     adaptive: bool,
     game: &'a ValidatedGame,
@@ -286,22 +289,26 @@ impl Walk<'_> {
         }
         let (frame, tail) = scratch.split_first_mut().unwrap();
         if n.state.phase == Phase::Chance {
+            #[cfg(feature = "parallel")]
+            if n.state.board.len() == 3 {
+                if let Some(done) = self.finished.iter().find(|b| b.id == id) {
+                    if n.offset == n.end_offset {
+                        value.copy_from_slice(&done.values);
+                    } else {
+                        value.fill(0.0);
+                        for child in done.values.chunks_exact(own.len()) {
+                            accumulate(value, child);
+                        }
+                    }
+                    return;
+                }
+            }
             if n.offset == n.end_offset
                 && self.runouts.is_some_and(|runouts| {
                     runouts.values_at(id, p, opponent, value, self.kernel(n))
                 })
             {
                 return;
-            }
-            #[cfg(feature = "parallel")]
-            if n.state.board.len() == 3 {
-                if let Some(done) = self.finished.iter().find(|b| b.id == id) {
-                    value.fill(0.0);
-                    for child in done.values.chunks_exact(own.len()) {
-                        accumulate(value, child);
-                    }
-                    return;
-                }
             }
             let chance = (48 - n.state.board.len()) as f64;
             let weighted = &mut frame.masses[..opponent.len()];
