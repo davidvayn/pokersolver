@@ -401,6 +401,22 @@ frontier falls back before altering any policy data. Reductions preserve
 the original card order. The [benchmark report](dcfr-priority-2026-12-28.md)
 also measures the effect of allowing deviations against a frozen river policy.
 
+The flop-only `"wide-flop-adaptive"` schedule identifies its results as
+`exact-flop-turn-river-weighted-dcfr-adaptive-v1`. It keeps the priority
+queue, wager weights, table sizes and chance order. On all streets it
+doubles the packed seed's regret scale when neither player faces a bet.
+This leaves the first policy intact. It discounts prior average mass by
+`(t / (t + 1))^3` in place of the priority schedule's fourth power.
+
+At each eligible three-action river opening, the direct kernel computes
+the normal regret increments and average from the incoming policy. Before
+packing, it matches the updated positive regrets and returns that policy's
+expectation of the already computed child values to the parent. Totals
+below the smallest normal f32 use uniform play for this calculation.
+Fold/call responses and generic walks still return the incoming policy's
+expectation. The queue estimate can therefore include this local update.
+Only the complete frozen f64 check can qualify the average strategy.
+
 With 64 hands per seat up to the schedule's cap, a compiled blocker index and two distinct
 wagers followed by fold/call at both river openings, training prepares all
 opposing reaches together. [One rank and blocker sweep](dcfr-five-outcomes-2026-12-25.md)
@@ -446,15 +462,16 @@ through 32, `"wide-flop-dense"` at 33–128, and `"wide-flop-extended"` at
 129–256. A miss at the original lane count keeps `"wide-flop"`.
 Both preview and start perform the same preflight.
 
-Above 256 hands in the larger range, the browser tries priority training
+Above 256 hands in the larger range, the browser tries adaptive training
 for the same Standard tree conditions as seeded training below, with
 at least 64 live hands on **each** side. It tries the eligible threaded
 lane counts in descending order even when serial f64 exceeds the budget.
 If none fits, the original `"wide-flop"` budget checks still apply.
-The priority schedule first checks after 100 iterations through 512
-hands, 108 iterations through 1,024 and 116 above that. Those initial
-intervals are empirical. It uses the same rule for subsequent checks
-as accelerated, compact and seeded solves.
+The [adaptive schedule](dcfr-adaptive-2026-12-28.md) first checks after
+88 iterations through 512 hands, 100 through 1,024 and 108 above that.
+Explicit priority solves retain the previous 100, 108 and 116 intervals.
+These initial intervals are empirical. Both schedules use the same rule
+for subsequent checks as accelerated, compact and seeded solves.
 
 Before the dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten

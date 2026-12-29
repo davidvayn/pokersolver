@@ -18,6 +18,14 @@ const ACCELERATED_SCHEDULE: &str = "wide-flop-accelerated";
 const ACCELERATED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-accelerated-v1";
 const PRIORITY_SCHEDULE: &str = "wide-flop-priority";
 const PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
+const ADAPTIVE_SCHEDULE: &str = "wide-flop-adaptive";
+const ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
+const PACKED_SCHEDULES: [&str; 4] = [
+    COMPACT_SCHEDULE,
+    ACCELERATED_SCHEDULE,
+    PRIORITY_SCHEDULE,
+    ADAPTIVE_SCHEDULE,
+];
 
 #[test]
 fn compact_plans_fit_the_full_rainbow_benchmark_tree_in_two_gib() {
@@ -50,7 +58,7 @@ fn compact_plans_fit_the_full_rainbow_benchmark_tree_in_two_gib() {
         assert!(!classic.fits);
         assert_eq!(classic.public_nodes_upper_bound, 338_654);
 
-        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE, PRIORITY_SCHEDULE] {
+        for schedule in PACKED_SCHEDULES {
             let plan = RiverSolve::plan(&request(&game, schedule, BUDGET_BYTES), 10).unwrap();
             assert!(plan.fits, "{schedule} with {width} hands: {plan:?}");
             assert_eq!(plan.worker_threads, 10);
@@ -79,7 +87,7 @@ fn compact_construction_enforces_the_exact_plan_budget() {
     let game = representative_game();
     let lanes = if cfg!(feature = "parallel") { 10 } else { 0 };
     with_lanes(lanes, || {
-        for schedule in [COMPACT_SCHEDULE, ACCELERATED_SCHEDULE, PRIORITY_SCHEDULE] {
+        for schedule in PACKED_SCHEDULES {
             let plan = RiverSolve::plan(&request(&game, schedule, BUDGET_BYTES), lanes).unwrap();
             let short = request(&game, schedule, plan.estimated_peak_bytes - 1);
             let error = RiverSolve::from_json(&short)
@@ -181,35 +189,79 @@ fn accelerated_wide_river_replay_matches_across_batch_boundaries_and_lanes() {
 
 #[test]
 fn priority_wide_called_histories_replay_across_batch_boundaries_and_lanes() {
-    let mut game = priority_game();
+    let snapshot = assert_wide_called_histories_replay(
+        priority_game(),
+        PRIORITY_SCHEDULE,
+        PRIORITY_ALGORITHM,
+        32,
+    );
+    // Recorded with the previous native priority release.
+    assert_eq!(
+        snapshot.strategy_key,
+        "d693a327b0251747f48c8f29f434cad21fbaf4e038ec3b70840692a155581cf2"
+    );
+    assert_close(snapshot.quality.nash_conv_bb, 0.017240781903626323);
+}
+
+#[test]
+fn adaptive_wide_called_histories_replay_across_batch_boundaries_and_lanes() {
+    assert_wide_called_histories_replay(
+        high_wager_game(),
+        ADAPTIVE_SCHEDULE,
+        ADAPTIVE_ALGORITHM,
+        16,
+    );
+}
+
+fn assert_wide_called_histories_replay(
+    mut game: GameSpec,
+    schedule: &str,
+    algorithm: &str,
+    iterations: u32,
+) -> Snapshot {
     set_wide_ranges(&mut game);
     let ordinary =
         RiverSolve::plan(&request(&game, ACCELERATED_SCHEDULE, BUDGET_BYTES), 0).unwrap();
-    let request = request(&game, PRIORITY_SCHEDULE, BUDGET_BYTES);
+    let request = request(&game, schedule, BUDGET_BYTES);
     let plan = RiverSolve::plan(&request, 0).unwrap();
     assert!(plan.fits);
     assert_eq!(plan.maximum_private_rows, 259);
     assert_eq!(plan.game_key, ordinary.game_key);
-    let expected = with_lanes(0, || {
+    let snapshot = with_lanes(0, || {
         let mut solve = RiverSolve::from_json(&request).unwrap();
-        solve.step(24).unwrap();
-        let _ = solve.check().unwrap();
+        solve.step(iterations - 8).unwrap();
+        solve.check().unwrap();
         solve.step(8).unwrap();
         let snapshot = solve.check().unwrap();
-        check_snapshot(&snapshot, &request, PRIORITY_ALGORITHM, 0);
-        assert_eq!(snapshot.iterations, 32);
+        check_snapshot(&snapshot, &request, algorithm, 0);
+        assert_eq!(snapshot.iterations, iterations);
         assert_eq!(snapshot.board_contexts, 1 + 49 + 49 * 48);
         assert_eq!(snapshot.nodes as u64, ordinary.public_nodes_upper_bound);
         assert_eq!(
             snapshot.combo_action_cells as u64,
             ordinary.combo_action_cells_upper_bound
         );
-        frozen_snapshot(&snapshot)
+        snapshot
     });
     let lanes = if cfg!(feature = "parallel") { 10 } else { 0 };
     assert_eq!(
-        replay_snapshot(&request, PRIORITY_ALGORITHM, 32, lanes),
-        expected
+        replay_snapshot(&request, algorithm, iterations, lanes),
+        frozen_snapshot(&snapshot)
+    );
+    snapshot
+}
+
+#[test]
+fn priority_keeps_its_recorded_strategy_with_large_river_wagers() {
+    let request = request(&high_wager_game(), PRIORITY_SCHEDULE, BUDGET_BYTES);
+    let snapshot = replay_snapshot(&request, PRIORITY_ALGORITHM, 16, 0);
+    assert_eq!(
+        snapshot["strategyKey"],
+        "f62de1383949cf88d5a181057e1e85ecd48064e284f2589d5eaf692adc926c29"
+    );
+    assert_close(
+        snapshot["quality"]["nashConvBb"].as_f64().unwrap(),
+        0.5223591406327555,
     );
 }
 
@@ -305,6 +357,15 @@ fn priority_frozen_standard_result_matches_independent_pairwise_responses() {
     );
 }
 
+#[test]
+fn adaptive_frozen_standard_result_matches_independent_pairwise_responses() {
+    assert_frozen_standard_result_matches_pairs(
+        high_wager_game(),
+        ADAPTIVE_SCHEDULE,
+        ADAPTIVE_ALGORITHM,
+    );
+}
+
 fn assert_frozen_standard_result_matches_pairs(game: GameSpec, schedule: &str, algorithm: &str) {
     let request = request(&game, schedule, BUDGET_BYTES);
     with_lanes(0, || {
@@ -373,6 +434,17 @@ fn priority_game() -> GameSpec {
     game.betting.streets[0].bets[0] = vec![Size::To { chips: 1000 }];
     game.betting.streets[1].bets[0] = vec![Size::To { chips: 1000 }];
     game.betting.streets[2].bets[1] = game.betting.streets[2].bets[0].clone();
+    game
+}
+
+fn high_wager_game() -> GameSpec {
+    let mut game = representative_game();
+    // The river shove is 20 times the pot after checks and 9.75 times
+    // the pot after a flop bet and call. Both histories allow two wagers.
+    game.stacks = [40_000; 2];
+    game.betting.streets[0].bets[0] = vec![Size::To { chips: 1000 }];
+    game.betting.streets[2].bets =
+        std::array::from_fn(|_| vec![Size::To { chips: 1000 }, Size::To { chips: 40_000 }]);
     game
 }
 

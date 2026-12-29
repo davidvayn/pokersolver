@@ -50,7 +50,7 @@ schedules remain available for explicit replay with their original caps.
 A new solve can return different frequencies at the same quality target.
 
 For Standard flops with more than 256 live combinations on either side,
-the worker tries [priority training](dcfr-priority-2026-12-28.md) on
+the worker tries [adaptive training](dcfr-adaptive-2026-12-28.md) on
 the [compact DCFR layout](dcfr-compact-2026-12-27.md). This
 requires threads, at least 64 live combinations per player, stacks at
 least ten times the pot, ten million projected cells, all-ins enabled,
@@ -59,9 +59,12 @@ compact layout against the selected budget even when the dense layout
 would exceed it. Training keeps 16-bit regrets and average masses with
 separate scales. The worker orders turn jobs by estimates of the gain
 from deviating on the river, then updates every job. River training also
-adjusts regret weights for large bets and calls. Earlier compact and
-[accelerated](dcfr-accelerated-2026-12-27.md) versions remain available
-for explicit replay. Full f64 qualification, hashing and navigation read
+adjusts regret weights for large bets and calls. The adaptive schedule
+doubles the opening regret prior, uses cubic averaging and passes updated
+opening values to earlier decisions on eligible two-wager rivers. The
+compact, [accelerated](dcfr-accelerated-2026-12-27.md) and
+[priority](dcfr-priority-2026-12-28.md) versions remain available for
+explicit replay. Full f64 qualification, hashing and navigation read
 the same normalized strategy. On the measured 100 BB tree, selecting 2 GiB
 allows every legal flop combination for both players. Larger betting
 trees can still exceed the budget.

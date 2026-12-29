@@ -18,6 +18,7 @@
 
 ## Evidence and formats
 
+- [Immediate river opening values and full-range convergence](solver/dcfr-adaptive-2026-12-28.md)
 - [River priorities and full-range DCFR timings](solver/dcfr-priority-2026-12-28.md)
 - [Accelerated river training at 512, 768 and 1,176 hands per seat](solver/dcfr-accelerated-2026-12-27.md)
 - [Compact DCFR through all 1,176 flop combinations per player](solver/dcfr-compact-2026-12-27.md)

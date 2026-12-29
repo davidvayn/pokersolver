@@ -169,6 +169,7 @@ impl Walk<'_> {
                     terminal(node, 0)[0],
                     check_value,
                     self.discount,
+                    false,
                     reference,
                     tables,
                     stage,
@@ -183,6 +184,7 @@ impl Walk<'_> {
             1.0,
             value,
             self.discount.at(ours),
+            self.adaptive,
             reference,
             tables,
             stage,
@@ -198,6 +200,7 @@ impl Walk<'_> {
                     terminal(node, 0)[0],
                     value,
                     self.discount,
+                    false,
                     reference,
                     tables,
                     stage,
@@ -217,13 +220,19 @@ impl Walk<'_> {
 
 #[inline]
 fn scalar_policy<const ACTIONS: usize>(codes: &[i16]) -> [f32; ACTIONS] {
-    let positive: [f32; ACTIONS] = std::array::from_fn(|a| codes[a].max(0) as f32);
+    normalized(std::array::from_fn(|a| codes[a].max(0) as f32))
+}
+
+#[inline]
+fn normalized<const ACTIONS: usize>(positive: [f32; ACTIONS]) -> [f32; ACTIONS] {
     let sum = if ACTIONS == 2 {
         positive[0] + positive[1]
     } else {
         (positive[0] + positive[1]) + positive[2]
     };
-    if sum > 0.0 {
+    // Tiny unpacked increments can have a non-finite reciprocal. Treat
+    // subnormal totals as empty in both the scalar and SIMD versions.
+    if sum >= f32::MIN_POSITIVE {
         let factor = 1.0 / sum;
         positive.map(|x| if x == sum { 1.0 } else { x * factor })
     } else {
@@ -259,6 +268,7 @@ struct Factors {
     negative: f32,
     fold: f32,
     weights: [f32; 3],
+    immediate: bool,
 }
 
 #[inline]
@@ -278,6 +288,7 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
     fold: f64,
     value: &mut [f64],
     discount: Discount,
+    immediate: bool,
     reference: f64,
     tables: &mut Tables,
     stage: &mut Staging,
@@ -288,6 +299,7 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
     let average = &mut tables.average[offset..offset + cells];
     let scale = &mut tables.scales[id - tables.first];
     let factors = Factors {
+        immediate,
         regret_unit: (scale[0] / REGRET_CODES) as f32,
         average_unit: ((scale[1] / reference) * (discount.average / AVERAGE_CODES_SQUARED)) as f32,
         average_reach: discount.average / reference,
@@ -322,11 +334,6 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
         } else {
             (child[0] * policy[0] + child[1] * policy[1]) + child[2] * policy[2]
         };
-        if RESPONSE {
-            value[i] += f64::from(expected);
-        } else {
-            value[i] = f64::from(expected);
-        }
         let reach = average_to_f32(own[i] * factors.average_reach);
         for a in 0..ACTIONS {
             let cell = offset + a;
@@ -351,6 +358,17 @@ fn update_decision<const ACTIONS: usize, const RESPONSE: bool>(
             next_average[cell] = mass;
             regret_max = regret_max.max(regret.abs());
             average_max = average_max.max(mass);
+        }
+        // Opening decisions can pass the new continuation value to earlier
+        // streets immediately. The regret baseline, own reach and average
+        // above all use the pre-update policy. Never revalue a response.
+        if RESPONSE {
+            value[i] += f64::from(expected);
+        } else if factors.immediate {
+            let next = normalized::<3>(std::array::from_fn(|a| next_regret[offset + a].max(0.0)));
+            value[i] = f64::from((child[0] * next[0] + child[1] * next[1]) + child[2] * next[2]);
+        } else {
+            value[i] = f64::from(expected);
         }
     }
     let vector_cells = done * ACTIONS;
@@ -437,7 +455,7 @@ mod simd {
             sum
         };
         let reciprocal = f32x4_div(f32x4_splat(1.0), sum);
-        let valid = f32x4_gt(sum, zero);
+        let valid = f32x4_ge(sum, f32x4_splat(f32::MIN_POSITIVE));
         let uniform = f32x4_splat(1.0 / ACTIONS as f32);
         positive.map(|x| {
             let scaled =
@@ -710,14 +728,6 @@ mod simd {
             } else {
                 zero
             };
-            let [mut low, mut high] = promote(expected);
-            if RESPONSE {
-                let [old_low, old_high] = load_f64(&values[i..]);
-                low = f64x2_add(old_low, low);
-                high = f64x2_add(old_high, high);
-            }
-            store_f64(&mut values[i..], [low, high]);
-
             let [low, high] = load_f64(&own[i..]).map(|w| f64x2_mul(w, average_reach));
             let reach_positive = i32x4_shuffle::<0, 2, 4, 6>(
                 f64x2_gt(low, f64x2_splat(0.0)),
@@ -748,6 +758,21 @@ mod simd {
                 a[action] = v128_bitselect(f32x4_pmax(mass, min_positive), mass, support);
                 max_average = f32x4_pmax(max_average, a[action]);
             }
+            if !RESPONSE && factors.immediate {
+                let next = policy::<3>(r);
+                expected = f32x4_add(
+                    f32x4_add(f32x4_mul(first, next[0]), f32x4_mul(second, next[1])),
+                    f32x4_mul(third, next[2]),
+                );
+            }
+            let [mut low, mut high] = promote(expected);
+            if RESPONSE {
+                let [old_low, old_high] = load_f64(&values[i..]);
+                low = f64x2_add(old_low, low);
+                high = f64x2_add(old_high, high);
+            }
+            store_f64(&mut values[i..], [low, high]);
+
             store_actions::<ACTIONS>(&mut next_regret[offset..], r);
             store_actions::<ACTIONS>(&mut next_average[offset..], a);
         }

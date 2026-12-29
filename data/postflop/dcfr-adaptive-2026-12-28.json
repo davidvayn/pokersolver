@@ -1,0 +1,966 @@
+{
+  "measurementDate": "2026-12-28",
+  "machine": "Apple M5, 10 cores, 16 GiB",
+  "baselineFile": "dcfr-priority-2026-12-28.json",
+  "baselineRevision": "44b53322880549eb889ff5d0c02b6a59788423f0",
+  "threadedWasmSha256": "e6eea97f3c08aec6ffb6a7fc61820367fd95c15e4f3ad1ed0a2c60232d25ca33",
+  "controlWasmSha256": "dc9067c52f0dca598b65b1364baaa3a541b669128d975df49a7ebc523789d6b7",
+  "notes": "Production worker elapsed time through qualified root delivery. Fresh worker for each width in ascending order. One series per bundle. Adaptive ran first, priority second. Navigation and the development form were measured separately. First check intervals were calibrated on the same games.",
+  "production": {
+    "schema": "postflop-m6-browser-worker-v1",
+    "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "crossOriginIsolated": true,
+    "options": {
+      "targetPotFraction": 0.005,
+      "memoryBudgetBytes": 2147483648
+    },
+    "repeats": 1,
+    "limitMs": 600000,
+    "navigation": true,
+    "results": [
+      {
+        "id": "flop-scale-high-r512-d100",
+        "trial": 0,
+        "elapsedMs": 11961.050000190735,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-adaptive-v1",
+          "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+          "strategyKey": "5afe1eaf05017136ba6baaa46b16aa15bac51554b05aa469e935d66b98c1805f",
+          "iterations": 88,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 152793088,
+          "estimatedPeakBytes": 951168110,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              1.0242817650149725,
+              0.9757182349850271
+            ],
+            "bestResponseValueBb": [
+              1.0284347275687042,
+              0.9810817781564475
+            ],
+            "responseGainBb": [
+              0.004152962553731765,
+              0.005363543171420404
+            ],
+            "nashConvBb": 0.009516505725152169,
+            "exploitabilityBb": 0.0047582528625760845,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.0047582528625760845,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 4.440892098500626e-16,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 11954.150000095367,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 753738242,
+          "wasmMemoryBytes": 778764288,
+          "phases": {
+            "assetInitializationMs": 16.65000009536743,
+            "preparationMs": 457.1699995994568,
+            "trainingMs": 10546.009999275208,
+            "qualificationMs": 924.4699997901917,
+            "firstViewMs": 1.174999713897705
+          }
+        },
+        "navMs": [
+          0.8400001525878906,
+          0.39499998092651367
+        ]
+      },
+      {
+        "id": "flop-scale-high-r768-d100",
+        "trial": 0,
+        "elapsedMs": 22016.46999979019,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-adaptive-v1",
+          "gameKey": "98c95dac88d48f6f089903b6c3f9cbe61b7446e6cb55821c9782eebf5f703da8",
+          "strategyKey": "b24a5919e95f73cd5622fef09fb4d9f07eebedca0cd2f83957cb3e8eaa03ccee",
+          "iterations": 100,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 229189632,
+          "estimatedPeakBytes": 1338967150,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.9864137731918494,
+              1.0135862268081461
+            ],
+            "bestResponseValueBb": [
+              0.9909049812436724,
+              1.018578989758266
+            ],
+            "responseGainBb": [
+              0.004491208051823015,
+              0.004992762950119856
+            ],
+            "nashConvBb": 0.00948397100194287,
+            "exploitabilityBb": 0.004741985500971435,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004741985500971435,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 4.440892098500626e-15,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 22012,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 1129364740,
+          "wasmMemoryBytes": 1169686528,
+          "phases": {
+            "assetInitializationMs": 12.005000114440918,
+            "preparationMs": 753.2799997329712,
+            "trainingMs": 19904.80999803543,
+            "qualificationMs": 1334.585000038147,
+            "firstViewMs": 0.9650001525878906
+          }
+        },
+        "navMs": [
+          1.184999942779541,
+          0.6050000190734863
+        ]
+      },
+      {
+        "id": "flop-scale-high-r1176-d100",
+        "trial": 0,
+        "elapsedMs": 57865.15000009537,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-adaptive-v1",
+          "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163",
+          "strategyKey": "7a4a20297d64901629ece4bd5a88b0f054691c870d6b94881e9c18bba111058d",
+          "iterations": 108,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 350946624,
+          "estimatedPeakBytes": 1984654894,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.9605477753004453,
+              1.0394522246995535
+            ],
+            "bestResponseValueBb": [
+              0.9652485544779348,
+              1.0442522458726493
+            ],
+            "responseGainBb": [
+              0.004700779177489456,
+              0.004800021173095859
+            ],
+            "nashConvBb": 0.009500800350585314,
+            "exploitabilityBb": 0.004750400175292657,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004750400175292657,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 1.3322676295501878e-15,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 57859.73000001907,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 1684908398,
+          "wasmMemoryBytes": 1743650816,
+          "phases": {
+            "assetInitializationMs": 12.985000133514404,
+            "preparationMs": 1350.9699997901917,
+            "trainingMs": 53652.114998817444,
+            "qualificationMs": 2815.2649998664856,
+            "firstViewMs": 2.0299997329711914
+          }
+        },
+        "navMs": [
+          2.6549997329711914,
+          1.5149998664855957
+        ]
+      }
+    ],
+    "pending": null,
+    "complete": true
+  },
+  "control": {
+    "schema": "postflop-m6-browser-worker-v1",
+    "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "hardwareConcurrency": 10,
+    "crossOriginIsolated": true,
+    "options": {
+      "targetPotFraction": 0.005,
+      "memoryBudgetBytes": 2147483648
+    },
+    "repeats": 1,
+    "limitMs": 600000,
+    "navigation": true,
+    "results": [
+      {
+        "id": "flop-scale-high-r512-d100",
+        "trial": 0,
+        "elapsedMs": 13660.525000095367,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-priority-v1",
+          "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+          "strategyKey": "585e6b3a3e36aa2628303cc21ff24c2aaa91653fc549136aded9fd6af7a91fda",
+          "iterations": 100,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 152793088,
+          "estimatedPeakBytes": 951168110,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              1.0240208946945482,
+              0.9759791053054513
+            ],
+            "bestResponseValueBb": [
+              1.0291901889354766,
+              0.9805189246837661
+            ],
+            "responseGainBb": [
+              0.00516929424092849,
+              0.004539819378314824
+            ],
+            "nashConvBb": 0.009709113619243315,
+            "exploitabilityBb": 0.004854556809621657,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004854556809621657,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 4.440892098500626e-16,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 13656.870000362396,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 753738242,
+          "wasmMemoryBytes": 778764288,
+          "phases": {
+            "assetInitializationMs": 13.764999866485596,
+            "preparationMs": 486.710000038147,
+            "trainingMs": 12217.434997558594,
+            "qualificationMs": 932.4850001335144,
+            "firstViewMs": 1.1449999809265137
+          }
+        },
+        "navMs": [
+          0.869999885559082,
+          0.3899998664855957
+        ]
+      },
+      {
+        "id": "flop-scale-high-r768-d100",
+        "trial": 0,
+        "elapsedMs": 24013.454999923706,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-priority-v1",
+          "gameKey": "98c95dac88d48f6f089903b6c3f9cbe61b7446e6cb55821c9782eebf5f703da8",
+          "strategyKey": "4a90a21d24de307d6334ad53dd48425772abd909bc23372eb29c84adf532e15b",
+          "iterations": 108,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 229189632,
+          "estimatedPeakBytes": 1338967150,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.986201788292286,
+              1.0137982117077107
+            ],
+            "bestResponseValueBb": [
+              0.9913441035634469,
+              1.0183029518806181
+            ],
+            "responseGainBb": [
+              0.0051423152711609355,
+              0.004504740172907473
+            ],
+            "nashConvBb": 0.009647055444068409,
+            "exploitabilityBb": 0.004823527722034204,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004823527722034204,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 3.3306690738754696e-15,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 24009.61999988556,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 1129364740,
+          "wasmMemoryBytes": 1169686528,
+          "phases": {
+            "assetInitializationMs": 10.275000095367432,
+            "preparationMs": 937.7849998474121,
+            "trainingMs": 21703.745002746582,
+            "qualificationMs": 1345.6650004386902,
+            "firstViewMs": 2.7249999046325684
+          }
+        },
+        "navMs": [
+          1.3400001525878906,
+          0.6149997711181641
+        ]
+      },
+      {
+        "id": "flop-scale-high-r1176-d100",
+        "trial": 0,
+        "elapsedMs": 56092.97499990463,
+        "foregroundThroughout": true,
+        "status": "qualified",
+        "snapshot": {
+          "schemaVersion": 1,
+          "algorithm": "exact-flop-turn-river-weighted-dcfr-priority-v1",
+          "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163",
+          "strategyKey": "070c187390109401543166d3375b94e01d2aa4b5944e4476bd3c03afaaabb5fa",
+          "iterations": 116,
+          "nodes": 338654,
+          "geometryNodes": 205,
+          "boardContexts": 2402,
+          "boardKernels": 1226,
+          "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+          "comboActionCells": 350946624,
+          "estimatedPeakBytes": 1984654894,
+          "evBasis": "incremental-from-study-root",
+          "quality": {
+            "profileValueBb": [
+              0.9604859402656802,
+              1.039514059734318
+            ],
+            "bestResponseValueBb": [
+              0.9660445244383026,
+              1.0438046368007086
+            ],
+            "responseGainBb": [
+              0.005558584172622338,
+              0.004290577066390577
+            ],
+            "nashConvBb": 0.009849161239012916,
+            "exploitabilityBb": 0.004924580619506458,
+            "startingPotBb": 2,
+            "requestedTargetBb": 0.01,
+            "requestedPotFraction": 0.005,
+            "attainedPotFraction": 0.004924580619506458,
+            "probabilityResidual": 2.220446049250313e-16,
+            "conservationResidualBb": 1.7763568394002505e-15,
+            "qualified": true
+          }
+        },
+        "runtime": {
+          "elapsedMs": 56087.98999977112,
+          "computeThreads": 10,
+          "allocatorPeakBytes": 1684908398,
+          "wasmMemoryBytes": 1743650816,
+          "phases": {
+            "assetInitializationMs": 13.699999809265137,
+            "preparationMs": 1541.5700001716614,
+            "trainingMs": 51713.51500272751,
+            "qualificationMs": 2802.670000076294,
+            "firstViewMs": 1.9549999237060547
+          }
+        },
+        "navMs": [
+          2.6800003051757812,
+          1.375
+        ]
+      }
+    ],
+    "pending": null,
+    "complete": true
+  },
+  "verification": {
+    "512": {
+      "nativeSnapshotMatched": true,
+      "preflight": {
+        "comboActionCellsUpperBound": 152793088,
+        "estimatedPeakBytes": 951168110,
+        "fits": true,
+        "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+        "maximumPrivateRows": 512,
+        "memoryBudgetBytes": 2147483648,
+        "publicNodesUpperBound": 338654,
+        "schemaVersion": 1,
+        "workerThreads": 10
+      },
+      "nativeNashConvBbByIteration": [
+        [
+          16,
+          0.18975199165512524
+        ],
+        [
+          48,
+          0.027017055003579316
+        ],
+        [
+          72,
+          0.013508056862409412
+        ],
+        [
+          80,
+          0.01119996043729754
+        ],
+        [
+          84,
+          0.01032261477832519
+        ],
+        [
+          88,
+          0.009516505725152169
+        ]
+      ]
+    },
+    "768": {
+      "nativeSnapshotMatched": true,
+      "preflight": {
+        "comboActionCellsUpperBound": 229189632,
+        "estimatedPeakBytes": 1338967150,
+        "fits": true,
+        "gameKey": "98c95dac88d48f6f089903b6c3f9cbe61b7446e6cb55821c9782eebf5f703da8",
+        "maximumPrivateRows": 768,
+        "memoryBudgetBytes": 2147483648,
+        "publicNodesUpperBound": 338654,
+        "schemaVersion": 1,
+        "workerThreads": 10
+      },
+      "nativeNashConvBbByIteration": [
+        [
+          16,
+          0.18705599430608066
+        ],
+        [
+          48,
+          0.03341094999303251
+        ],
+        [
+          72,
+          0.01589340669989736
+        ],
+        [
+          80,
+          0.01381034781337065
+        ],
+        [
+          84,
+          0.012819374803353933
+        ],
+        [
+          88,
+          0.011698662007113336
+        ],
+        [
+          92,
+          0.010911330197762692
+        ],
+        [
+          96,
+          0.01015080214114017
+        ],
+        [
+          100,
+          0.00948397100194287
+        ]
+      ]
+    },
+    "1176": {
+      "nativeSnapshotMatched": true,
+      "preflight": {
+        "comboActionCellsUpperBound": 350946624,
+        "estimatedPeakBytes": 1984654894,
+        "fits": true,
+        "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163",
+        "maximumPrivateRows": 1176,
+        "memoryBudgetBytes": 2147483648,
+        "publicNodesUpperBound": 338654,
+        "schemaVersion": 1,
+        "workerThreads": 10
+      },
+      "nativeNashConvBbByIteration": [
+        [
+          16,
+          0.16791174238144568
+        ],
+        [
+          48,
+          0.027965360136304684
+        ],
+        [
+          72,
+          0.021307222550862037
+        ],
+        [
+          80,
+          0.016932313688274747
+        ],
+        [
+          84,
+          0.01537360221073314
+        ],
+        [
+          88,
+          0.013942582308314688
+        ],
+        [
+          92,
+          0.012782967874005124
+        ],
+        [
+          96,
+          0.011713997609448357
+        ],
+        [
+          100,
+          0.010850425437090583
+        ],
+        [
+          104,
+          0.010134727279342393
+        ],
+        [
+          108,
+          0.009500800350585314
+        ]
+      ]
+    }
+  },
+  "experiments": {
+    "priority": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          32,
+          0.08522178633847954
+        ],
+        [
+          56,
+          0.02832658044351044
+        ],
+        [
+          80,
+          0.015478195883508072
+        ],
+        [
+          96,
+          0.011004789824326289
+        ]
+      ]
+    },
+    "allDecisions": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          32,
+          0.13550112264933234
+        ],
+        [
+          56,
+          0.047358795232221196
+        ],
+        [
+          80,
+          0.025083728354324153
+        ],
+        [
+          96,
+          0.01816524630824068
+        ]
+      ]
+    },
+    "bothRiverDecisions": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          32,
+          0.1251319820105048
+        ],
+        [
+          56,
+          0.04391839485352145
+        ],
+        [
+          80,
+          0.023641861997196312
+        ],
+        [
+          96,
+          0.017377704441769337
+        ]
+      ]
+    },
+    "riverOpenings": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          32,
+          0.07258059239045977
+        ],
+        [
+          56,
+          0.02490927790812536
+        ],
+        [
+          80,
+          0.013011618809689263
+        ],
+        [
+          96,
+          0.009511397350819517
+        ]
+      ]
+    },
+    "riverResponses": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          32,
+          0.07508005414527574
+        ],
+        [
+          56,
+          0.025893486532564625
+        ],
+        [
+          80,
+          0.014452047504945997
+        ],
+        [
+          96,
+          0.01046474190562019
+        ]
+      ]
+    },
+    "openingsDoubleSeed": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          40,
+          0.04087836332972106
+        ],
+        [
+          72,
+          0.013571798238341537
+        ],
+        [
+          96,
+          0.00837250245430754
+        ]
+      ]
+    },
+    "adaptive128": {
+      "hands": 128,
+      "gameKey": "31766f4da668e1a13525cdcef0a5c09deb1fbe810772ad708b9437f4583e4ee7",
+      "nashConvBbByIteration": [
+        [
+          36,
+          0.0450513942475278
+        ],
+        [
+          64,
+          0.017080903154412574
+        ],
+        [
+          84,
+          0.010244840162665025
+        ]
+      ]
+    },
+    "openingFourthPower512": {
+      "hands": 512,
+      "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+      "nashConvBbByIteration": [
+        [
+          48,
+          0.02910994178821147
+        ],
+        [
+          72,
+          0.013903295269001359
+        ],
+        [
+          84,
+          0.01049764748239801
+        ],
+        [
+          92,
+          0.00905050082682679
+        ],
+        [
+          100,
+          0.007954484087096647
+        ]
+      ]
+    },
+    "adaptive512": {
+      "hands": 512,
+      "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+      "nashConvBbByIteration": [
+        [
+          48,
+          0.027017055003579316
+        ],
+        [
+          72,
+          0.013508056862409412
+        ],
+        [
+          84,
+          0.01032261477832519
+        ],
+        [
+          92,
+          0.00890128298619386
+        ],
+        [
+          100,
+          0.007827858701220936
+        ]
+      ]
+    },
+    "openingFifthPower512": {
+      "hands": 512,
+      "gameKey": "3af33947de4fffc044939258944207d3a57dc1cfa9f990b6346d303ffdba39c9",
+      "nashConvBbByIteration": [
+        [
+          48,
+          0.03153041972327697
+        ],
+        [
+          72,
+          0.014369871615850793
+        ],
+        [
+          84,
+          0.010756992719156866
+        ],
+        [
+          92,
+          0.009279240097950114
+        ],
+        [
+          100,
+          0.008153139493164208
+        ]
+      ]
+    }
+  },
+  "standalone": {
+    "priority": {
+      "schema": "postflop-m6-browser-worker-v1",
+      "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "hardwareConcurrency": 10,
+      "crossOriginIsolated": true,
+      "options": {
+        "targetPotFraction": 0.005,
+        "memoryBudgetBytes": 2147483648
+      },
+      "repeats": 1,
+      "limitMs": 600000,
+      "navigation": true,
+      "results": [
+        {
+          "id": "flop-scale-high-r1176-d100",
+          "trial": 0,
+          "elapsedMs": 40414.18500041962,
+          "foregroundThroughout": true,
+          "status": "qualified",
+          "snapshot": {
+            "schemaVersion": 1,
+            "algorithm": "exact-flop-turn-river-weighted-dcfr-priority-v1",
+            "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163",
+            "strategyKey": "070c187390109401543166d3375b94e01d2aa4b5944e4476bd3c03afaaabb5fa",
+            "iterations": 116,
+            "nodes": 338654,
+            "geometryNodes": 205,
+            "boardContexts": 2402,
+            "boardKernels": 1226,
+            "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+            "comboActionCells": 350946624,
+            "estimatedPeakBytes": 1984654894,
+            "evBasis": "incremental-from-study-root",
+            "quality": {
+              "profileValueBb": [
+                0.9604859402656802,
+                1.039514059734318
+              ],
+              "bestResponseValueBb": [
+                0.9660445244383026,
+                1.0438046368007086
+              ],
+              "responseGainBb": [
+                0.005558584172622338,
+                0.004290577066390577
+              ],
+              "nashConvBb": 0.009849161239012916,
+              "exploitabilityBb": 0.004924580619506458,
+              "startingPotBb": 2,
+              "requestedTargetBb": 0.01,
+              "requestedPotFraction": 0.005,
+              "attainedPotFraction": 0.004924580619506458,
+              "probabilityResidual": 2.220446049250313e-16,
+              "conservationResidualBb": 1.7763568394002505e-15,
+              "qualified": true
+            }
+          },
+          "runtime": {
+            "elapsedMs": 40409.86999988556,
+            "computeThreads": 10,
+            "allocatorPeakBytes": 1684908398,
+            "wasmMemoryBytes": 1743650816,
+            "phases": {
+              "assetInitializationMs": 16.989999771118164,
+              "preparationMs": 1155.2199997901917,
+              "trainingMs": 37082.89999914169,
+              "qualificationMs": 2143.8550000190735,
+              "firstViewMs": 1.2149996757507324
+            }
+          },
+          "navMs": [
+            1.6600003242492676,
+            1.3450002670288086
+          ]
+        }
+      ],
+      "pending": null,
+      "complete": true
+    },
+    "adaptive": {
+      "schema": "postflop-m6-browser-worker-v1",
+      "measurement": "fresh-worker-through-result-delivery; excludes form/React frame",
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "hardwareConcurrency": 10,
+      "crossOriginIsolated": true,
+      "options": {
+        "targetPotFraction": 0.005,
+        "memoryBudgetBytes": 2147483648
+      },
+      "repeats": 1,
+      "limitMs": 600000,
+      "navigation": true,
+      "results": [
+        {
+          "id": "flop-scale-high-r1176-d100",
+          "trial": 0,
+          "elapsedMs": 38502.74499988556,
+          "foregroundThroughout": true,
+          "status": "qualified",
+          "snapshot": {
+            "schemaVersion": 1,
+            "algorithm": "exact-flop-turn-river-weighted-dcfr-adaptive-v1",
+            "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163",
+            "strategyKey": "7a4a20297d64901629ece4bd5a88b0f054691c870d6b94881e9c18bba111058d",
+            "iterations": 108,
+            "nodes": 338654,
+            "geometryNodes": 205,
+            "boardContexts": 2402,
+            "boardKernels": 1226,
+            "layout": "shared-betting-geometry-distinct-history-i16-u16-v1",
+            "comboActionCells": 350946624,
+            "estimatedPeakBytes": 1984654894,
+            "evBasis": "incremental-from-study-root",
+            "quality": {
+              "profileValueBb": [
+                0.9605477753004453,
+                1.0394522246995535
+              ],
+              "bestResponseValueBb": [
+                0.9652485544779348,
+                1.0442522458726493
+              ],
+              "responseGainBb": [
+                0.004700779177489456,
+                0.004800021173095859
+              ],
+              "nashConvBb": 0.009500800350585314,
+              "exploitabilityBb": 0.004750400175292657,
+              "startingPotBb": 2,
+              "requestedTargetBb": 0.01,
+              "requestedPotFraction": 0.005,
+              "attainedPotFraction": 0.004750400175292657,
+              "probabilityResidual": 2.220446049250313e-16,
+              "conservationResidualBb": 1.3322676295501878e-15,
+              "qualified": true
+            }
+          },
+          "runtime": {
+            "elapsedMs": 38497.78999996185,
+            "computeThreads": 10,
+            "allocatorPeakBytes": 1684908398,
+            "wasmMemoryBytes": 1743650816,
+            "phases": {
+              "assetInitializationMs": 16.330000400543213,
+              "preparationMs": 1119.420000076294,
+              "trainingMs": 35379.85500192642,
+              "qualificationMs": 1971.295000076294,
+              "firstViewMs": 1.1500000953674316
+            }
+          },
+          "navMs": [
+            2.185000419616699,
+            0.9500002861022949
+          ]
+        }
+      ],
+      "pending": null,
+      "complete": true
+    }
+  },
+  "developmentForm": {
+    "formSeconds": 47.03,
+    "workerSeconds": 46.92,
+    "warningAt10s": true,
+    "strategyKey": "7a4a20297d64901629ece4bd5a88b0f054691c870d6b94881e9c18bba111058d",
+    "gameKey": "bd5df8fbbc66a764167057a821146640c44d8339edf18a455224405949878163"
+  }
+}

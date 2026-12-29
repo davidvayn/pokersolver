@@ -88,8 +88,7 @@ pub(super) fn build(
         // Scale regret increments for volatile wagers, never chip payoffs,
         // reach or the best-response calculation. Fixed positive weights
         // preserve the sign of each action's cumulative regret.
-        let priority_river =
-            schedule == super::TrainingSchedule::WideFlopPriority && s.board.len() == 5;
+        let priority_river = schedule.prioritizes_rivers() && s.board.len() == 5;
         let regret_weights = actions
             .iter()
             .map(|a| match (schedule.is_weighted(), a.kind) {

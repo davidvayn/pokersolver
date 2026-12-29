@@ -123,7 +123,10 @@ stores those tables as i16 and u16 with separate f64 scales. The
 uses the same layout and reads the codes directly on eligible river decisions.
 [`wide-flop-priority`](../docs/solver/dcfr-priority-2026-12-28.md) also adjusts
 large river wager regret weights and ranks independent turn jobs by estimated
-river deviation gains. Every job still runs on every walk. Each visited
+river deviation gains. [`wide-flop-adaptive`](../docs/solver/dcfr-adaptive-2026-12-28.md)
+retains this queue and refreshes opening values within each eligible
+river walk. It doubles opening seed scales and uses cubic averaging.
+Every job still runs on every walk. Each visited
 node is normalized into bounded scratch. Frozen views, both best responses
 and hashes normalize the same average rows on demand in f64. Earlier
 algorithms preserve their original arithmetic and replay identities.

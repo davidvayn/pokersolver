@@ -37,6 +37,7 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
 pub const WIDE_FLOP_PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
 pub const WIDE_FLOP_ACCELERATED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-accelerated-v1";
@@ -60,6 +61,7 @@ pub enum TrainingSchedule {
     WideFlopCompact,
     WideFlopAccelerated,
     WideFlopPriority,
+    WideFlopAdaptive,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -80,9 +82,10 @@ impl TrainingSchedule {
     fn batch_hand_limit(self) -> usize {
         match self {
             Self::WideFlopBatched => runout::DENSE_WIDTH,
-            Self::WideFlopCompact | Self::WideFlopAccelerated | Self::WideFlopPriority => {
-                kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH)
-            }
+            Self::WideFlopCompact
+            | Self::WideFlopAccelerated
+            | Self::WideFlopPriority
+            | Self::WideFlopAdaptive => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -91,8 +94,15 @@ impl TrainingSchedule {
     fn is_compact(self) -> bool {
         matches!(
             self,
-            Self::WideFlopCompact | Self::WideFlopAccelerated | Self::WideFlopPriority
+            Self::WideFlopCompact
+                | Self::WideFlopAccelerated
+                | Self::WideFlopPriority
+                | Self::WideFlopAdaptive
         )
+    }
+
+    fn prioritizes_rivers(self) -> bool {
+        matches!(self, Self::WideFlopPriority | Self::WideFlopAdaptive)
     }
 
     fn is_batched(self) -> bool {
@@ -529,6 +539,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopCompact
                     | TrainingSchedule::WideFlopAccelerated
                     | TrainingSchedule::WideFlopPriority
+                    | TrainingSchedule::WideFlopAdaptive
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -544,7 +555,11 @@ impl RiverSolve {
                 } else {
                     0.5
                 },
-                average: if self.schedule.is_weighted() {
+                // Cubic averaging gives slightly more weight to earlier
+                // policies when river opening values are refreshed in place.
+                average: if self.schedule == TrainingSchedule::WideFlopAdaptive {
+                    linear.powi(3)
+                } else if self.schedule.is_weighted() {
                     linear.powi(4)
                 } else {
                     linear.powi(2)
@@ -963,6 +978,9 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.schedule == TrainingSchedule::WideFlopAdaptive => {
+                WIDE_FLOP_ADAPTIVE_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopPriority => {
                 WIDE_FLOP_PRIORITY_ALGORITHM
             }

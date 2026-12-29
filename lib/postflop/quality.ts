@@ -111,6 +111,12 @@ export function runoutChecks(
   targetPotFraction: number,
   schedule?: TrainingSchedule,
 ) {
+  if (schedule === 'wide-flop-adaptive') {
+    // Seed strength and immediate opening values move the first useful
+    // audit earlier. A missed check still requires a full new evaluation.
+    const first = plan.maximumPrivateRows <= 512 ? 88 : plan.maximumPrivateRows <= 1024 ? 100 : 108;
+    return { first, next: nextBatchedCheck };
+  }
   if (schedule === 'wide-flop-priority') {
     // Near full support the first complete two-seat audit is expensive.
     const first = plan.maximumPrivateRows <= 512 ? 100 : plan.maximumPrivateRows <= 1024 ? 108 : 116;

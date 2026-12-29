@@ -22,6 +22,7 @@ pub(in crate::river) struct PackedTables {
     pub(in crate::river) scales: Vec<[f64; 2]>,
     staging: Vec<Staging>,
     accelerated: bool,
+    adaptive: bool,
     #[cfg(feature = "parallel")]
     priority: Option<priority::Order>,
 }
@@ -61,13 +62,23 @@ impl PackedTables {
             &mut regrets,
             &mut scales,
         );
+        if schedule == TrainingSchedule::WideFlopAdaptive {
+            // Strengthen the opening prior without changing the seeded policy,
+            // its support, or any average mass. Calls keep their original
+            // scale because the pot already includes the outstanding wager.
+            for (node, scale) in nodes.iter().zip(&mut scales) {
+                if node.state.street_bets[0] == node.state.street_bets[1] {
+                    scale[0] *= 2.0;
+                }
+            }
+        }
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
+            adaptive: schedule == TrainingSchedule::WideFlopAdaptive,
             accelerated: schedule != TrainingSchedule::WideFlopCompact,
             #[cfg(feature = "parallel")]
-            priority: (schedule == TrainingSchedule::WideFlopPriority && workers > 0)
-                .then(priority::Order::default),
+            priority: (schedule.prioritizes_rivers() && workers > 0).then(priority::Order::default),
             regrets,
             scales,
             average: zeros(cells)?,
@@ -99,6 +110,7 @@ impl PackedTables {
     ) {
         let walk = Walk {
             accelerated: self.accelerated,
+            adaptive: self.adaptive,
             game,
             nodes,
             hands,
@@ -168,6 +180,7 @@ struct Tables<'a> {
 
 struct Walk<'a> {
     accelerated: bool,
+    adaptive: bool,
     game: &'a ValidatedGame,
     nodes: &'a [Node],
     hands: &'a [Hands],

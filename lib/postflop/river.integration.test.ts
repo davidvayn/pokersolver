@@ -114,7 +114,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     } finally { session.free(); }
   });
   it.each([
-    'wide-flop-compact', 'wide-flop-accelerated', 'wide-flop-priority',
+    'wide-flop-compact', 'wide-flop-accelerated', 'wide-flop-priority', 'wide-flop-adaptive',
   ] as const)('replays %s in scalar WASM past the old 256-hand cap', trainingSchedule => {
     const game = benchmarkGame('flop-stress-deep-full');
     game.ranges = [game.ranges[0].slice(0, 257), game.ranges[1].slice(-64)];
@@ -127,6 +127,11 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     const plan = decodeSolverPlan(wasm.postflop_solver_plan(encoded, 0), 0);
     expect(plan.maximumPrivateRows).toBe(257);
     expect(plan.fits).toBe(true);
+    if (trainingSchedule === 'wide-flop-adaptive') {
+      const priority = JSON.stringify({ game, trainingSchedule: 'wide-flop-priority' });
+      expect(decodeSolverPlan(wasm.postflop_solver_plan(encoded, 10), 10))
+        .toEqual(decodeSolverPlan(wasm.postflop_solver_plan(priority, 10), 10));
+    }
     const result = native(game, 4, false, trainingSchedule);
     const session = new wasm.RiverSession(encoded);
     try {
@@ -147,6 +152,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     ['wide-flop-compact', 'exact-flop-turn-river-weighted-dcfr-compact-v1'],
     ['wide-flop-accelerated', 'exact-flop-turn-river-weighted-dcfr-accelerated-v1'],
     ['wide-flop-priority', 'exact-flop-turn-river-weighted-dcfr-priority-v1'],
+    ['wide-flop-adaptive', 'exact-flop-turn-river-weighted-dcfr-adaptive-v1'],
     ['wide-flop-extended', 'exact-flop-turn-river-weighted-dcfr-extended-f64-v1'],
     ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
@@ -155,7 +161,8 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     expect(() => new wasm.RiverSession(JSON.stringify({game, trainingSchedule: schedule}))).toThrow(/flop root/);
     game.board = [0, 5, 10]; game.stacks = [1000,1000];
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
-    const compact = schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated' || schedule === 'wide-flop-priority';
+    const compact = schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated'
+      || schedule === 'wide-flop-priority' || schedule === 'wide-flop-adaptive';
     if (compact || schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended' || schedule === 'wide-flop-seeded') {
       game.betting.minBet = 500;
       game.lastFullRaise = game.betting.minBet;
@@ -194,6 +201,11 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       if (schedule === 'wide-flop-priority') {
         const legacy = run('wide-flop-accelerated');
         expect(weighted.layout).toBe(legacy.layout);
+        expect(weighted.strategyKey).not.toBe(legacy.strategyKey);
+      }
+      if (schedule === 'wide-flop-adaptive') {
+        const legacy = run('wide-flop-priority');
+        expect(weighted.estimatedPeakBytes).toBe(legacy.estimatedPeakBytes);
         expect(weighted.strategyKey).not.toBe(legacy.strategyKey);
       }
     } else if (schedule !== 'wide-flop') {
