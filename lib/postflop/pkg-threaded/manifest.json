@@ -47,7 +47,7 @@
     },
     {
       "path": "postflop-core/src/lib.rs",
-      "sha256": "142f0789298c01ac731d2b74e1e8f62d335164a933e29df54a6288727cedee73"
+      "sha256": "554d6df5219ce4f82b3bdf539d0ab267ed61ab8b330008922f173141cf9029b0"
     },
     {
       "path": "postflop-core/src/memory.rs",
@@ -72,6 +72,10 @@
     {
       "path": "postflop-core/src/river/compact/fast.rs",
       "sha256": "d903eeb2f2de20611ed97ad414e391f0b7fa54faaaac6630302fdc6a957458ba"
+    },
+    {
+      "path": "postflop-core/src/river/expanded.rs",
+      "sha256": "7d996f31d1f2ba1ac805d0582b3fbaac125a57d9c2a745b4bf6f7c7b656d408a"
     },
     {
       "path": "postflop-core/src/river/initialize.rs",
@@ -103,7 +107,7 @@
     },
     {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "47e6eafbba9ced496d4bae6fb54211a43d57c3c0fdddf3c340621e7deea2aa40"
+      "sha256": "93ddc5759d4f4c6168f99146a6b06ecdc2d6b4646b5e81c42058c43dab660ec3"
     },
     {
       "path": "postflop-core/src/river/parallel_eval.rs",
@@ -185,19 +189,19 @@
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.d.ts",
-      "sha256": "780493ae30e26175b13e31f16e6d5795299785643bcfd98a2202ea6dbb933592"
+      "sha256": "b9ff533f0fb81e5f693cdb18305c4013edfe32f1c0c15c1b6d81adf8afdb39a8"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.js",
-      "sha256": "5b957a8ca7ea8f711cec327508d8c71976481065b43f23b8131b952b5ea31be4"
+      "sha256": "993b842bc5886867c6379de70d73d69e2bb3ae9424cb0277f9bb72c2bc2a8c5c"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm",
-      "sha256": "1954cb5b52f48722ffa7d5d5ac05c301dde241c87e34fc048be7067b457d4116"
+      "sha256": "c5c9d6fda78eb00ba1990f7c02095949bb330d25df6f3673684ec4b6c25ba78b"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm.d.ts",
-      "sha256": "5b0d8d5112e8fbbb383cdef9059485357a3d015591164417879129415fe8d648"
+      "sha256": "b98d04c1f9c1734a908c4d67a0bfc9a3f3a91a5dddc893dcbbc47cd5b205a388"
     },
     {
       "path": "lib/postflop/pkg-threaded/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js",

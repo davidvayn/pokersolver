@@ -1,3 +1,5 @@
+import type { ExpansionSize } from './expansion';
+
 /** v1 portable-core seam. Chips are nonnegative safe integers, never bb floats. */
 export type ChipCount = number;
 export type CoreSize = { kind: 'pot'; basisPoints: number } | { kind: 'to'; chips: ChipCount };
@@ -73,11 +75,44 @@ export interface RiverView {
 }
 export interface SolvePhases { assetInitializationMs: number; preparationMs: number; trainingMs: number; qualificationMs: number; firstViewMs: number }
 export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; computeThreads?: 1 | 4 | 8 | 10; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
+export interface ExpandedCandidate {
+  path: string[];
+  actor: 0 | 1;
+  actionId: string;
+  wagerTargetChips: ChipCount;
+  gainBb: number;
+}
+export interface ExpandedAudit {
+  baseGameKey: string;
+  baseStrategyKey: string;
+  expandedGameKey: string;
+  expandedStrategyKey: string;
+  startingPotBb: number;
+  profileValueBb: [number, number];
+  restrictedBestResponseValueBb: [number, number];
+  expandedBestResponseValueBb: [number, number];
+  restrictedNashConvBb: number;
+  expandedNashConvBb: number;
+  expandedExploitabilityBb: number;
+  responseGainBb: [number, number];
+  addedResponseGainBb: [number, number];
+  candidates: ExpandedCandidate[];
+}
+export interface RiverTrial {
+  size: ExpansionSize;
+  snapshot: RiverSnapshot;
+  audit: ExpandedAudit;
+}
+type AuditRequestIdentity = { schemaVersion: 1; jobId: number; gameKey: string; strategyKey: string; requestId: number };
 export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
-  | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean };
+  | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean }
+  | (AuditRequestIdentity & { kind: 'audit' | 'cancel-audit' });
 export type RiverResponse =
   | { schemaVersion: 1; kind: 'progress'; jobId: number; gameKey: string; iterations: number; snapshot: RiverCheckpoint | null; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'complete'; jobId: number; gameKey: string; snapshot: RiverSnapshot; view: RiverView; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView; review?: RiverView }
+  | (AuditRequestIdentity & { kind: 'audit-progress'; expandedGameKey: string; iterations: number; checkpoint: RiverCheckpoint | null })
+  | (AuditRequestIdentity & { kind: 'audit'; expandedSnapshot: RiverSnapshot; audit: ExpandedAudit; runtime: RiverRuntime; combinedEstimatedPeakBytes: number; riverTrials?: RiverTrial[] })
+  | (AuditRequestIdentity & { kind: 'audit-unverified'; reason: string })
   | { schemaVersion: 1; kind: 'error'; jobId: number; gameKey: string | null; message: string; requestId?: number };

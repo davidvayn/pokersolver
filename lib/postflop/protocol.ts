@@ -1,4 +1,5 @@
-import type { CoreAction, PostflopGameSpec, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import { buildExpandedGame, expansionShortlist, MAX_EXPANSION_ACTIONS } from './expansion';
+import type { CoreAction, ExpandedAudit, PostflopGameSpec, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
@@ -38,6 +39,78 @@ export function validateCheckpoint(value: unknown, game: PostflopGameSpec, optio
   requireData(isKey(c.gameKey) && integer(c.iterations) && c.iterations > 0 && c.iterations <= 10_000_000, 'checkpoint identity');
   validateQuality(c.quality, game, options, false);
   requireData(!c.quality.qualified && !('strategyKey' in c), 'unexpected intermediate strategy');
+}
+
+export function validateExpandedAudit(value: unknown, game: PostflopGameSpec, base: RiverSnapshot, expanded: RiverSnapshot, allowSameGame = false): asserts value is ExpandedAudit {
+  requireData(object(value), 'missing expanded audit');
+  const audit = value as ExpandedAudit;
+  const sameGame = base.gameKey === expanded.gameKey;
+  requireData(audit.baseGameKey === base.gameKey && audit.baseStrategyKey === base.strategyKey &&
+    audit.expandedGameKey === expanded.gameKey && audit.expandedStrategyKey === expanded.strategyKey &&
+    (sameGame ? allowSameGame && base.strategyKey === expanded.strategyKey : base.strategyKey !== expanded.strategyKey), 'expanded audit identity');
+  const { quality } = base;
+  requireData(audit.startingPotBb === quality.startingPotBb && audit.restrictedNashConvBb === quality.nashConvBb &&
+    pair(audit.profileValueBb, finite) && audit.profileValueBb.every((v, p) => v === quality.profileValueBb[p]) &&
+    pair(audit.restrictedBestResponseValueBb, finite) &&
+    audit.restrictedBestResponseValueBb.every((v, p) => v === quality.bestResponseValueBb[p]), 'expanded audit baseline');
+  const gain = (v: unknown): v is number => finite(v) && v >= 0;
+  requireData(pair(audit.expandedBestResponseValueBb, finite) && pair(audit.responseGainBb, gain) &&
+    pair(audit.addedResponseGainBb, gain) && gain(audit.expandedNashConvBb) && gain(audit.expandedExploitabilityBb), 'expanded response values');
+  requireData(audit.responseGainBb.every((v, p) => close(v, audit.expandedBestResponseValueBb[p] - audit.profileValueBb[p])) &&
+    audit.addedResponseGainBb.every((v, p) => close(v, audit.expandedBestResponseValueBb[p] - audit.restrictedBestResponseValueBb[p])) &&
+    close(audit.expandedNashConvBb, audit.responseGainBb[0] + audit.responseGainBb[1]) &&
+    close(audit.expandedExploitabilityBb, audit.expandedNashConvBb / 2), 'expanded response totals');
+  const expected = buildExpandedGame(game).actions;
+  requireData(Array.isArray(audit.candidates) && (sameGame ? audit.candidates.length === 0 : audit.candidates.length > 0) &&
+    audit.candidates.length <= MAX_EXPANSION_ACTIONS && audit.candidates.length === expected.length, 'expanded candidate count');
+  if (sameGame) {
+    requireData(base.iterations === expanded.iterations && base.algorithm === expanded.algorithm &&
+      audit.restrictedNashConvBb === expanded.quality.nashConvBb &&
+      audit.profileValueBb.every((v, p) => v === expanded.quality.profileValueBb[p]) &&
+      audit.expandedBestResponseValueBb.every((v, p) => v === quality.bestResponseValueBb[p] && v === expanded.quality.bestResponseValueBb[p]) &&
+      audit.addedResponseGainBb.every(v => v === 0) && close(audit.expandedNashConvBb, quality.nashConvBb),
+      'response gains on the unchanged reference');
+  }
+  const tolerance = 1e-9 * (1 + audit.startingPotBb + (game.stacks[0] + game.stacks[1]) / game.unitsPerBb);
+  const seen = new Set<number>();
+  for (const candidate of audit.candidates) {
+    requireData(object(candidate) && validPath(candidate.path) && candidate.path.length <= 2 &&
+      (candidate.actor === 0 || candidate.actor === 1) && integer(candidate.wagerTargetChips) && candidate.wagerTargetChips > 0 &&
+      candidate.actionId === `wager:${candidate.wagerTargetChips}` && gain(candidate.gainBb) &&
+      candidate.gainBb <= audit.addedResponseGainBb[candidate.actor] + tolerance, 'expanded candidate values');
+    const index = expected.findIndex(action => action.actor === candidate.actor && action.actionId === candidate.actionId &&
+      action.target === candidate.wagerTargetChips && samePath(action.path, candidate.path));
+    requireData(index >= 0 && !seen.has(index), 'expanded candidate identity');
+    seen.add(index);
+  }
+}
+
+export function validateRiverTrials(value: unknown, game: PostflopGameSpec, options: RiverOptions, base: RiverSnapshot, expanded: RiverSnapshot, audit: ExpandedAudit): asserts value is RiverTrial[] | undefined {
+  if (game.board.length !== 5) {
+    requireData(value === undefined, 'river trials outside a river study');
+    return;
+  }
+  const shortlist = expansionShortlist(game, audit.candidates);
+  requireData(Array.isArray(value) && value.length <= shortlist.length, 'river trials');
+  const gameKeys = new Set([base.gameKey]);
+  const strategyKeys = new Set([base.strategyKey]);
+  let lastIndex = -1;
+  for (const entry of value) {
+    requireData(object(entry) && object((entry as RiverTrial).size), 'river trial size');
+    const trial = entry as RiverTrial;
+    const { actor, kind, basisPoints } = trial.size;
+    const index = shortlist.findIndex(size => size.actor === actor && size.kind === kind && size.basisPoints === basisPoints);
+    requireData(index > lastIndex, 'river trial shortlist order');
+    lastIndex = index;
+    const revised = buildExpandedGame(game, [trial.size]);
+    requireData(revised.additions.length === 1, 'river trial game');
+    validateSnapshot(trial.snapshot, revised.game, options, true);
+    requireData(!gameKeys.has(trial.snapshot.gameKey) && !strategyKeys.has(trial.snapshot.strategyKey), 'river trial snapshot identity');
+    gameKeys.add(trial.snapshot.gameKey);
+    strategyKeys.add(trial.snapshot.strategyKey);
+    const sameReference = trial.snapshot.gameKey === expanded.gameKey && buildExpandedGame(game).additions.length === 1;
+    validateExpandedAudit(trial.audit, revised.game, trial.snapshot, expanded, sameReference);
+  }
 }
 
 function validateQuality(q: RiverSnapshot['quality'], game: PostflopGameSpec, options: RiverOptions, qualified: boolean) {

@@ -1,8 +1,12 @@
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
-import { isKey, requireData, validateCheckpoint, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
+import { isKey, requireData, validateCheckpoint, validateExpandedAudit, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
+type PendingRequest =
+  | { kind: 'view'; path: string[]; restore: boolean }
+  | { kind: 'audit'; expandedGameKey: string | null; iterations: number; cancelling: boolean };
+const auditCancelled = 'Audit cancelled';
 let nextJob = 1;
 
 export function createStudyWorker() {
@@ -18,7 +22,7 @@ export class RiverClient {
   private key: string | null = null;
   private snapshot: RiverSnapshot | null = null;
   private request = 0;
-  private pending: { path: string[]; restore: boolean } | null = null;
+  private pending: PendingRequest | null = null;
   private lastIteration = 0;
   private update: ((event: RiverUpdate) => void) | null = null;
   constructor(private factory: () => Port = createStudyWorker) {}
@@ -34,10 +38,12 @@ export class RiverClient {
         if (event.data.jobId !== job) return;
         const message = event.data;
         try {
-          requireData(message.schemaVersion === 1 && ['progress', 'complete', 'view', 'error'].includes(message.kind), 'worker message');
-          if (message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
-            requireData(Number.isSafeInteger(message.requestId) && message.requestId! > 0 && message.requestId! <= this.request, 'view request identity');
+          const audit = message.kind === 'audit' || message.kind === 'audit-progress' || message.kind === 'audit-unverified';
+          requireData(message.schemaVersion === 1 && (audit || ['progress', 'complete', 'view', 'error'].includes(message.kind)), 'worker message');
+          if (audit || message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
+            requireData(Number.isSafeInteger(message.requestId) && message.requestId! > 0 && message.requestId! <= this.request, 'request identity');
             if (message.requestId !== this.request || !this.pending) return;
+            requireData(this.pending.kind === (audit ? 'audit' : 'view'), 'request kind changed');
           }
           if (this.snapshot && (message.kind === 'progress' || message.kind === 'complete')) return;
           requireData(message.gameKey === null ? message.kind === 'error' && this.key === null : isKey(message.gameKey) && (!this.key || message.gameKey === this.key), 'game identity changed');
@@ -53,13 +59,49 @@ export class RiverClient {
             validateView(message.view, game, message.snapshot, []);
             this.snapshot = message.snapshot; this.clearTimer();
           } else if (message.kind === 'view') {
-            requireData(this.snapshot && this.pending, 'view before completion');
+            requireData(this.snapshot && this.pending?.kind === 'view', 'view before completion');
             validateView(message.view, game, this.snapshot, this.pending.path, this.pending.restore);
             if (message.view.state.phase !== 'decision') {
               requireData(message.review && message.review.state.phase === 'decision' && message.review.path.length < message.view.path.length, 'missing preceding decision');
               validateView(message.review, game, this.snapshot, message.view.path.slice(0,message.review.path.length));
             }
             this.pending = null;
+          } else if (audit) {
+            const pending = this.pending;
+            requireData(pending?.kind === 'audit' && this.snapshot && message.strategyKey === this.snapshot.strategyKey, 'audit strategy identity');
+            if (message.kind === 'audit-progress') {
+              if (pending.cancelling) return;
+              requireData(isKey(message.expandedGameKey) && message.expandedGameKey !== message.gameKey &&
+                (!pending.expandedGameKey || message.expandedGameKey === pending.expandedGameKey), 'expanded game identity');
+              requireData(Number.isSafeInteger(message.iterations) && message.iterations >= pending.iterations && message.iterations <= 10_000_000, 'expanded iteration count');
+              if (message.checkpoint !== null) {
+                validateCheckpoint(message.checkpoint, game, options);
+                requireData(message.checkpoint.gameKey === message.expandedGameKey && message.checkpoint.iterations === message.iterations, 'expanded checkpoint identity');
+              }
+              pending.expandedGameKey = message.expandedGameKey;
+              pending.iterations = message.iterations;
+            } else {
+              this.pending = null;
+              if (pending.cancelling) {
+                update({ schemaVersion: 1, kind: 'audit-unverified', jobId: job, gameKey: message.gameKey,
+                  strategyKey: message.strategyKey, requestId: message.requestId, reason: auditCancelled });
+                return;
+              }
+              if (message.kind === 'audit') {
+                validateSnapshot(message.expandedSnapshot, game, options, true);
+                validateRuntime(message.runtime);
+                requireData(Number.isSafeInteger(message.combinedEstimatedPeakBytes) &&
+                  message.combinedEstimatedPeakBytes >= message.expandedSnapshot.estimatedPeakBytes &&
+                  message.combinedEstimatedPeakBytes <= options.memoryBudgetBytes &&
+                  message.runtime.allocatorPeakBytes <= options.memoryBudgetBytes, 'expanded audit working memory');
+                requireData(message.expandedSnapshot.iterations >= pending.iterations &&
+                  (!pending.expandedGameKey || message.expandedSnapshot.gameKey === pending.expandedGameKey), 'expanded snapshot identity');
+                validateExpandedAudit(message.audit, game, this.snapshot, message.expandedSnapshot);
+                validateRiverTrials(message.riverTrials, game, options, this.snapshot, message.expandedSnapshot, message.audit);
+              } else {
+                requireData(typeof message.reason === 'string' && message.reason.length > 0, 'audit refusal details');
+              }
+            }
           } else {
             requireData(typeof message.message === 'string' && message.message.length > 0, 'error details');
             if (message.requestId === undefined) {
@@ -78,10 +120,30 @@ export class RiverClient {
   }
   view(path: string[], restore = false) {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
+    if (this.pending?.kind === 'audit') throw new Error('The expanded-tree audit is running');
     if (!validPath(path)) throw new Error('Invalid study path');
-    this.pending = { path: [...path], restore };
+    this.pending = { kind: 'view', path: [...path], restore };
     try { this.worker.postMessage({ schemaVersion: 1, kind: 'view', jobId: this.job, strategyKey: this.snapshot.strategyKey, requestId: ++this.request, path, restore } satisfies RiverRequest); }
     catch (error) { this.fail(String(error)); }
+  }
+  audit() {
+    if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
+    if (this.pending) throw new Error('A postflop request is already running');
+    this.pending = { kind: 'audit', expandedGameKey: null, iterations: 0, cancelling: false };
+    this.request++;
+    this.sendAudit('audit', this.worker, this.snapshot);
+  }
+  cancelAudit() {
+    if (!this.worker || !this.snapshot || this.pending?.kind !== 'audit' || this.pending.cancelling) return false;
+    this.pending.cancelling = true;
+    this.sendAudit('cancel-audit', this.worker, this.snapshot);
+    return true;
+  }
+  private sendAudit(kind: 'audit' | 'cancel-audit', worker: Port, snapshot: RiverSnapshot) {
+    try {
+      worker.postMessage({ schemaVersion: 1, kind, jobId: this.job, gameKey: snapshot.gameKey,
+        strategyKey: snapshot.strategyKey, requestId: this.request } satisfies RiverRequest);
+    } catch (error) { this.fail(String(error)); }
   }
   private clearTimer() { if (this.timer !== null) clearTimeout(this.timer); this.timer = null; }
   private fail(message: string) {

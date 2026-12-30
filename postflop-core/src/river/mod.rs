@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod codec;
 mod compact;
+pub mod expanded;
 mod initialize;
 mod kernel;
 mod layout;

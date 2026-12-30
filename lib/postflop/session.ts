@@ -1,18 +1,29 @@
 import { RiverClient, type RiverUpdate } from './client';
+import { buildExpandedGame, selectExpansion, type ExpansionOpportunity, type ExpansionRecommendation, type ExpansionSize } from './expansion';
 import { RIVER_MENU_REASON, type BettingMenu } from './menus';
 import { addStudySize, configuredStudyGame, initialRiverDraft, streetCards, streetName, StudyInputError, type RiverDraft, type StudyStreet } from './study';
-import type { RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import type { ExpandedAudit, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 import { DEFAULT_STUDY_TARGET } from './quality';
 
-type Transport = Pick<RiverClient, 'start' | 'view' | 'cancel' | 'dispose'>;
+type Transport = Pick<RiverClient, 'start' | 'view' | 'audit' | 'cancelAudit' | 'cancel' | 'dispose'>;
 export interface StudyState {
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
-  phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'cancelled' | 'error';
+  phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'cancelled' | 'error';
   snapshot: RiverSnapshot | null; view: RiverView | null; display: RiverView | null;
   path: string[]; unapplied: string[]; runtime: RiverRuntime | null; iterations: number; overrun: boolean;
+  appliedExpansions: ExpansionSize[];
+  audit: ExpandedAudit | null; previousAudit: ExpandedAudit | null; auditAdditions: ExpansionSize[];
+  auditUnverified: string | null; auditCancelling: boolean;
+  riverTrials: RiverTrial[]; replayedTrial: boolean;
+  recommendation: ExpansionSize | null; recommendationOpportunity: ExpansionOpportunity | null; recommendationReason: ExpansionRecommendation['reason'];
   status: string; notice: string; error: { message: string; field?: keyof RiverDraft | 'customSize'; scope: 'input' | 'solve' | 'line' | 'size' } | null;
 }
-export const studyBusy = (s: StudyState) => s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating';
+const clearedAudit = {
+  audit: null, previousAudit: null, auditAdditions: [] as ExpansionSize[], auditUnverified: null,
+  riverTrials: [] as RiverTrial[], replayedTrial: false,
+  auditCancelling: false, recommendation: null, recommendationOpportunity: null, recommendationReason: null,
+};
+export const studyBusy = (s: StudyState) => s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating' || s.phase === 'auditing';
 export const studySolvePending = (s: StudyState) => s.phase === 'solving'
   || s.phase === 'restoring' && s.runtime !== null && s.runtime.clientElapsedMs === undefined;
 
@@ -22,12 +33,14 @@ export class PostflopStudy {
   private state: StudyState = {
     draft: structuredClone(initialRiverDraft), street: 'river', menu: 'original', menuNotice: '', options: { targetPotFraction: DEFAULT_STUDY_TARGET, memoryBudgetBytes: 536870912 },
     phase: 'idle', snapshot: null, view: null, display: null, path: [], unapplied: [], runtime: null, iterations: 0, overrun: false,
+    appliedExpansions: [], ...clearedAudit,
     status: 'Configure a postflop game, then solve', notice: '', error: null,
   };
   private listeners = new Set<() => void>();
   private revision = 0;
   private desired: string[] = [];
   private restoring = false;
+  private comparisonAudit: ExpandedAudit | null = null;
   private started = 0;
   private restoreWarning: ReturnType<typeof setTimeout> | null = null;
   constructor(private transport: Transport = new RiverClient(), private now: () => number = () => performance.now()) {}
@@ -40,7 +53,6 @@ export class PostflopStudy {
   }
   private stop() { this.revision++; this.clearRestoreWarning(); this.transport.cancel(); }
   edit(patch: Partial<RiverDraft>, street = this.state.street, options: Partial<RiverOptions> = {}, menu = this.state.menu) {
-    this.stop();
     const draft = Object.keys(patch).length > 0 ? { ...this.state.draft, ...patch } : this.state.draft;
     let menuNotice = this.state.menuNotice;
     if (street === 'river' && menu !== 'original') {
@@ -56,9 +68,18 @@ export class PostflopStudy {
     } else if (draft !== this.state.draft || menu !== this.state.menu) {
       menuNotice = '';
     }
-    this.set({ draft, street, menu, menuNotice, options: { ...this.state.options, ...options }, phase: 'dirty',
-      snapshot: null, view: null, display: null, runtime: null, overrun: false, iterations: 0, error: null,
-      status: 'Inputs changed · solve the revised game', notice: 'The previous strategy is invalidated. Your line is kept and will be checked after solving.' });
+    const changedGame = draft !== this.state.draft || street !== this.state.street || menu !== this.state.menu;
+    if (changedGame) this.comparisonAudit = null;
+    this.invalidate({ draft, street, menu, menuNotice, options: { ...this.state.options, ...options },
+      appliedExpansions: changedGame ? [] : this.state.appliedExpansions,
+      notice: changedGame && this.state.appliedExpansions.length > 0
+        ? 'Game inputs changed. The audited sizes were removed and your line is retained.'
+        : 'The previous strategy is invalidated. Your line is kept and will be checked after solving.' });
+  }
+  private invalidate(patch: Partial<StudyState>) {
+    this.stop();
+    this.set({ phase: 'dirty', snapshot: null, view: null, display: null, runtime: null, overrun: false, iterations: 0,
+      error: null, ...clearedAudit, status: 'Inputs changed · solve the revised game', ...patch });
   }
   setStreet(street: StudyStreet) { this.edit({ board: this.state.draft.board.slice(0,streetCards[street]) }, street); }
   setMenu(menu: BettingMenu) {
@@ -76,12 +97,17 @@ export class PostflopStudy {
     this.edit({}, this.state.street, {}, menu);
   }
   solve(expectedGameKey?: string) {
+    return this.startSolve(this.state.appliedExpansions, expectedGameKey);
+  }
+  private startSolve(appliedExpansions: ExpansionSize[], expectedGameKey?: string, trial?: ExpandedAudit) {
     if (studyBusy(this.state)) return false;
     this.started = this.now(); this.stop();
     this.desired = [...this.state.path, ...this.state.unapplied];
     try {
-      const { game } = configuredStudyGame(this.state.draft, this.state.street, this.state.menu), revision = this.revision;
-      this.set({ phase: 'solving', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false, error: null, notice: '', status: 'Starting local WebAssembly solver…' });
+      const { game } = configuredStudyGame(this.state.draft, this.state.street, this.state.menu, appliedExpansions);
+      const revision = this.revision;
+      this.set({ phase: 'solving', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false,
+        error: null, ...clearedAudit, appliedExpansions, notice: '', status: 'Starting local WebAssembly solver…' });
       this.transport.start(game, this.state.options, event => {
         if (revision !== this.revision) return;
         if (expectedGameKey && 'gameKey' in event && event.gameKey !== null && event.gameKey !== expectedGameKey) {
@@ -91,11 +117,11 @@ export class PostflopStudy {
             status: 'Solver stopped · no qualified strategy available' });
           return;
         }
-        this.update(event);
+        this.update(event, game, trial);
       });
       return true;
     } catch (error) {
-      this.set({ phase: 'error', snapshot: null, view: null, display: null, error: { message: error instanceof Error ? error.message : String(error), field: error instanceof StudyInputError ? error.field : undefined, scope: 'input' }, status: 'Check the game inputs' });
+      this.set({ phase: 'error', snapshot: null, view: null, display: null, ...clearedAudit, error: { message: error instanceof Error ? error.message : String(error), field: error instanceof StudyInputError ? error.field : undefined, scope: 'input' }, status: 'Check the game inputs' });
       return false;
     }
   }
@@ -103,7 +129,7 @@ export class PostflopStudy {
     this.set({ phase: 'ready', view, path: [...view.path], display: view.state.phase === 'decision' ? view : this.state.display,
       error: null, notice, status: view.state.phase === 'fold' ? `${view.state.winner === 0 ? 'OOP' : 'IP'} wins by fold` : view.state.phase === 'showdown' ? 'Showdown · conditional range values, not a private-hand winner' : view.state.phase === 'chance' ? `Choose the ${streetName(view.state.board.length+1).toLowerCase()} · all continuations already solved` : `${streetName(view.state.board.length)} · ${view.state.toAct === 0 ? 'OOP' : 'IP'} to act` });
   }
-  private update(event: RiverUpdate) {
+  private update(event: RiverUpdate, game: PostflopGameSpec, trial?: ExpandedAudit) {
     if (event.kind === 'starting') return;
     if (event.kind === 'overrun') { this.set({ overrun: true }); return; }
     if (event.kind === 'cancelled') { this.cancel(); return; }
@@ -111,11 +137,39 @@ export class PostflopStudy {
       this.clearRestoreWarning();
       const line = event.requestId !== undefined;
       this.set({ phase: line ? 'ready' : 'error', error: { scope: line ? 'line' : 'solve', message: event.message },
-        ...(!line ? { snapshot: null, view: null, display: null } : {}), status: line ? 'Line unavailable · the last verified decision is unchanged' : 'Solver stopped · no qualified strategy available' });
+        ...(!line ? { snapshot: null, view: null, display: null, ...clearedAudit } : {}), status: line ? 'Line unavailable · the last verified decision is unchanged' : 'Solver stopped · no qualified strategy available' });
+    } else if (event.kind === 'audit-progress') {
+      if (this.state.phase !== 'auditing' || this.state.auditCancelling) return;
+      const checkpoint = event.checkpoint ? ` · NashConv ${event.checkpoint.quality.nashConvBb.toFixed(4)}bb` : '';
+      this.set({ status: `Expanded reference training · ${event.iterations.toLocaleString()} updates${checkpoint}` });
+    } else if (event.kind === 'audit-unverified') {
+      if (this.state.phase !== 'auditing') return;
+      this.set({ phase: 'ready', ...clearedAudit, auditUnverified: event.reason,
+        status: event.reason === 'Audit cancelled' ? 'Expanded-tree audit cancelled' : 'Expanded-tree audit could not be verified' });
+    } else if (event.kind === 'audit') {
+      if (this.state.phase !== 'auditing') return;
+      const { additions } = buildExpandedGame(game);
+      const { size, opportunity, reason } = selectExpansion(game, event.audit, event.riverTrials);
+      const previous = this.comparisonAudit;
+      const previousAudit = previous?.expandedGameKey === event.audit.expandedGameKey &&
+        previous.expandedStrategyKey === event.audit.expandedStrategyKey ? previous : null;
+      this.set({ phase: 'ready', ...clearedAudit, audit: event.audit, previousAudit, auditAdditions: additions,
+        riverTrials: event.riverTrials ?? [],
+        recommendation: size, recommendationOpportunity: opportunity, recommendationReason: reason,
+        status: previous && !previousAudit
+          ? 'Expanded-tree audit complete · comparison unavailable because the reference game or strategy changed'
+          : 'Expanded-tree audit complete' });
     } else if (event.kind === 'progress') {
       this.set({ iterations: event.iterations, runtime: event.runtime, status: `Solving · ${event.iterations.toLocaleString()} updates${event.snapshot ? ` · NashConv ${event.snapshot.quality.nashConvBb.toFixed(4)}bb / target ${event.snapshot.quality.requestedTargetBb.toFixed(4)}bb` : event.iterations === 0 ? ' · preparing complete tree' : ' · training joint policy'}` });
     } else if (event.kind === 'complete') {
       this.set({ snapshot: event.snapshot, runtime: event.runtime, iterations: event.snapshot.iterations });
+      // The optional river screen already evaluated this exact frozen strategy.
+      // A different game, policy or reference must obtain its own audit.
+      if (trial && trial.baseGameKey === event.snapshot.gameKey && trial.baseStrategyKey === event.snapshot.strategyKey &&
+        trial.expandedGameKey === this.comparisonAudit?.expandedGameKey && trial.expandedStrategyKey === this.comparisonAudit.expandedStrategyKey) {
+        this.set({ audit: trial, previousAudit: this.comparisonAudit, replayedTrial: true,
+          auditAdditions: buildExpandedGame(game).additions });
+      }
       this.show(event.view);
       if (this.desired.length) { this.set({ unapplied: [...this.desired] }); this.request(this.desired, true); }
     } else if (event.kind === 'view') {
@@ -168,6 +222,54 @@ export class PostflopStudy {
     if (this.state.snapshot) return this.navigate([]);
     this.set({ path: [], unapplied: [], notice: '', error: null }); return true;
   }
+  audit() {
+    if (this.state.phase !== 'ready' || !this.state.snapshot) return false;
+    this.set({ phase: 'auditing', ...clearedAudit, error: null, status: 'Auditing the qualified strategy in an expanded tree…' });
+    try {
+      this.transport.audit();
+      return true;
+    } catch (error) {
+      this.set({ phase: 'ready', auditUnverified: error instanceof Error ? error.message : String(error),
+        status: 'Expanded-tree audit could not be verified' });
+      return false;
+    }
+  }
+  cancelAudit() {
+    if (this.state.phase !== 'auditing' || this.state.auditCancelling) return false;
+    this.set({ auditCancelling: true, status: 'Cancelling the expanded-tree audit…' });
+    const sent = this.transport.cancelAudit();
+    if (!sent && this.state.phase === 'auditing') {
+      this.set({ phase: 'ready', ...clearedAudit, auditUnverified: 'Audit cancelled', status: 'Expanded-tree audit cancelled' });
+    }
+    return sent;
+  }
+  applyRecommendation() {
+    const { phase, audit, recommendation, appliedExpansions, snapshot } = this.state;
+    if (phase !== 'ready' || !audit || !recommendation || !snapshot || audit.baseStrategyKey !== snapshot.strategyKey ||
+      audit.baseGameKey !== snapshot.gameKey) return false;
+    const previous = this.comparisonAudit;
+    this.comparisonAudit = audit;
+    const trial = this.state.riverTrials.find(({ size }) => size.actor === recommendation.actor &&
+      size.kind === recommendation.kind && size.basisPoints === recommendation.basisPoints);
+    if (this.startSolve([...appliedExpansions, recommendation], trial?.snapshot.gameKey, trial?.audit)) return true;
+    this.comparisonAudit = previous;
+    return false;
+  }
+  resetExpansions() {
+    if (studyBusy(this.state) || this.state.appliedExpansions.length === 0) return false;
+    this.comparisonAudit = null;
+    this.invalidate({ appliedExpansions: [], notice: 'Audited sizes removed. Solve the selected menu to check your retained line.' });
+    return true;
+  }
+  undoLastExpansion() {
+    const { phase, appliedExpansions, audit } = this.state;
+    if (phase !== 'ready' || appliedExpansions.length === 0) return false;
+    const previous = this.comparisonAudit;
+    this.comparisonAudit = audit;
+    if (this.startSolve(appliedExpansions.slice(0, -1))) return true;
+    this.comparisonAudit = previous;
+    return false;
+  }
   retry(expectedGameKey?: string) { if (studyBusy(this.state)) return false; return this.state.error?.scope === 'line' ? this.request(this.desired, this.restoring) : this.solve(expectedGameKey); }
   addSize(text: string) {
     if (studyBusy(this.state) || !this.state.snapshot || !this.state.view) return false;
@@ -178,7 +280,7 @@ export class PostflopStudy {
     if (this.state.phase === 'ready' && this.state.runtime && this.state.runtime.clientElapsedMs === undefined) this.set({ runtime: { ...this.state.runtime, clientElapsedMs: this.now()-this.started } });
   }
   cancel() {
-    this.stop(); this.set({ phase: 'cancelled', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false, error: null, status: 'Solve cancelled · computation released · inputs and line retained' });
+    this.stop(); this.set({ phase: 'cancelled', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false, error: null, ...clearedAudit, status: 'Solve cancelled · computation released · inputs and line retained' });
   }
   dispose() { this.revision++; this.clearRestoreWarning(); this.transport.dispose(); }
 }

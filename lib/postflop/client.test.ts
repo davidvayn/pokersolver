@@ -1,15 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RiverClient, type RiverUpdate } from './client';
-import { testGame, testKey, testOptions, testRuntime, testSnapshot, testView } from './test-support';
-import type { RiverResponse } from './types';
-function setup() {
+import { buildExpandedGame, expansionShortlist } from './expansion';
+import { testExpandedAudit, testGame, testKey, testOptions, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
+import type { PostflopGameSpec, RiverResponse, RiverTrial } from './types';
+function setup(game = testGame()) {
   const ports: Array<Worker & { postMessage: ReturnType<typeof vi.fn>; terminate: ReturnType<typeof vi.fn> }> = [];
   const client = new RiverClient(() => { const port = { onmessage:null,onerror:null,onmessageerror:null,postMessage:vi.fn(),terminate:vi.fn() } as unknown as (typeof ports)[number];ports.push(port);return port; });
   const events:RiverUpdate[]=[];
-  const start=()=>client.start(testGame(),testOptions,e=>events.push(e));
+  const start=()=>client.start(game,testOptions,e=>events.push(e));
   const send=(value:object,index=ports.length-1)=>ports[index].onmessage?.call(ports[index],{data:{schemaVersion:1,jobId:ports[index].postMessage.mock.calls[0][0].jobId,gameKey:testKey,...value}} as MessageEvent);
-  const complete=()=>send({kind:'complete',snapshot:testSnapshot(),view:testView(),runtime:testRuntime});
+  const complete=()=>send({kind:'complete',snapshot:testSnapshot(game),view:testView(game),runtime:testRuntime});
   return {client,events,ports,start,send,complete};
+}
+function riverAudit(game: PostflopGameSpec, indexes: number[]) {
+  const result = testExpandedAudit(game);
+  const shortlist = expansionShortlist(game, result.audit.candidates);
+  const riverTrials = indexes.map((index): RiverTrial => {
+    const { actor, kind, basisPoints } = shortlist[index];
+    const size = { actor, kind, basisPoints };
+    const revised = buildExpandedGame(game, [size]);
+    const snapshot = { ...testSnapshot(revised.game), gameKey: String(index).repeat(64), strategyKey: String(index + 4).repeat(64) };
+    const { audit } = testExpandedAudit(revised.game, snapshot);
+    return { size, snapshot, audit };
+  });
+  return { kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...result, riverTrials };
 }
 afterEach(()=>vi.useRealTimers());
 describe('postflop worker lifecycle and fail-closed decoding',()=>{
@@ -91,6 +105,154 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     const f=setup();f.start();f.complete();const count=f.events.length;f.complete();f.send({kind:'progress'});expect(f.events).toHaveLength(count);
     f.client.view(['check']);f.send({kind:'error',requestId:1,message:'action: off tree'});expect(f.ports[0].terminate).not.toHaveBeenCalled();
     f.client.view([]);f.send({kind:'view',requestId:2,view:testView()});expect(f.events.at(-1)?.kind).toBe('view');f.client.dispose();
+  });
+  it('runs the audit against the pinned strategy and resolves cancellation even if completion was queued', () => {
+    const f = setup();
+    expect(() => f.client.audit()).toThrow('No qualified');
+    f.start();
+    f.complete();
+    f.client.audit();
+    const identity = { requestId: 1, strategyKey: testStrategyKey };
+    expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'audit', gameKey: testKey, ...identity }));
+    expect(() => f.client.view([])).toThrow('audit is running');
+    expect(() => f.client.audit()).toThrow('already running');
+    const data = testExpandedAudit();
+    const progress = { kind: 'audit-progress', ...identity, expandedGameKey: data.audit.expandedGameKey, iterations: 2, checkpoint: null };
+    f.send(progress);
+    expect(f.events.at(-1)).toMatchObject(progress);
+    expect(f.client.cancelAudit()).toBe(true);
+    expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'cancel-audit', ...identity }));
+    expect(f.client.cancelAudit()).toBe(false);
+    const pending = f.events.length;
+    f.send({ ...progress, iterations: 4 });
+    expect(f.events).toHaveLength(pending);
+    f.send({ kind: 'audit', ...identity, ...data });
+    expect(f.events.at(-1)).toMatchObject({ kind: 'audit-unverified', reason: 'Audit cancelled' });
+    f.send({ kind: 'audit-unverified', ...identity, reason: 'Audit cancelled' });
+    expect(f.events).toHaveLength(pending + 1);
+    expect(f.ports[0].terminate).not.toHaveBeenCalled();
+    f.client.view([]);
+    f.send({ kind: 'view', requestId: 2, view: testView() });
+    expect(f.events.at(-1)?.kind).toBe('view');
+    f.client.dispose();
+  });
+  it('preserves navigation after a refused audit and accepts a fresh report from the same worker', () => {
+    const f = setup();
+    f.start();
+    f.complete();
+    f.client.audit();
+    const refusal = { kind: 'audit-unverified', requestId: 1, strategyKey: testStrategyKey, reason: 'Combined memory budget exceeded' };
+    f.send(refusal);
+    expect(f.events.at(-1)).toMatchObject(refusal);
+    f.client.audit();
+    f.send(refusal);
+    expect(f.events.at(-1)).toMatchObject(refusal);
+    const accepted = { kind: 'audit', requestId: 2, strategyKey: testStrategyKey, ...testExpandedAudit(), riverTrials: [] };
+    f.send(accepted);
+    expect(f.events.at(-1)).toMatchObject(accepted);
+    expect(f.ports[0].terminate).not.toHaveBeenCalled();
+    f.client.dispose();
+  });
+  it('accepts an ordered subset of qualified river trials against the original expanded reference', () => {
+    const game = testGame();
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit();
+    const result = riverAudit(game, [0, 2]);
+    f.send(result);
+    expect(f.events.at(-1)).toMatchObject(result);
+    expect(f.ports[0].terminate).not.toHaveBeenCalled();
+    f.client.dispose();
+  });
+  it('accepts a river trial equal to the expanded reference when the audit has no remaining omissions', () => {
+    const game = testGame();
+    game.stacks = [2500, 2500];
+    game.betting.maxRaises = 0;
+    game.betting.streets[2].bets[1] = [{ kind: 'pot', basisPoints: 1000 }];
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit();
+    const result = riverAudit(game, []);
+    const { actor, kind, basisPoints } = expansionShortlist(game, result.audit.candidates)[0];
+    const snapshot = result.expandedSnapshot;
+    const { quality } = snapshot;
+    result.riverTrials = [{
+      size: { actor, kind, basisPoints },
+      snapshot,
+      audit: {
+        ...result.audit, baseGameKey: snapshot.gameKey, baseStrategyKey: snapshot.strategyKey,
+        profileValueBb: quality.profileValueBb, restrictedBestResponseValueBb: quality.bestResponseValueBb,
+        expandedBestResponseValueBb: quality.bestResponseValueBb, restrictedNashConvBb: quality.nashConvBb,
+        expandedNashConvBb: quality.nashConvBb, expandedExploitabilityBb: quality.exploitabilityBb,
+        responseGainBb: quality.responseGainBb, addedResponseGainBb: [0, 0], candidates: [],
+      },
+    }];
+    f.send(result);
+    expect(f.events.at(-1)).toMatchObject(result);
+    f.client.audit();
+    result.riverTrials[0].snapshot = { ...snapshot, iterations: snapshot.iterations + 1 };
+    f.send({ ...result, requestId: 2 });
+    expect(f.events.at(-1)?.kind).toBe('error');
+    f.client.dispose();
+  });
+  it.each([
+    ['missing trials', (m: ReturnType<typeof riverAudit>) => { delete (m as Partial<typeof m>).riverTrials; }],
+    ['reordered trials', (m: ReturnType<typeof riverAudit>) => { m.riverTrials.reverse(); }],
+    ['duplicate shortlist sizes', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[1] = m.riverTrials[0]; }],
+    ['unlisted size', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[0].size.basisPoints = 3000; }],
+    ['trial game mismatch', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[0].audit.baseGameKey = testKey; }],
+    ['expanded reference mismatch', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[0].audit.expandedStrategyKey = 'e'.repeat(64); }],
+    ['unqualified trial', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[0].snapshot.quality.qualified = false; }],
+    ['wrong trial candidates', (m: ReturnType<typeof riverAudit>) => { m.riverTrials[0].audit.candidates = m.audit.candidates; }],
+  ] as const)('rejects river trial payloads with %s', (_, mutate) => {
+    const game = testGame();
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit();
+    const result = riverAudit(game, [0, 2]);
+    mutate(result);
+    f.send(result);
+    expect(f.events.at(-1)?.kind).toBe('error');
+    expect(f.ports[0].terminate).toHaveBeenCalledOnce();
+    f.client.dispose();
+  });
+  it('requires river trials to be absent for a turn audit', () => {
+    const game = testGame([0, 5, 10, 23]);
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit();
+    const result = { kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...testExpandedAudit(game) };
+    f.send(result);
+    expect(f.events.at(-1)).toMatchObject(result);
+    f.client.audit();
+    f.send({ ...result, requestId: 2, riverTrials: [] });
+    expect(f.events.at(-1)?.kind).toBe('error');
+    f.client.dispose();
+  });
+  it.each([
+    ['frozen strategy', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.baseStrategyKey = 'e'.repeat(64); }],
+    ['expanded strategy', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.expandedStrategyKey = 'e'.repeat(64); }],
+    ['restricted baseline', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.restrictedNashConvBb += 0.01; }],
+    ['positive gains', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.addedResponseGainBb[0] = Number.NaN; }],
+    ['candidate gain bound', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.candidates[0].gainBb += 0.01; }],
+    ['candidate path', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.candidates[0].path = ['call']; }],
+    ['candidate uniqueness', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.candidates[1] = m.audit.candidates[0]; }],
+    ['combined memory', (m: ReturnType<typeof testExpandedAudit>) => { m.combinedEstimatedPeakBytes = testOptions.memoryBudgetBytes + 1; }],
+  ] as const)('rejects malformed audits with invalid %s', (_, mutate) => {
+    const f = setup();
+    f.start();
+    f.complete();
+    f.client.audit();
+    const data = testExpandedAudit();
+    mutate(data);
+    f.send({ kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...data, riverTrials: [] });
+    expect(f.events.at(-1)?.kind).toBe('error');
+    expect(f.ports[0].terminate).toHaveBeenCalledOnce();
+    f.client.dispose();
   });
   it('fails on decode/crash/postMessage/factory failures and permits a new job',()=>{
     const f=setup();f.start();f.ports[0].onmessageerror?.call(f.ports[0],{} as MessageEvent);expect(f.events.at(-1)?.kind).toBe('error');

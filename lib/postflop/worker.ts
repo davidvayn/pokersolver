@@ -1,15 +1,24 @@
 import * as portable from './pkg/postflop_core.js';
 import { chooseWorkerPlan, decodeSolverPlan } from './backend';
-import type { CoreReply, CoreRequest, RiverCheckpoint, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverView, SolvePhases, TrainingSchedule } from './types';
+import type { SolverPlan } from './backend';
+import { buildExpandedGame, expansionShortlist } from './expansion';
+import type { ExpansionOpportunity, ExpansionSize } from './expansion';
+import { validateCheckpoint, validateExpandedAudit, validateRiverTrials, validateSnapshot } from './protocol';
+import type { CoreReply, CoreRequest, ExpandedAudit, PostflopGameSpec, RiverCheckpoint, RiverOptions, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverTrial, RiverView, SolvePhases, TrainingSchedule } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
-import { runoutChecks, shouldCheckPolicy } from './quality';
+import { runoutChecks, runoutSchedule, shouldCheckPolicy, useBatchedFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
-// One session per task-owned worker. The client terminates the worker on cancel,
-// replacement or unmount, including during synchronous WASM preparation/checks.
+// Each worker retains one study. The audit reference and any river trial use
+// the same WASM module so Rust can compare their frozen policies directly.
+// Cancelling the entire study terminates the worker and interrupts WASM.
 let engine: Pick<typeof portable, 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'> = portable;
 let session: InstanceType<typeof portable.RiverSession> | null = null;
+let baseGame: PostflopGameSpec | null = null;
+let baseOptions: RiverOptions | null = null;
+let basePlan: SolverPlan | null = null;
+let baseSnapshot: RiverSnapshot | null = null;
 let computeThreads: 1 | 4 | 8 | 10 = 1;
 let largeTree = false;
 let wideFlop = false;
@@ -25,15 +34,53 @@ let lastProgress = 0;
 let lastDecision: RiverView | null = null;
 let views: FrozenViews | null = null;
 let viewQuota = 0;
+type AuditIdentity = Omit<Extract<RiverRequest, { kind: 'audit' | 'cancel-audit' }>, 'kind'>;
+const RIVER_TRIAL_MAX_CELLS = 250_000;
+const RIVER_TRIAL_MAX_ITERATIONS = 512;
+const RIVER_TRIAL_BATCH = 8;
+interface PendingRiverTrial {
+  size: ExpansionSize;
+  game: PostflopGameSpec;
+  plan: SolverPlan;
+  session: InstanceType<typeof portable.RiverSession>;
+  snapshot?: RiverSnapshot;
+  iterations: number;
+}
+interface RiverScreening {
+  shortlist: ExpansionOpportunity[];
+  baseline: ExpandedAudit;
+  trials: RiverTrial[];
+  trial?: PendingRiverTrial;
+}
+interface PendingAudit {
+  identity: AuditIdentity;
+  expanded: InstanceType<typeof portable.RiverSession>;
+  plan: SolverPlan;
+  combinedEstimatedPeakBytes: number;
+  schedule?: TrainingSchedule;
+  checks: ReturnType<typeof runoutChecks> | null;
+  nextCheck: number | null;
+  expandedSnapshot?: RiverSnapshot;
+  riverScreening?: RiverScreening;
+  iterations: number;
+  started: number;
+  lastProgress: number;
+}
+let pendingAudit: PendingAudit | null = null;
 const phases: SolvePhases = { assetInitializationMs: 0, preparationMs: 0, trainingMs: 0, qualificationMs: 0, firstViewMs: 0 };
 const send = (message: RiverResponse) => self.postMessage(message);
 // MessageChannel yields without the nested-timer 4ms clamp, while allowing
 // worker messages and true main-thread cancellation between bounded updates.
 const channel = new MessageChannel();
 channel.port1.onmessage = advance;
-function runtime(): RiverRuntime {
-  return { elapsedMs: performance.now() - started, computeThreads, allocatorPeakBytes: JSON.parse(engine.postflop_allocation_stats()).peakBytes,
-    wasmMemoryBytes: memory.buffer.byteLength, phases: { ...phases } };
+const auditChannel = new MessageChannel();
+auditChannel.port1.onmessage = (event: MessageEvent<number>) => advanceAudit(event.data);
+function runtime(since: number): RiverRuntime {
+  return { elapsedMs: performance.now() - since, computeThreads, allocatorPeakBytes: JSON.parse(engine.postflop_allocation_stats()).peakBytes,
+    wasmMemoryBytes: memory.buffer.byteLength };
+}
+function studyRuntime(): RiverRuntime {
+  return { ...runtime(started), phases: { ...phases } };
 }
 function advance() {
   try {
@@ -45,18 +92,19 @@ function advance() {
     let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
+      baseSnapshot = snapshot;
       strategyKey = snapshot.strategyKey;
       views = new FrozenViews(gameKey!, strategyKey, (key,path) => session!.view(key,path), viewQuota);
       mark = performance.now(); const view = views.read(strategyKey, []); phases.firstViewMs = performance.now() - mark;
       lastDecision = view;
-      send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: runtime() });
+      send({ schemaVersion: 1, kind: 'complete', jobId, gameKey: gameKey!, snapshot, view, runtime: studyRuntime() });
       return;
     }
     if (snapshot && checks) {
       nextCheck = checks.next(iteration, snapshot.quality);
     }
     if (checking || performance.now() - lastProgress >= 500) {
-      send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: runtime() });
+      send({ schemaVersion: 1, kind: 'progress', jobId, gameKey: gameKey!, iterations: iteration, snapshot, runtime: studyRuntime() });
       lastProgress = performance.now();
     }
     channel.port2.postMessage(null);
@@ -65,12 +113,251 @@ function advance() {
     session?.free(); session = null;
   }
 }
+
+function planAudit(game: PostflopGameSpec, options: RiverOptions, retainedBytes: number) {
+  // Both WASM objects must belong to this initialized module and pool. Choose
+  // training from the expanded game's own eligibility at that lane count.
+  const lanes = computeThreads === 1 ? 0 : computeThreads;
+  const preflight = (schedule?: TrainingSchedule) => {
+    const encoded = JSON.stringify({ game, options, trainingSchedule: schedule });
+    return { encoded, plan: decodeSolverPlan(portable.postflop_solver_plan(encoded, lanes), lanes) };
+  };
+  const classic = preflight();
+  const schedules: Array<TrainingSchedule | undefined> = [];
+  if (lanes && useCompactFlopSchedule(game, classic.plan, options.targetPotFraction)) {
+    schedules.push('wide-flop-selective');
+  }
+  if (useWideFlopSchedule(game)) {
+    if (useBatchedFlopSchedule(game, classic.plan, options.targetPotFraction)) schedules.push('wide-flop-seeded');
+    const runout = runoutSchedule(classic.plan.maximumPrivateRows);
+    if (runout) schedules.push(runout);
+    schedules.push('wide-flop');
+  } else {
+    schedules.push(undefined);
+  }
+  let lowestProjection = Infinity;
+  for (const schedule of schedules) {
+    const { encoded, plan } = schedule === undefined ? classic : preflight(schedule);
+    if (plan.gameKey !== classic.plan.gameKey || plan.memoryBudgetBytes !== options.memoryBudgetBytes) {
+      throw new Error('Expanded preflight changed the game or requested budget');
+    }
+    const combinedEstimatedPeakBytes = retainedBytes + plan.estimatedPeakBytes;
+    if (combinedEstimatedPeakBytes <= options.memoryBudgetBytes) {
+      return { encoded, plan, schedule, combinedEstimatedPeakBytes };
+    }
+    lowestProjection = Math.min(lowestProjection, combinedEstimatedPeakBytes);
+  }
+  throw new Error(`memory-budget: projected ${lowestProjection} bytes for both games exceeds explicit budget ${options.memoryBudgetBytes}`);
+}
+
+function sendAuditProgress(audit: PendingAudit, checkpoint: RiverCheckpoint | null) {
+  send({ ...audit.identity, kind: 'audit-progress', expandedGameKey: audit.plan.gameKey, iterations: audit.iterations, checkpoint });
+  audit.lastProgress = performance.now();
+}
+
+function releaseAudit() {
+  const active = pendingAudit;
+  pendingAudit = null;
+  try {
+    if (active?.riverScreening) releaseRiverTrial(active.riverScreening);
+  } finally {
+    active?.expanded.free();
+  }
+}
+
+function failAudit(identity: AuditIdentity, error: unknown) {
+  let reason = (error instanceof Error ? error.message : String(error)) || 'Expanded audit failed';
+  try {
+    releaseAudit();
+  } catch {
+    reason += '. Expanded session cleanup failed.';
+  }
+  send({ ...identity, kind: 'audit-unverified', reason });
+}
+
+function startAudit(identity: AuditIdentity) {
+  const auditStarted = performance.now();
+  try {
+    const { game, actions } = buildExpandedGame(baseGame!);
+    if (actions.length === 0) throw new Error('No additional legal wagers in the audit menu');
+    const retainedBytes = auditRetainedBytes(basePlan!.estimatedPeakBytes);
+    const { encoded, plan, schedule, combinedEstimatedPeakBytes } = planAudit(game, baseOptions!, retainedBytes);
+    if (plan.gameKey === identity.gameKey) throw new Error('Expanded audit did not add any wagers');
+    const checks = schedule && schedule !== 'wide-flop' ? runoutChecks(plan, baseOptions!.targetPotFraction, schedule) : null;
+    engine.postflop_reset_allocation_peak();
+    const expanded = new engine.RiverSession(encoded);
+    pendingAudit = { identity, expanded, plan, schedule, checks, combinedEstimatedPeakBytes,
+      nextCheck: checks?.first ?? null, iterations: 0, started: auditStarted, lastProgress: auditStarted };
+    if (expanded.game_key() !== plan.gameKey) throw new Error('Solver backend changed the planned expanded game');
+    sendAuditProgress(pendingAudit, null);
+    auditChannel.port2.postMessage(identity.requestId);
+  } catch (error) {
+    failAudit(identity, error);
+  }
+}
+
+function auditRetainedBytes(fallbackBytes: number) {
+  const stats = JSON.parse(engine.postflop_allocation_stats());
+  const liveBytes: number = stats.enabled ? stats.liveBytes : fallbackBytes;
+  const scratchBytes = session!.audit_scratch_bytes();
+  if (!Number.isSafeInteger(liveBytes) || liveBytes < 0 || !Number.isSafeInteger(scratchBytes) || scratchBytes <= 0) {
+    throw new Error('Cannot measure the memory required by the expanded audit');
+  }
+  return liveBytes + viewQuota + scratchBytes;
+}
+
+function releaseRiverTrial(screening: RiverScreening) {
+  const trial = screening.trial;
+  screening.trial = undefined;
+  trial?.session.free();
+}
+
+function startRiverTrial(active: PendingAudit, screening: RiverScreening, opportunity: ExpansionOpportunity) {
+  const { actor, kind, basisPoints } = opportunity;
+  const size: ExpansionSize = { actor, kind, basisPoints };
+  const { game } = buildExpandedGame(baseGame!, [size]);
+  const retainedBytes = auditRetainedBytes(basePlan!.estimatedPeakBytes + active.plan.estimatedPeakBytes);
+  const { encoded, plan, combinedEstimatedPeakBytes } = planAudit(game, baseOptions!, retainedBytes);
+  if (plan.comboActionCellsUpperBound > RIVER_TRIAL_MAX_CELLS || plan.gameKey === active.identity.gameKey) return;
+  const trialSession = new engine.RiverSession(encoded);
+  screening.trial = { size, game, plan, session: trialSession, iterations: 0 };
+  if (trialSession.game_key() !== plan.gameKey) throw new Error('Solver backend changed the planned river trial');
+  active.combinedEstimatedPeakBytes = Math.max(active.combinedEstimatedPeakBytes, combinedEstimatedPeakBytes);
+}
+
+function advanceRiverScreening(active: PendingAudit, screening: RiverScreening, expandedSnapshot: RiverSnapshot) {
+  try {
+    const trial = screening.trial;
+    if (!trial) {
+      const candidate = screening.shortlist.shift();
+      if (!candidate) return false;
+      startRiverTrial(active, screening, candidate);
+      return true;
+    }
+
+    const snapshot = trial.snapshot;
+    if (snapshot) {
+      const audit: unknown = JSON.parse(trial.session.audit_expanded(active.expanded));
+      const trials = [...screening.trials, { size: trial.size, snapshot, audit }];
+      validateRiverTrials(trials, baseGame!, baseOptions!, baseSnapshot!, expandedSnapshot, screening.baseline);
+      screening.trials = trials;
+      releaseRiverTrial(screening);
+      return true;
+    }
+
+    const end = Math.min(trial.iterations + RIVER_TRIAL_BATCH, RIVER_TRIAL_MAX_ITERATIONS);
+    while (trial.iterations < end) {
+      trial.session.step(1);
+      trial.iterations++;
+      if (!shouldCheckPolicy(trial.iterations)) continue;
+      const checkpoint: RiverCheckpoint | RiverSnapshot = JSON.parse(trial.session.checkpoint());
+      if (checkpoint.gameKey !== trial.plan.gameKey || checkpoint.iterations !== trial.iterations) {
+        throw new Error('River trial checkpoint identity changed');
+      }
+      if ('strategyKey' in checkpoint && checkpoint.quality.qualified) {
+        validateSnapshot(checkpoint, trial.game, baseOptions!, true);
+        if (checkpoint.estimatedPeakBytes !== trial.plan.estimatedPeakBytes) {
+          throw new Error('River trial layout differs from its preflight');
+        }
+        trial.snapshot = checkpoint;
+        return true;
+      }
+      validateCheckpoint(checkpoint, trial.game, baseOptions!);
+    }
+    if (trial.iterations === RIVER_TRIAL_MAX_ITERATIONS) releaseRiverTrial(screening);
+  } catch {
+    // Each trial is optional. Keep the verified baseline and any other trials.
+    releaseRiverTrial(screening);
+  }
+  return true;
+}
+
+function finishAudit(active: PendingAudit, expandedSnapshot: RiverSnapshot, audit: ExpandedAudit, riverTrials?: RiverTrial[]) {
+  const auditedRuntime = runtime(active.started);
+  if (auditedRuntime.allocatorPeakBytes + viewQuota > baseOptions!.memoryBudgetBytes) {
+    throw new Error('memory-budget: measured combined allocation exceeded the explicit budget');
+  }
+  releaseAudit();
+  send({ ...active.identity, kind: 'audit', expandedSnapshot, audit, riverTrials,
+    combinedEstimatedPeakBytes: active.combinedEstimatedPeakBytes, runtime: auditedRuntime });
+}
+
+function advanceAudit(requestId: number) {
+  const active = pendingAudit;
+  if (!active || active.identity.requestId !== requestId) return;
+  try {
+    const expandedSnapshot = active.expandedSnapshot;
+    if (expandedSnapshot) {
+      const screening = active.riverScreening;
+      if (screening) {
+        if (advanceRiverScreening(active, screening, expandedSnapshot)) {
+          auditChannel.port2.postMessage(requestId);
+        } else {
+          finishAudit(active, expandedSnapshot, screening.baseline, screening.trials);
+        }
+        return;
+      }
+      const audit: unknown = JSON.parse(session!.audit_expanded(active.expanded));
+      validateExpandedAudit(audit, baseGame!, baseSnapshot!, expandedSnapshot);
+      if (baseGame!.board.length === 5 && computeThreads === 1) {
+        const shortlist = expansionShortlist(baseGame!, audit.candidates);
+        if (shortlist.length) {
+          active.riverScreening = { shortlist, baseline: audit, trials: [] };
+          auditChannel.port2.postMessage(requestId);
+          return;
+        }
+      }
+      finishAudit(active, expandedSnapshot, audit, baseGame!.board.length === 5 ? [] : undefined);
+      return;
+    }
+    active.expanded.step(1);
+    active.iterations++;
+    const checking = active.nextCheck === null
+      ? shouldCheckPolicy(active.iterations, active.plan.comboActionCellsUpperBound >= 5_000_000, active.schedule !== undefined)
+      : active.iterations === active.nextCheck;
+    const checkpoint: RiverCheckpoint | RiverSnapshot | null = checking ? JSON.parse(active.expanded.checkpoint()) : null;
+    if (checkpoint && (checkpoint.gameKey !== active.plan.gameKey || checkpoint.iterations !== active.iterations)) {
+      throw new Error('Expanded checkpoint identity changed');
+    }
+    if (checkpoint && 'strategyKey' in checkpoint && checkpoint.quality.qualified) {
+      validateSnapshot(checkpoint, baseGame!, baseOptions!, true);
+      if (checkpoint.estimatedPeakBytes !== active.plan.estimatedPeakBytes) {
+        throw new Error('Expanded solving layout differs from its preflight');
+      }
+      // Let cancellation run between qualification and the synchronous comparison.
+      active.expandedSnapshot = checkpoint;
+      auditChannel.port2.postMessage(requestId);
+      return;
+    }
+    if (checkpoint) {
+      validateCheckpoint(checkpoint, baseGame!, baseOptions!);
+      if (active.checks) active.nextCheck = active.checks.next(active.iterations, checkpoint.quality);
+    }
+    if (checking || performance.now() - active.lastProgress >= 500) sendAuditProgress(active, checkpoint);
+    auditChannel.port2.postMessage(requestId);
+  } catch (error) {
+    failAudit(active.identity, error);
+  }
+}
+
 self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
   const request = event.data;
   if (request.schemaVersion !== 1) return;
+  if (request.kind === 'audit' || request.kind === 'cancel-audit') {
+    if (!session || !strategyKey || request.jobId !== jobId || request.gameKey !== gameKey || request.strategyKey !== strategyKey
+      || !Number.isSafeInteger(request.requestId) || request.requestId <= 0) return;
+    const { kind, ...identity } = request;
+    if (kind === 'cancel-audit') {
+      if (pendingAudit?.identity.requestId === identity.requestId) failAudit(identity, 'Audit cancelled');
+    } else if (!pendingAudit) {
+      startAudit(identity);
+    }
+    return;
+  }
   if (request.kind === 'view') {
     if (request.jobId !== jobId || !session || !strategyKey) return;
     try {
+      if (pendingAudit) throw new Error('Cancel the expanded audit before requesting a study view');
       const read = (path: string[]): RiverView => views!.read(request.strategyKey, path);
       const view = restoreStudyLine(read, request.path, request.restore);
       const review = reviewStudyLine(read, view, lastDecision);
@@ -130,13 +417,16 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     engine.postflop_reset_allocation_peak();
     mark = performance.now();
     session = new engine.RiverSession(encode(schedule));
+    baseGame = request.game;
+    baseOptions = request.options;
+    basePlan = plan;
     // Keep navigation reuse small; this quota is separate from WASM allocation
     // diagnostics and is released with the task-owned worker on replacement.
     viewQuota = Math.min(8 * 1024 * 1024, Math.floor(request.options.memoryBudgetBytes / 64));
     phases.preparationMs += performance.now() - mark;
     gameKey = session.game_key();
     if (gameKey !== plan.gameKey) throw new Error('Solver backend changed the planned game');
-    send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: runtime() });
+    send({ schemaVersion: 1, kind: 'progress', jobId, gameKey, iterations: 0, snapshot: null, runtime: studyRuntime() });
     channel.port2.postMessage(null);
   } catch (error) {
     send({ schemaVersion: 1, kind: 'error', jobId, gameKey, message: error instanceof Error ? error.message : String(error) });

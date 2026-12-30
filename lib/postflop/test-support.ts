@@ -1,6 +1,7 @@
 /** Synthetic, check-only transport fixtures. Never used as a solving policy. */
 import { initialRiverDraft, riverGame } from './study';
-import type { PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
+import { buildExpandedGame } from './expansion';
+import type { ExpandedAudit, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView } from './types';
 export const testKey = 'a'.repeat(64), testStrategyKey = 'b'.repeat(64);
 export const testOptions: RiverOptions = { targetPotFraction: 0.005, memoryBudgetBytes: 536870912 };
 export const testRuntime: RiverRuntime = { elapsedMs: 1, allocatorPeakBytes: 1024, wasmMemoryBytes: 65536 };
@@ -11,6 +12,30 @@ export function testSnapshot(game = testGame(), options = testOptions): RiverSna
   const pot = (game.potBeforeStreet+game.streetBets[0]+game.streetBets[1])/game.unitsPerBb;
   return { schemaVersion:1, algorithm:'exact-river-dcfr-1.5-0-2-f64-v1',layout:'test-only',gameKey:testKey,strategyKey:testStrategyKey,iterations:32,nodes:6,geometryNodes:6,boardContexts:1,boardKernels:1,comboActionCells:2,estimatedPeakBytes:1024,evBasis:'incremental-from-study-root',
     quality:{profileValueBb:[pot/2,pot/2],bestResponseValueBb:[pot/2+0.005,pot/2+0.005],responseGainBb:[0.005,0.005],nashConvBb:0.01,exploitabilityBb:0.005,startingPotBb:pot,requestedTargetBb:pot*options.targetPotFraction,requestedPotFraction:options.targetPotFraction,attainedPotFraction:0.01/pot,probabilityResidual:0,conservationResidualBb:0,qualified:0.01<=pot*options.targetPotFraction} };
+}
+export function testExpandedAudit(game = testGame(), base = testSnapshot(game)): {
+  audit: ExpandedAudit;
+  expandedSnapshot: RiverSnapshot;
+  combinedEstimatedPeakBytes: number;
+  runtime: RiverRuntime;
+} {
+  const expandedSnapshot = { ...base, gameKey: 'c'.repeat(64), strategyKey: 'd'.repeat(64) };
+  const { quality } = base;
+  const audit: ExpandedAudit = {
+    baseGameKey: base.gameKey, baseStrategyKey: base.strategyKey,
+    expandedGameKey: expandedSnapshot.gameKey, expandedStrategyKey: expandedSnapshot.strategyKey,
+    startingPotBb: quality.startingPotBb,
+    profileValueBb: [...quality.profileValueBb], restrictedBestResponseValueBb: [...quality.bestResponseValueBb],
+    expandedBestResponseValueBb: [quality.bestResponseValueBb[0] + 0.1, quality.bestResponseValueBb[1] + 0.1],
+    restrictedNashConvBb: quality.nashConvBb, expandedNashConvBb: quality.nashConvBb + 0.2,
+    expandedExploitabilityBb: (quality.nashConvBb + 0.2) / 2,
+    responseGainBb: [quality.responseGainBb[0] + 0.1, quality.responseGainBb[1] + 0.1],
+    addedResponseGainBb: [0.1, 0.1],
+    candidates: buildExpandedGame(game).actions.map(({ path, actor, actionId, target }) => ({
+      path, actor, actionId, wagerTargetChips: target, gainBb: 0.1,
+    })),
+  };
+  return { audit, expandedSnapshot, combinedEstimatedPeakBytes: 2048, runtime: testRuntime };
 }
 export function testView(game = testGame(), path: string[] = []): RiverView {
   const board = [...game.board.slice(0,3).sort((a,b)=>a-b),...game.board.slice(3),...path.filter(id=>id.startsWith('card:')).map(id=>Number(id.slice(5)))];

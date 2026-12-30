@@ -63,6 +63,19 @@ impl RiverSession {
     pub fn game_key(&self) -> String {
         self.inner.game_key().into()
     }
+    /// Additional workspace for a comparison of two live, qualified studies.
+    pub fn audit_scratch_bytes(&self) -> u32 {
+        river::expanded::AUDIT_SCRATCH_BYTES as u32
+    }
+    /// Borrow both policies in the same WASM instance. Never materialize a
+    /// full tree in JavaScript or change the strategy pinned for navigation.
+    pub fn audit_expanded(&self, expanded: &RiverSession) -> Result<String, JsValue> {
+        let report = self
+            .inner
+            .audit_expanded(&expanded.inner)
+            .map_err(js_error)?;
+        serde_json::to_string(&report).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
     pub fn step(&mut self, count: u32) -> Result<(), JsValue> {
         self.inner.step(count).map_err(js_error)
     }

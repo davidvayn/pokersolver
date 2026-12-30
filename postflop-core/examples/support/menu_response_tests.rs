@@ -7,6 +7,9 @@ use postflop_core::{
     GameSpec,
 };
 
+#[path = "expanded_menu_response_tests.rs"]
+mod expanded;
+
 fn game(board: &[u8], pot: u64, hands: [&[([u8; 2], f64)]; 2]) -> GameSpec {
     GameSpec {
         schema_version: 1,

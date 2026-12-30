@@ -1,5 +1,6 @@
 import { cardToStr, comboKey, parseCard, parseRange } from '@/lib/cards';
 import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/strategy';
+import { buildExpandedGame, EDITOR_GRID_CAP, type ExpansionSize } from './expansion';
 import { prepareBettingMenu, type BettingMenu } from './menus';
 import type { CoreAction, CoreSize, CoreState, PostflopGameSpec, RiverView } from './types';
 
@@ -81,7 +82,7 @@ export function exactRange(text: string): PostflopGameSpec['ranges'][0] {
 }
 function sizes(text: string): CoreSize[] {
   const tokens = text.trim() ? text.split(',').map(s => s.trim()) : [];
-  if (tokens.length > 3) throw new Error('The editor supports up to three regular sizes per grid, plus all-in');
+  if (tokens.length > EDITOR_GRID_CAP) throw new Error('The editor supports up to three regular sizes per grid, plus all-in');
   const parsed = tokens.map(token => {
     if (/^\d+(?:\.\d{1,2})?%$/.test(token)) {
       const basisPoints = Math.round(Number(token.slice(0, -1)) * 100);
@@ -124,12 +125,23 @@ export function riverGame(draft: RiverDraft): PostflopGameSpec {
     betting: { minBet, maxRaises: draft.maxRaises.trim() === '' ? null : Number(draft.maxRaises), includeAllIn: draft.allIn,
       streets: [draft.board.length === 3 ? grid(['flopOopBet','flopIpBet','flopOopRaise','flopIpRaise']) : river(), draft.board.length <= 4 ? grid(['turnOopBet','turnIpBet','turnOopRaise','turnIpRaise']) : river(), river()] }, payoff: { kind: 'rake-free' } };
 }
-export function configuredStudyGame(draft: RiverDraft, street: StudyStreet, menu: BettingMenu) {
+export function configuredStudyGame(draft: RiverDraft, street: StudyStreet, menu: BettingMenu, appliedExpansions: readonly ExpansionSize[] = []) {
   if (draft.board.length !== streetCards[street]) {
     throw new StudyInputError('board', `Select ${streetCards[street]} ${street} board cards`);
   }
   const custom = riverGame(draft);
-  return { custom, ...prepareBettingMenu(custom, menu) };
+  const prepared = prepareBettingMenu(custom, menu);
+  let game = prepared.game;
+  for (const size of appliedExpansions) {
+    const grid = game.betting.streets[game.board.length - 3];
+    const configured = (size.kind === 'bet' ? grid.bets : grid.raises)[size.actor];
+    const revised = buildExpandedGame(game, [size]);
+    if (configured.length >= EDITOR_GRID_CAP || revised.additions.length !== 1 || !revised.actions.length) {
+      throw new Error('An audited size is no longer available in the configured game');
+    }
+    game = revised.game;
+  }
+  return { ...prepared, custom, game };
 }
 /** Adds configuration, not an action to the old policy. A new solve is required. */
 export function addStudySize(draft: RiverDraft, view: RiverView, text: string): Partial<RiverDraft> {
@@ -142,7 +154,7 @@ export function addStudySize(draft: RiverDraft, view: RiverView, text: string): 
   const key = `${prefix}${prefix ? seat[0].toUpperCase()+seat.slice(1) : seat}${raise ? 'Raise' : 'Bet'}` as keyof RiverDraft;
   const current = sizes(String(draft[key]));
   if (current.some(s => JSON.stringify(s) === JSON.stringify(added[0]))) throw new Error('This size is already configured');
-  if (current.length >= 3) throw new Error('This grid already has three regular sizes. Edit or replace one in Configure game');
+  if (current.length >= EDITOR_GRID_CAP) throw new Error('This grid already has three regular sizes. Edit or replace one in Configure game');
   return { [key]: [String(draft[key]).trim(), text.trim()].filter(Boolean).join(',') };
 }
 export function actionLabel(action: CoreAction, units = 1000, state?: Pick<CoreState, 'streetBets' | 'stacks' | 'toAct'>): string {

@@ -4,6 +4,15 @@
 export class RiverSession {
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Borrow both policies in the same WASM instance. Never materialize a
+     * full tree in JavaScript or change the strategy pinned for navigation.
+     */
+    audit_expanded(expanded: RiverSession): string;
+    /**
+     * Additional workspace for a comparison of two live, qualified studies.
+     */
+    audit_scratch_bytes(): number;
     check(): string;
     /**
      * The worker needs quality on every check, but an identity only when
@@ -37,6 +46,8 @@ export interface InitOutput {
     readonly postflop_request: (a: number, b: number) => [number, number];
     readonly postflop_reset_allocation_peak: () => void;
     readonly postflop_solver_plan: (a: number, b: number, c: number) => [number, number];
+    readonly riversession_audit_expanded: (a: number, b: number) => [number, number, number, number];
+    readonly riversession_audit_scratch_bytes: (a: number) => number;
     readonly riversession_check: (a: number) => [number, number, number, number];
     readonly riversession_checkpoint: (a: number) => [number, number, number, number];
     readonly riversession_game_key: (a: number) => [number, number];

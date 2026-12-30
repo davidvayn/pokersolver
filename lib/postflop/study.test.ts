@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addStudySize, exactRange, flopExample, initialRiverDraft, pathEventLabel, riverGame, riverStrategy, StudyInputError } from './study';
+import { addStudySize, configuredStudyGame, exactRange, flopExample, initialRiverDraft, pathEventLabel, riverGame, riverStrategy, StudyInputError } from './study';
 import { testGame, testView } from './test-support';
 import { buildHandClassBreakdown } from '@/lib/combo-breakdown';
 describe('river editor input preservation', () => {
@@ -45,5 +45,29 @@ describe('river editor input preservation', () => {
     expect(game.betting.streets[1]).not.toBe(game.betting.streets[2]);
     expect(() => riverGame({ ...initialRiverDraft, turnOopBet: 'invalid' })).not.toThrow();
     expect(() => riverGame({ ...initialRiverDraft, board: [51,29,0,18], turnOopBet: 'invalid' })).toThrow();
+  });
+  it('overlays a recommended size on the exact configured preset and preserves the editable draft', () => {
+    const draft = { ...flopExample(), pot: '20', oopStack: '60', ipStack: '60', flopOopBet: '75%', turnOopBet: '10%' };
+    const original = structuredClone(draft);
+    const baseline = configuredStudyGame(draft, 'flop', 'root');
+    const addHalfPot = { actor: 0, kind: 'bet', basisPoints: 5000 } as const;
+    const addTiny = { actor: 0, kind: 'bet', basisPoints: 500 } as const;
+    const revised = configuredStudyGame(draft, 'flop', 'root', [addHalfPot, addTiny]);
+    expect(draft).toEqual(original);
+    expect(revised.custom).toEqual(baseline.custom);
+    expect(revised.game.betting.streets[0].bets[0]).toEqual([
+      { kind: 'pot', basisPoints: 500 }, { kind: 'pot', basisPoints: 5000 }, { kind: 'pot', basisPoints: 7500 },
+    ]);
+    expect(revised.game.betting.streets.slice(1)).toEqual(baseline.game.betting.streets.slice(1));
+    expect(revised.game.betting.maxRaises).toBe(baseline.game.betting.maxRaises);
+    expect(() => configuredStudyGame(draft, 'flop', 'root', [addHalfPot, addTiny, { ...addTiny, basisPoints: 1000 }]))
+      .toThrow('no longer available');
+  });
+  it('keeps the unused grids in the identity of a revised river game', () => {
+    const draft = { ...initialRiverDraft, pot: '20', oopStack: '60', ipStack: '60', oopBet: '75%' };
+    const before = configuredStudyGame(draft, 'river', 'original');
+    const after = configuredStudyGame(draft, 'river', 'original', [{ actor: 0, kind: 'bet', basisPoints: 500 }]);
+    expect(after.game.betting.streets.slice(0, 2)).toEqual(before.game.betting.streets.slice(0, 2));
+    expect(after.game.betting.streets[2].bets[0]).toEqual([{ kind: 'pot', basisPoints: 500 }, { kind: 'pot', basisPoints: 7500 }]);
   });
 });

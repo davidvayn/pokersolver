@@ -30,6 +30,14 @@ worker previews the legal opening actions and planned working memory. Editing
 the tree invalidates the strategy. Qualification also retains up to 512 KiB
 of immediate decision action values for the frozen policy. Chance arrivals
 and deeper uncached decisions still use the full view evaluator.
+
+A qualified study can run an [expanded-tree audit](expanded-tree-2026-12-30.md).
+The worker keeps the original policy and solves a wider starting street on
+request. It measures the gain from omitted actions for each seat and ranks
+individual bets and raises. Applying one recommendation starts a new solve
+and keeps Custom intact. Comparison requires matching reference game and
+strategy keys. The added-gain screen is separate from solve qualification.
+
 On eligible deep flops with 16–256 live hands per side, the worker can
 [reuse exact all-in payouts during training](dcfr-extended-2026-12-21.md).
 It checks the added memory before selecting this versioned schedule and

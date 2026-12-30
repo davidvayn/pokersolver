@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as wasm from './pkg/postflop_core.js';
-import { exactRange } from './study';
+import { exactRange, initialRiverDraft, riverGame } from './study';
 import { benchmarkGame } from './fixtures';
 import reference from '@/data/postflop/reference-v1.json';
 import turnRecord from '@/data/postflop/turn-m3-validation.json';
 import { evaluate } from '@/lib/evaluator';
 import { decodeSolverPlan } from './backend';
-import type { CoreState, PostflopGameSpec, RiverSnapshot, RiverView, TrainingSchedule } from './types';
+import type { CoreState, ExpandedAudit, ExpandedCandidate, PostflopGameSpec, RiverSnapshot, RiverView, TrainingSchedule } from './types';
 
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
 interface AuditNode { id: number; state: CoreState; children: number[]; cards: number[]; actions: Array<{ id: string }>; rows: Array<{ comboKey: number; probabilities: number[] }> }
@@ -62,8 +62,79 @@ function audit(dump: Dump) {
   return { profile: profile.map(v => v / joint), response: response.map(v => v / joint), walk };
 }
 
+// Independently lift a tiny native tree. When a single opportunity is requested,
+// remove all other new actions on shared histories. The first unmatched branch
+// retains the complete reference continuation, even for zero-probability rows.
+function liftedRiver(base: Dump, reference: Dump, only?: ExpandedCandidate): Dump {
+  const nodes = [...reference.nodes];
+  function visit(small: AuditNode, large: AuditNode, path: string[]) {
+    if (small.state.phase !== 'decision') return;
+    const edges = large.actions.map(({ id }, i) => ({
+      id, child: large.children[i], source: small.actions.findIndex(a => a.id === id),
+    })).filter(edge => edge.source >= 0 || !only ||
+      (edge.id === only.actionId && path.join('/') === only.path.join('/')));
+    nodes[large.id] = {
+      ...large, actions: edges.map(({ id }) => ({ id })), children: edges.map(e => e.child),
+      rows: small.rows.map(row => ({ comboKey: row.comboKey,
+        probabilities: edges.map(e => e.source < 0 ? 0 : row.probabilities[e.source]),
+      })),
+    };
+    for (const edge of edges) if (edge.source >= 0) {
+      visit(base.nodes[small.children[edge.source]], reference.nodes[edge.child], [...path, edge.id]);
+    }
+  }
+  visit(base.nodes[0], reference.nodes[0], []);
+  return { ...reference, nodes };
+}
+
 describe.runIf(enabled)('complete river frozen-policy audit', () => {
   beforeAll(() => wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }));
+  it('reproduces each WASM omission score with an independent native-dump best response', () => {
+    const settings = { ...initialRiverDraft, pot: '20', oopStack: '85', ipStack: '85',
+      oopRange: 'AhAd,KhKd:0.5,9h8h', ipRange: 'AhQh:0.75,KsKh,JsTs', maxRaises: '1',
+      oopBet: '75%', ipBet: '75%', oopRaise: '', ipRaise: '' };
+    const base = riverGame(settings);
+    const extra = riverGame({ ...settings, oopBet: '5%,75%,150%', ipBet: '10%,75%,150%',
+      oopRaise: '50%', ipRaise: '100%' });
+    const small = new wasm.RiverSession(JSON.stringify({ game: base }));
+    const large = new wasm.RiverSession(JSON.stringify({ game: extra }));
+    function solve(session: wasm.RiverSession, game: PostflopGameSpec) {
+      for (let i = 0; i < 64; i++) {
+        session.step(64);
+        const snapshot: RiverSnapshot = JSON.parse(session.check());
+        if (!snapshot.quality.qualified) continue;
+        const result = native(game, snapshot.iterations, true);
+        expect(result.snapshot.strategyKey).toBe(snapshot.strategyKey);
+        return result.dump!;
+      }
+      throw new Error('River failed to qualify');
+    }
+    try {
+      const a = solve(small, base);
+      expect(() => small.audit_expanded(large)).toThrow();
+      const b = solve(large, extra);
+      const original = small.view(a.snapshot.strategyKey, '[]');
+      const report: ExpandedAudit = JSON.parse(small.audit_expanded(large));
+      const restricted = audit(a), expanded = audit(liftedRiver(a, b));
+      for (const p of [0, 1]) {
+        expect(report.profileValueBb[p]).toBeCloseTo(restricted.profile[p], 10);
+        expect(report.restrictedBestResponseValueBb[p]).toBeCloseTo(restricted.response[p], 10);
+        expect(report.expandedBestResponseValueBb[p]).toBeCloseTo(expanded.response[p], 10);
+      }
+      expect(report.candidates).toHaveLength(6);
+      expect(report.candidates.some(c => c.path.length === 2)).toBe(true);
+      expect(report.candidates.some(c => c.gainBb > 1e-6)).toBe(true);
+      for (const candidate of report.candidates) {
+        const one = audit(liftedRiver(a, b, candidate));
+        const p = candidate.actor;
+        expect(candidate.gainBb).toBeCloseTo(one.response[p] - restricted.response[p], 10);
+      }
+      expect(() => large.audit_expanded(small)).toThrow();
+      expect(small.view(a.snapshot.strategyKey, '[]')).toBe(original);
+      large.step(1);
+      expect(() => small.audit_expanded(large)).toThrow();
+    } finally { large.free(); small.free(); }
+  });
   it('preserves M3 frozen policy fingerprints through metadata/cache refactors', () => {
     for (const id of ['turn-rainbow', 'turn-stress-facing-short']) {
       const recorded = turnRecord.pilots.find(p => p.case === id)!;

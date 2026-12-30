@@ -202,6 +202,36 @@ pass native/WASM policy parity and NashConv in the [M2 pilot record](../../data/
 These are single fresh-policy pilots, not 30-repeat browser timing qualification,
 not unrestricted Hold'em guarantees, and not a full-hand model release.
 
+### Expanded-tree response audit
+
+`RiverSolve::audit_expanded` and its `RiverSession` wrapper borrow two
+qualified policies in one module. The audit requires equal root state, ordered
+cards, exact weighted rows, chip scale, minimum bet and payoffs. The traversal
+checks every shared action ID and chance branch, including zero-reach histories.
+It recomputes the base profile and restricted best responses and checks them
+against the frozen snapshot. The expanded profile keeps the base probabilities
+on shared histories and assigns zero to every omitted action. After the first
+omission the opponent follows the expanded reference. The responder may use
+all legal expanded continuations. The resulting gain depends on that defense.
+
+For each player the added gain is the expanded best-response value less the
+restricted best-response value. Expanded NashConv sums both players’ gains
+over the profile. Exploitability in this two-player game is half that sum.
+The individual scores allow one specific new first deviation and optimize
+continuations. They overlap. For a check-raise, compare the improved check
+branch to all original opening choices separately for each hand.
+
+The worker correlates audit messages by job, request, base game and strategy.
+Before a second session it checks retained live allocations, the navigation
+cache quota, the reference projection at the current lane count and a 16 MiB
+scratch allowance against the explicit budget. Rust checks actual scratch
+dimensions before allocating the response vectors. Scoped cancellation is
+cooperative between synchronous WASM calls. Releasing the temporary session
+frees allocations for reuse. The WASM memory high-water mark can remain until
+the worker exits. Declines and cancellations leave the base strategy available.
+See the [browser study](expanded-tree-2026-12-30.md) for the candidate set,
+comparison conditions, memory refusals and measurements.
+
 ## M3 joint turn/river extension
 
 The existing `RiverSolve` / `RiverSession` names remain compatible; a four-card

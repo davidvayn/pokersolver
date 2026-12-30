@@ -173,7 +173,7 @@ describe('interactive solve quality', () => {
     expect(next(1)).toBe(224);
   });
   it('starts a new study at an explicitly selectable quick tolerance', () => {
-    const transport = {start() {}, view() {}, cancel() {}, dispose() {}};
+    const transport = {start() {}, view() {}, audit() {}, cancelAudit() { return false; }, cancel() {}, dispose() {}};
     const study = new PostflopStudy(transport);
     expect(study.getSnapshot().options.targetPotFraction).toBe(DEFAULT_STUDY_TARGET);
     expect(DEFAULT_STUDY_TARGET).toBe(0.02);
