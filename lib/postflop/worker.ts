@@ -7,6 +7,7 @@ import { validPath, validateAdaptiveAudit, validateCheckpoint, validateExpandedA
 import type { AdaptiveAudit, CoreReply, CoreRequest, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverTrial, RiverView, SolvePhases, TrainingSchedule } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
+import { LivePlay } from './live-play';
 import { runoutChecks, runoutSchedule, shouldCheckPolicy, useCompactFlopSchedule, useSeededFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
@@ -33,6 +34,7 @@ let memory: WebAssembly.Memory;
 let iteration = 0;
 let lastProgress = 0;
 let lastDecision: RiverView | null = null;
+let live: LivePlay | null = null;
 let views: FrozenViews | null = null;
 let viewQuota = 0;
 type AuditIdentity = Omit<Extract<RiverRequest, { kind: 'audit' | 'cancel-audit' }>, 'kind' | 'adaptive'>;
@@ -498,6 +500,35 @@ function activatePolicy(request: Extract<RiverRequest, { kind: 'activate-policy'
 self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
   const request = event.data;
   if (request.schemaVersion !== 1) return;
+  if (request.kind === 'live' || request.kind === 'end-live') {
+    if (!views || !baseSnapshot?.quality.qualified || !baseGame || request.jobId !== jobId ||
+        request.gameKey !== gameKey || request.strategyKey !== strategyKey ||
+        !Number.isSafeInteger(request.requestId) || request.requestId <= 0) return;
+    if (request.kind === 'end-live') { live = null; return; }
+    const { schemaVersion, requestId } = request;
+    const identity = { schemaVersion, jobId, requestId, gameKey: request.gameKey, strategyKey: request.strategyKey };
+    try {
+      if (pendingAudit) throw new Error('Finish the audit before playing a hand.');
+      if (request.command.kind === 'deal') {
+        const frozen = views, snapshot = baseSnapshot, game = baseGame;
+        live = new LivePlay(game, path => {
+          const view = frozen.read(snapshot.strategyKey, path);
+          validateView(view, game, snapshot, path);
+          return view;
+        }, replay => JSON.parse(portable.postflop_request(JSON.stringify(replay))));
+      }
+      if (!live) throw new Error('Deal a hand from this strategy before acting.');
+      const frame = live.run(request.command);
+      if (frame.settlement) live = null;
+      send({ ...identity, kind: 'live', frame });
+    } catch (error) {
+      live = null;
+      send({ ...identity, kind: 'live-unavailable', reason: error instanceof Error ? error.message : 'Hand unavailable' });
+    }
+    return;
+  }
+  // A hand can never follow the study across a view or strategy switch.
+  live = null;
   if (request.kind === 'activate-policy') {
     if (session && strategyKey && request.jobId === jobId && request.gameKey === gameKey && request.strategyKey === strategyKey
       && Number.isSafeInteger(request.requestId) && request.requestId > 0) {

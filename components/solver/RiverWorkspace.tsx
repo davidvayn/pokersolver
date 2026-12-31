@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSPro
 import { CardGrid, CardSlots } from '@/components/board/CardPicker';
 import { PokerCard } from '@/components/cards/PokerCard';
 import { ExpandedTreeAudit, expansionSizeLabel } from '@/components/solver/ExpandedTreeAudit';
+import { LiveTrainer } from '@/components/solver/LiveTrainer';
 import { cardToStr } from '@/lib/cards';
 import { StrategyView, colorForActions } from '@/components/solver/SolverResults';
 import { Select } from '@/components/ui/Select';
@@ -51,6 +52,7 @@ export function RiverWorkspace() {
   const viewPending = menuPending || state.phase === 'navigating' || state.phase === 'restoring';
   const display = useMemo(() => state.display ? riverStrategy(state.display) : null, [state.display]);
   const [configOpen, setConfigOpen] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [customSize, setCustomSize] = useState('');
   const [cardEdit, setCardEdit] = useState<number | null>(null);
   const [previewReply, setPreviewReply] = useState<PreviewReply | null>(null);
@@ -100,6 +102,7 @@ export function RiverWorkspace() {
   function solve(e: FormEvent) {
     e.preventDefault();
     if (previewPending || plan?.fits === false) return;
+    setPlaying((e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'play');
     setCardEdit(null); study.solve(plan?.gameKey);
   }
   function applyRecommendation() {
@@ -125,10 +128,22 @@ export function RiverWorkspace() {
   const undoLabel = state.lastExpansionCount > 1 ? 'Undo last menu change' : 'Undo last size';
   const clientTiming = state.reusedPolicyRuntime ? 'to switch strategies and verify the line' : 'form submission to first usable result frame';
   const workerTiming = state.reusedPolicyRuntime ? 'recorded by the worker when preparing this policy' : 'inside worker including asset initialization, preparation, training, qualification and first view';
+  const canPlay = snapshot?.quality.qualified && state.phase === 'ready' && view?.state.phase === 'decision' && !view.zeroReach;
+  if (playing && canPlay) return <LiveTrainer study={study} state={state} onReturn={playedLine => {
+    study.endLive();
+    setPlaying(false);
+    if (playedLine) study.navigate(playedLine);
+    else requestAnimationFrame(() => statusRef.current?.focus());
+  }} />;
   return <section data-solver-workspace data-river-workspace className="solver-workspace solver-study-workspace min-w-0 space-y-4 text-fg">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-lg font-semibold">Postflop study</h1><p className="text-xs text-muted">Exact cards · complete configured game through river · rake-free · browser-local</p></div>
-      <button className={button} aria-expanded={configOpen} aria-controls="river-configuration" onClick={() => setConfigOpen(v => !v)}>Configure game</button>
+      <div className="flex flex-wrap gap-2">
+        {canPlay && <button type="button" className={`${button} bg-accent text-accent-fg`} onClick={() => {
+          setCardEdit(null); setPlaying(true);
+        }}>Play this spot</button>}
+        <button className={button} aria-expanded={configOpen} aria-controls="river-configuration" onClick={() => setConfigOpen(v => !v)}>Configure game</button>
+      </div>
     </div>
     <div id="study-board" tabIndex={-1} className="solver-settings focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"><div className="solver-board"><CardSlots label="Starting board" count={streetCards[street]} cards={draft.board} used={new Set(draft.board)} onChange={cards => change('board', cards)} size="xl" /></div></div>
     <form id="river-configuration" hidden={!configOpen} onSubmit={solve} className="space-y-4 rounded-lg border border-border bg-surface p-4">
@@ -193,7 +208,11 @@ export function RiverWorkspace() {
           {plan.fits === false && <p className="font-medium text-fg">The configured tree exceeds the selected budget. Choose a smaller betting menu where available, edit the sizes or explicitly raise the budget.</p>}
         </> : preview && 'error' in preview ? <p>Estimate unavailable. {preview.error} {/^(?:tree-limit|memory-budget):/.test(preview.error) ? 'Choose a smaller betting menu where available, edit the sizes or review the budget.' : 'Review the configuration or try solving to see any input or resource error.'}</p> : <p>Complete the game inputs to preview legal actions and working memory.</p>}
       </div>
-      <button type="submit" className={`${button} bg-accent text-accent-fg`} disabled={studyBusy(state) || previewPending || plan?.fits === false}>Solve {street === 'flop' ? 'flop + turn + river' : street === 'turn' ? 'turn + river' : 'river'} game</button>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className={`${button} bg-accent text-accent-fg`} disabled={studyBusy(state) || previewPending || plan?.fits === false}>Solve {street === 'flop' ? 'flop + turn + river' : street === 'turn' ? 'turn + river' : 'river'} game</button>
+        {!path.length && !unapplied.length && <button type="submit" value="play" className={button}
+          disabled={studyBusy(state) || previewPending || plan?.fits === false}>Solve and play</button>}
+      </div>
     </form>
     <div className="flex flex-wrap items-center gap-3">
       <p ref={statusRef} tabIndex={-1} role="status" aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 text-sm focus:outline-none">{status}</p>

@@ -927,8 +927,9 @@ export default function PracticePage() {
     status === 'feedback' || status === 'review' ? feedback : null;
 
   return (
-    <div className="practice-study pb-8">
+    <div className="practice-study pb-8 [&_.study-page-actions]:flex-wrap">
       <PageHeading title="Practice" meta="Heads-up · exact cards · no rake">
+        <Link href="/practice/live" className="study-button-primary">Live solver</Link>
         <Link href="/practice/spots" className="study-button-secondary">Solved spots</Link>
         <Link href="/stats" className="study-button-secondary">
           <BarChart3 className="h-4 w-4" aria-hidden="true" />

@@ -51,7 +51,8 @@ policy and may train only the new opening branches for the first 48 steps.
 Qualification and comparison always cover the entire selected tree.
 Audit preflight counts the retained copy and can discard it to fit a cold
 solve. Frozen averages still support exact best responses, activation,
-undo and navigation. Practice continues to use its pinned policy.
+undo and navigation. [Live solver practice](live-play.md) uses the currently
+qualified worker. Full-hand Practice continues to use its pinned policy.
 
 On eligible deep flops with 16–256 live hands per side, the worker can
 [reuse exact all-in payouts during training](dcfr-extended-2026-12-21.md).
@@ -178,7 +179,7 @@ Three of five small flops still took over ten seconds.
 
 | Path | Callers | Execution and scope |
 | --- | --- | --- |
-| General postflop solver | `/solver` default study | User-supplied exact ranges/state/street-specific sizes; complete flop/turn/river, turn/river or river-only DCFR and measured frozen-policy NashConv in a browser WASM worker |
+| General postflop solver | `/solver` default study and `/practice/live` | Complete postflop DCFR from a configured flop, turn or river. A qualified WASM worker serves the study, live hands, updated ranges and per-decision EVs. |
 | Live policy/resolver | `/solver` existing full-hand study, full-hand `/practice` | Pinned experimental 20bb policy; native Rust child process behind Next.js |
 | Accepted saved studies | `/practice/spots` | Complete conditional games solved offline; browser loads immutable policy data |
 
@@ -186,7 +187,16 @@ Sharing hand rules does not make these strategies equivalent. Library expansion
 does not improve the live policy, and accepting a 100bb conditional study does
 not activate a general 100bb full-hand model.
 
-## Live Solver and full-hand Practice
+## Live postflop hands
+
+The [live trainer](live-play.md) runs on a qualified `PostflopStudy`.
+The same worker handles `live` requests alongside study navigation. Its
+`LivePlay` controller holds the private deal and a separate cursor into
+the frozen tree. `end-live` drops the hand and preserves the qualified
+policy. The UI receives public state, the hero combo, action feedback
+and range weights. The opponent combo is included only at showdown.
+
+## Existing full-hand Solver and Practice
 
 This section describes the preserved **existing full-hand study**, not the
 default general postflop tab. The general tab's independent inputs and worker

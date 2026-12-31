@@ -1,4 +1,5 @@
 import type { ExpansionSize } from './expansion';
+import type { LiveCommand, LiveFrame } from './live-types';
 
 /** v1 portable-core seam. Chips are nonnegative safe integers, never bb floats. */
 export type ChipCount = number;
@@ -128,7 +129,9 @@ export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
   | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean }
   | (AuditRequestIdentity & { kind: 'audit' | 'cancel-audit'; adaptive?: boolean })
-  | (AuditRequestIdentity & { kind: 'activate-policy'; targetGameKey: string; targetStrategyKey: string; path: string[] });
+  | (AuditRequestIdentity & { kind: 'activate-policy'; targetGameKey: string; targetStrategyKey: string; path: string[] })
+  | (AuditRequestIdentity & { kind: 'end-live' })
+  | (AuditRequestIdentity & { kind: 'live'; command: LiveCommand });
 export type RiverResponse =
   | { schemaVersion: 1; kind: 'progress'; jobId: number; gameKey: string; iterations: number; snapshot: RiverCheckpoint | null; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'complete'; jobId: number; gameKey: string; snapshot: RiverSnapshot; view: RiverView; runtime: RiverRuntime }
@@ -138,4 +141,6 @@ export type RiverResponse =
   | (AuditRequestIdentity & { kind: 'audit-unverified'; reason: string })
   | (AuditRequestIdentity & { kind: 'policy-activated'; snapshot: RiverSnapshot; view: RiverView; review?: RiverView; runtime: RiverRuntime })
   | (AuditRequestIdentity & { kind: 'policy-unavailable'; reason: string })
+  | (AuditRequestIdentity & { kind: 'live'; frame: LiveFrame })
+  | (AuditRequestIdentity & { kind: 'live-unavailable'; reason: string })
   | { schemaVersion: 1; kind: 'error'; jobId: number; gameKey: string | null; message: string; requestId?: number };

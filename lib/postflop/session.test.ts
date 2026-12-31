@@ -7,7 +7,7 @@ import { fastFlopExample, riverGame } from './study';
 import { testExpandedAudit, testKey, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
 import type { PostflopGameSpec, RiverView } from './types';
 function setup(now: () => number = () => 100) {
-  const transport={start:vi.fn(),view:vi.fn(),audit:vi.fn(),activatePolicy:vi.fn(),cancelAudit:vi.fn(() => true),cancel:vi.fn(),dispose:vi.fn()};
+  const transport={start:vi.fn(),live:vi.fn(),endLive:vi.fn(),view:vi.fn(),audit:vi.fn(),activatePolicy:vi.fn(),cancelAudit:vi.fn(() => true),cancel:vi.fn(),dispose:vi.fn()};
   const study=new PostflopStudy(transport,now);
   const game=()=>transport.start.mock.calls.at(-1)![0] as PostflopGameSpec;
   const emit=(event:RiverUpdate,index=transport.start.mock.calls.length-1)=>transport.start.mock.calls[index][2](event);
@@ -372,5 +372,56 @@ describe('general study session interface',()=>{
   it('publishes stable snapshots and disposes the actual transport',()=>{
     const f=setup(), listener=vi.fn(), unsubscribe=f.study.subscribe(listener);expect(f.state()).toBe(f.state());f.study.solve();f.complete();f.study.markResultFrame();expect(f.state().runtime?.clientElapsedMs).toBe(0);
     const count=listener.mock.calls.length;unsubscribe();f.study.edit({pot:'30'});expect(listener).toHaveBeenCalledTimes(count);f.study.dispose();expect(f.transport.dispose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('live play on a qualified study', () => {
+  const frame = (view: RiverView, hero: 0 | 1) => ({
+    hero, heroKey: view.rows[0].comboKey, opponentKey: null,
+    startPath: view.path, path: view.path, state: view.state, actions: view.actions,
+    feedback: [], ranges: [[], []] as [[], []], opponentRange: [], settlement: null,
+  });
+  it('keeps the original decision and suppresses concurrent moves and audits', () => {
+    const f = setup();
+    expect(f.study.dealLive(0)).toBe(false);
+    f.study.solve(); f.complete();
+    f.study.act('check'); f.view(['check']);
+    const original = f.state().view!;
+    const hand = frame(original, 1);
+    expect(f.study.dealLive(1, hand.heroKey)).toBe(true);
+    expect(f.transport.live).toHaveBeenCalledWith({ kind: 'deal', hero: 1, heroKey: hand.heroKey, path: ['check'] });
+    expect(f.study.dealLive(1)).toBe(false);
+    expect(f.study.navigate([])).toBe(false);
+    const reply = { schemaVersion: 1, jobId: 1, kind: 'live', gameKey: testKey, strategyKey: testStrategyKey, requestId: 1, frame: hand } as const;
+    f.emit(reply);
+    expect(f.state().live).toEqual(hand);
+    expect(f.study.audit()).toBe(false);
+    expect(f.study.solve()).toBe(false);
+    expect(f.study.dealLive(0)).toBe(false);
+    expect(f.study.actLive('not-modeled')).toBe(false);
+    expect(f.study.actLive('check')).toBe(true);
+    expect(f.study.actLive('check')).toBe(false);
+    expect(f.transport.live).toHaveBeenLastCalledWith({ kind: 'act', actionId: 'check', path: ['check'] });
+    f.study.endLive();
+    expect(f.transport.endLive).toHaveBeenCalledTimes(1);
+    f.emit(reply);
+    expect(f.state().live).toBeNull();
+    expect(f.state().view).toBe(original);
+    expect(f.study.resetLine()).toBe(true);
+    expect(f.transport.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('recovers from a refused deal and drops a pending hand on edit', () => {
+    const f = setup();
+    f.study.solve(); f.complete();
+    const hand = frame(f.state().view!, 0);
+    f.study.dealLive(0);
+    f.emit({ schemaVersion: 1, jobId: 1, kind: 'live-unavailable', gameKey: testKey, strategyKey: testStrategyKey,
+      requestId: 1, reason: 'No compatible deal' });
+    expect(f.state().liveError).toBe('No compatible deal');
+    expect(f.study.dealLive(0)).toBe(true);
+    f.study.edit({ pot: '20' });
+    f.emit({ schemaVersion: 1, jobId: 1, kind: 'live', gameKey: testKey, strategyKey: testStrategyKey, requestId: 2, frame: hand });
+    expect(f.state()).toMatchObject({ liveError: null, live: null, livePending: false, snapshot: null, phase: 'dirty' });
   });
 });

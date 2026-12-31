@@ -1,3 +1,5 @@
+import type { LiveCommand, LiveFrame } from './live-types';
+import { validateLiveFrame } from './live-validation';
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
 import { isKey, requireData, validateAdaptiveAudit, validateCheckpoint, validateExpandedAudit, validatePinnedSnapshot, validateRetainedPolicy, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
@@ -5,6 +7,7 @@ type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' |
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
 type PendingRequest =
   | { kind: 'view'; path: string[]; restore: boolean }
+  | { kind: 'live'; command: LiveCommand }
   | { kind: 'activate'; path: string[]; game: PostflopGameSpec; snapshot: RiverSnapshot }
   | { kind: 'audit'; expandedGameKey: string | null; iterations: number; cancelling: boolean; adaptive: boolean };
 const auditCancelled = 'Audit cancelled';
@@ -22,6 +25,7 @@ export class RiverClient {
   private job = 0;
   private key: string | null = null;
   private snapshot: RiverSnapshot | null = null;
+  private liveFrame: LiveFrame | null = null;
   private request = 0;
   private pending: PendingRequest | null = null;
   private lastIteration = 0;
@@ -42,11 +46,13 @@ export class RiverClient {
         try {
           const audit = message.kind === 'audit' || message.kind === 'audit-progress' || message.kind === 'audit-unverified';
           const activation = message.kind === 'policy-activated' || message.kind === 'policy-unavailable';
-          requireData(message.schemaVersion === 1 && (audit || activation || ['progress', 'complete', 'view', 'error'].includes(message.kind)), 'worker message');
-          if (audit || activation || message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
+          const live = message.kind === 'live' || message.kind === 'live-unavailable';
+          requireData(message.schemaVersion === 1 && (audit || activation || live || ['progress', 'complete', 'view', 'error'].includes(message.kind)), 'worker message');
+          if (audit || activation || live || message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
             requireData(Number.isSafeInteger(message.requestId) && message.requestId! > 0 && message.requestId! <= this.request, 'request identity');
             if (message.requestId !== this.request || !this.pending) return;
-            requireData(this.pending.kind === (audit ? 'audit' : activation ? 'activate' : 'view'), 'request kind changed');
+            const expectedKind = audit ? 'audit' : activation ? 'activate' : live ? 'live' : 'view';
+            requireData(this.pending.kind === expectedKind, 'request kind changed');
           }
           if (this.snapshot && (message.kind === 'progress' || message.kind === 'complete')) return;
           requireData(message.gameKey === null ? message.kind === 'error' && this.key === null : isKey(message.gameKey) && (!this.key || message.gameKey === this.key), 'game identity changed');
@@ -67,6 +73,18 @@ export class RiverClient {
             if (message.view.state.phase !== 'decision') {
               requireData(message.review && message.review.state.phase === 'decision' && message.review.path.length < message.view.path.length, 'missing preceding decision');
               validateView(message.review, activeGame, this.snapshot, message.view.path.slice(0,message.review.path.length));
+            }
+            this.pending = null;
+          } else if (live) {
+            const pending = this.pending;
+            requireData(pending?.kind === 'live' && this.snapshot && message.strategyKey === this.snapshot.strategyKey, 'live strategy identity');
+            if (message.kind === 'live') {
+              const previous = pending.command.kind === 'deal' ? null : this.liveFrame;
+              validateLiveFrame(message.frame, activeGame, pending.command, previous);
+              this.liveFrame = structuredClone(message.frame);
+            } else {
+              requireData(typeof message.reason === 'string' && message.reason.trim().length > 0, 'live refusal details');
+              this.liveFrame = null;
             }
             this.pending = null;
           } else if (activation) {
@@ -130,7 +148,7 @@ export class RiverClient {
           } else {
             requireData(typeof message.message === 'string' && message.message.length > 0, 'error details');
             if (message.requestId === undefined) {
-              this.clearTimer(); worker.terminate(); this.worker = null; this.snapshot = null;
+              this.clearTimer(); worker.terminate(); this.worker = null; this.snapshot = null; this.liveFrame = null;
             }
             this.pending = null;
           }
@@ -147,15 +165,38 @@ export class RiverClient {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
     if (this.pending?.kind === 'audit') throw new Error('The expanded-tree audit is running');
     if (this.pending?.kind === 'activate') throw new Error('A retained policy is being activated');
+    if (this.pending?.kind === 'live') throw new Error('A live postflop request is already running');
     if (!validPath(path)) throw new Error('Invalid study path');
+    this.liveFrame = null;
     this.pending = { kind: 'view', path: [...path], restore };
     try { this.worker.postMessage({ schemaVersion: 1, kind: 'view', jobId: this.job, strategyKey: this.snapshot.strategyKey, requestId: ++this.request, path, restore } satisfies RiverRequest); }
     catch (error) { this.fail(String(error)); }
+  }
+  live(command: LiveCommand) {
+    if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
+    if (this.pending) throw new Error('A postflop request is already running');
+    if (!validPath(command.path)) throw new Error('Invalid live postflop path');
+    const requested = { ...command, path: [...command.path] };
+    this.pending = { kind: 'live', command: requested };
+    try {
+      this.worker.postMessage({ schemaVersion: 1, kind: 'live', jobId: this.job, gameKey: this.snapshot.gameKey,
+        strategyKey: this.snapshot.strategyKey, requestId: ++this.request, command: requested } satisfies RiverRequest);
+    } catch (error) { this.fail(String(error)); }
+  }
+  endLive() {
+    this.liveFrame = null;
+    if (!this.worker || !this.snapshot || this.pending && this.pending.kind !== 'live') return;
+    this.pending = null;
+    try {
+      this.worker.postMessage({ schemaVersion: 1, kind: 'end-live', jobId: this.job, gameKey: this.snapshot.gameKey,
+        strategyKey: this.snapshot.strategyKey, requestId: ++this.request } satisfies RiverRequest);
+    } catch (error) { this.fail(String(error)); }
   }
   activatePolicy(game: PostflopGameSpec, snapshot: RiverSnapshot, path: string[]) {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
     if (this.pending) throw new Error('A postflop request is already running');
     if (!validPath(path)) throw new Error('Invalid retained study path');
+    this.liveFrame = null;
     this.pending = { kind: 'activate', path: [...path], game, snapshot };
     try {
       this.worker.postMessage({ schemaVersion: 1, kind: 'activate-policy', jobId: this.job,
@@ -166,6 +207,7 @@ export class RiverClient {
   audit(adaptive = false) {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
     if (this.pending) throw new Error('A postflop request is already running');
+    this.liveFrame = null;
     this.pending = { kind: 'audit', expandedGameKey: null, iterations: 0, cancelling: false, adaptive };
     this.request++;
     this.sendAudit('audit', this.worker, this.snapshot, adaptive);
@@ -185,12 +227,12 @@ export class RiverClient {
   private clearTimer() { if (this.timer !== null) clearTimeout(this.timer); this.timer = null; }
   private fail(message: string) {
     const notify = this.update; const jobId = this.job; const gameKey = this.key;
-    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.pending = null;
+    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.liveFrame = null; this.pending = null;
     notify?.({ schemaVersion: 1, kind: 'error', jobId, gameKey, message });
   }
   cancel() {
     const active = this.worker !== null;
-    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.pending = null;
+    this.clearTimer(); this.worker?.terminate(); this.worker = null; this.snapshot = null; this.liveFrame = null; this.pending = null;
     if (active) this.update?.({ kind: 'cancelled', jobId: this.job });
     this.update = null;
   }

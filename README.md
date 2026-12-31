@@ -7,11 +7,14 @@ experimental full-hand play and independently checked saved postflop studies.
 
 - **Preflop:** heads-up, six-max and nine-max reference charts plus the separate
   validated heads-up push/fold corpus.
-- **Practice:** a full-hand table using the pinned experimental 20bb policy,
-  and `/practice/spots` for complete accepted conditional river/turn/flop games.
+- **Practice** includes the pinned experimental 20bb full-hand table, saved
+  studies at `/practice/spots` and [Live solver](docs/solver/live-play.md)
+  at `/practice/live` for playing newly solved postflop spots.
 - **Solver:** a browser-local general flop/turn/river solver with exact weighted ranges,
-  configurable betting and frozen-policy NashConv qualification. The existing
-  full-hand public-range study remains available as a separate mode.
+  configurable betting and frozen-policy NashConv qualification. Use **Solve
+  and play** or **Play this spot** to practice a reachable decision with
+  automatic range updates and EV feedback. The existing full-hand public-range
+  study remains available as a separate mode.
 - **Stats:** local IndexedDB-backed EV-loss, confidence and weakness analysis.
 - **AI analysis:** optional provider-backed streaming analysis. Browser-stored
   credentials are forwarded for the request, not persisted on the server.
@@ -26,7 +29,8 @@ Conditional-game quality does not certify the old full-hand policy. Heavy trees
 can still exceed the declared budget or ten-second goal; repeated performance
 measurements and remaining misses are recorded in the
 [M6 assessment](data/postflop/performance-m6-validation.json). That record is not
-blanket full-app timing qualification. Practice and saved studies remain unchanged.
+blanket full-app timing qualification. Full-hand Practice and saved studies
+retain their existing policies.
 
 ## Run locally
 
