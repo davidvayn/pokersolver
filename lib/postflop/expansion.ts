@@ -31,6 +31,11 @@ export const MAX_EXPANSION_ACTIONS = 2 * BET_FRACTIONS.length + 2 * (CORE_GRID_C
 type Position = Pick<PostflopGameSpec, 'stacks' | 'streetBets' | 'toAct' | 'acted' | 'lastFullRaise' | 'raises'>;
 type BettingRules = PostflopGameSpec['betting'];
 interface Decision { path: string[]; position: Position }
+interface ExpandedGame {
+  game: PostflopGameSpec;
+  additions: ExpansionSize[];
+  actions: ExpansionAction[];
+}
 interface WagerGeometry {
   kind: ExpansionSize['kind'];
   actor: ExpansionSize['actor'];
@@ -146,9 +151,7 @@ function appendSizes(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: De
  * limits. Wider opening grids also shape the raise candidates so a previously
  * selected size can be compared against the same diagnostic tree. Report new
  * legal actions only at the input tree's root and first response decisions. */
-export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly ExpansionSize[]): {
-  game: PostflopGameSpec; additions: ExpansionSize[]; actions: ExpansionAction[];
-} {
+export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly ExpansionSize[]): ExpandedGame {
   const street = game.board.length - 3;
   const original = game.betting.streets[street];
   const additions: ExpansionSize[] = [];
@@ -188,6 +191,35 @@ export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly Ex
   return { game: { ...game, betting: { ...game.betting, streets } }, additions, actions };
 }
 
+function checkedExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[], reference: ExpandedGame): PostflopGameSpec | null {
+  if (!sizes.length) return game;
+  const street = game.board.length - 3;
+  const grid = game.betting.streets[street];
+  if (!grid || sizes.some(size => !reference.additions.some(available => sameSize(size, available)))) return null;
+  for (const actor of [0, 1] as const) {
+    for (const kind of ['bet', 'raise'] as const) {
+      const count = sizes.filter(size => size.actor === actor && size.kind === kind).length;
+      if (count > 0 && gridSizes(grid, { actor, kind }).length + count > EDITOR_GRID_CAP) return null;
+    }
+  }
+  const revised = buildExpandedGame(game, sizes);
+  if (revised.additions.length !== sizes.length) return null;
+  const rebuiltReference = buildExpandedGame(revised.game).game.betting.streets[street];
+  return JSON.stringify(rebuiltReference) === JSON.stringify(reference.game.betting.streets[street]) ? revised.game : null;
+}
+
+/** Check the editor bound and whether the exact reference sizes can be applied. */
+export function referenceExpansionFits(game: PostflopGameSpec, sizes: readonly ExpansionSize[]): boolean {
+  return checkedExpansionBatch(game, sizes, buildExpandedGame(game)) !== null;
+}
+
+/** Apply a verified set atomically so a trial can be re-created with the same grid. */
+export function applyExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[]): PostflopGameSpec {
+  const revised = checkedExpansionBatch(game, sizes, buildExpandedGame(game));
+  if (!revised) throw new Error('Audited sizes no longer fit the configured grid or expanded reference');
+  return revised;
+}
+
 function rankOpportunities(game: PostflopGameSpec, opportunities: readonly ExpansionOpportunity[]): ExpansionOpportunity[] | IneligibleExpansion {
   const grid = game.betting.streets[game.board.length - 3];
   if (!grid || !opportunities.length) return 'no-legal-candidates';
@@ -201,8 +233,8 @@ function rankOpportunities(game: PostflopGameSpec, opportunities: readonly Expan
     || (a.path.join('/') < b.path.join('/') ? -1 : a.path.join('/') > b.path.join('/') ? 1 : 0));
 }
 
-function matchOpportunities(game: PostflopGameSpec, candidates: ExpandedAudit['candidates']): ExpansionOpportunity[] {
-  return buildExpandedGame(game).actions.flatMap(action => {
+function matchOpportunities(actions: readonly ExpansionAction[], candidates: ExpandedAudit['candidates']): ExpansionOpportunity[] {
+  return actions.flatMap(action => {
     const candidate = candidates.find(row => row.actor === action.actor && row.actionId === action.actionId
       && row.wagerTargetChips === action.target && row.path.length === action.path.length
       && row.path.every((event, index) => event === action.path[index]));
@@ -235,14 +267,42 @@ export function recommendExpansion(game: PostflopGameSpec, opportunities: readon
 /** Each starting-street grid size needs only one trial, even when several
  * audited decisions use it. Rank the size by its strongest material gain. */
 export function expansionShortlist(game: PostflopGameSpec, candidates: ExpandedAudit['candidates']): ExpansionOpportunity[] {
-  const ranked = rankOpportunities(game, matchOpportunities(game, candidates));
+  const ranked = rankOpportunities(game, matchOpportunities(buildExpandedGame(game).actions, candidates));
   return typeof ranked === 'string' ? [] : topSizes(ranked);
+}
+
+/** Test balanced menus so a new bet is accompanied by credible responses and
+ * both seats can adapt. The per-slot set also tests asymmetry indicated by the
+ * audit. Every set still has to qualify against the actual expanded reference. */
+export function jointRiverShortlist(game: PostflopGameSpec, candidates: ExpandedAudit['candidates']): ExpansionSize[][] {
+  if (game.board.length !== 5) return [];
+  const reference = buildExpandedGame(game);
+  const ranked = rankOpportunities(game, matchOpportunities(reference.actions, candidates));
+  if (typeof ranked === 'string') return [];
+
+  const symmetric = (bets: number[], raises: number[]) => reference.additions.filter(size =>
+    (size.kind === 'bet' ? bets : raises).includes(size.basisPoints));
+  const strongestPerSlot: ExpansionSize[] = [];
+  for (const { actor, kind, basisPoints } of ranked) {
+    if (strongestPerSlot.some(size => size.actor === actor && size.kind === kind)) continue;
+    strongestPerSlot.push({ actor, kind, basisPoints });
+  }
+  const proposals = [symmetric([5000, 15_000], [5000]), symmetric([5000], [5000, 10_000]),
+    symmetric([5000], [5000]), strongestPerSlot];
+  const shortlist: ExpansionSize[][] = [];
+  for (const sizes of proposals) {
+    if (sizes.length < 2 || sizes.length === reference.additions.length
+      || shortlist.some(previous => previous.length === sizes.length && previous.every(size => sizes.some(other => sameSize(size, other))))
+      || !checkedExpansionBatch(game, sizes, reference)) continue;
+    shortlist.push(sizes);
+  }
+  return shortlist;
 }
 
 /** River trials use a shared frozen reference and can disqualify a size that
  * gained EV as a deviation but weakened the re-solved policy. */
 export function selectExpansion(game: PostflopGameSpec, audit: ExpandedAudit, riverTrials?: readonly RiverTrial[]): ExpansionRecommendation {
-  const opportunities = matchOpportunities(game, audit.candidates);
+  const opportunities = matchOpportunities(buildExpandedGame(game).actions, audit.candidates);
   if (riverTrials === undefined) return recommendExpansion(game, opportunities);
   const ranked = rankOpportunities(game, opportunities);
   if (typeof ranked === 'string') return { size: null, opportunity: null, reason: ranked };

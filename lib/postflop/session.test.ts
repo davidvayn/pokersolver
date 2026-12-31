@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PostflopStudy, studySolvePending } from './session';
 import type { RiverUpdate } from './client';
-import { buildExpandedGame, expansionShortlist } from './expansion';
+import { applyExpansionBatch, buildExpandedGame, expansionShortlist } from './expansion';
 import { applyBettingMenu } from './menus';
 import { fastFlopExample, riverGame } from './study';
 import { testExpandedAudit, testKey, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
 import type { PostflopGameSpec, RiverView } from './types';
 function setup(now: () => number = () => 100) {
-  const transport={start:vi.fn(),view:vi.fn(),audit:vi.fn(),cancelAudit:vi.fn(() => true),cancel:vi.fn(),dispose:vi.fn()};
+  const transport={start:vi.fn(),view:vi.fn(),audit:vi.fn(),activatePolicy:vi.fn(),cancelAudit:vi.fn(() => true),cancel:vi.fn(),dispose:vi.fn()};
   const study=new PostflopStudy(transport,now);
   const game=()=>transport.start.mock.calls.at(-1)![0] as PostflopGameSpec;
   const emit=(event:RiverUpdate,index=transport.start.mock.calls.length-1)=>transport.start.mock.calls[index][2](event);
@@ -221,6 +221,45 @@ describe('general study session interface',()=>{
     expect(f.game()).toEqual(baseline);
     f.complete();
     expect(f.study.undoLastExpansion()).toBe(false);
+  });
+  it('promotes and undoes a full retained menu atomically without training again', () => {
+    const f = setup();
+    f.study.edit({ board: [0, 5, 10, 23], pot: '2', oopStack: '10', ipStack: '10',
+      turnOopBet: '', turnIpBet: '', maxRaises: '0', allIn: false }, 'turn', { targetPotFraction: 0.005 });
+    const draft = f.state().draft;
+    f.study.solve(testKey);
+    f.complete();
+    const base = f.game();
+    f.study.act('check');
+    f.view(['check']);
+    f.study.audit();
+    const identity = { schemaVersion: 1, jobId: 1, requestId: 2, gameKey: testKey, strategyKey: testStrategyKey } as const;
+    const result = testExpandedAudit(base);
+    const { additions } = buildExpandedGame(base);
+    const snapshot = result.expandedSnapshot;
+    const reference = applyExpansionBatch(base, additions);
+    f.emit({ ...identity, kind: 'audit', ...result, retainedPolicy: { additions, snapshot } });
+    expect(f.study.chooseReference()).toBe(true);
+    expect(f.state().phase).toBe('activating');
+    expect(f.study.chooseReference()).toBe(false);
+    expect(f.transport.activatePolicy).toHaveBeenLastCalledWith(reference, snapshot, ['check']);
+    const promoted = { gameKey: snapshot.gameKey, strategyKey: snapshot.strategyKey };
+    f.emit({ ...identity, requestId: 3, kind: 'policy-activated', snapshot,
+      view: { ...testView(reference, ['check']), ...promoted }, runtime: testRuntime });
+    expect(f.state()).toMatchObject({ phase: 'ready', draft, path: ['check'], appliedExpansions: additions,
+      expansionBatchSizes: [additions.length], lastExpansionCount: additions.length, canReuseUndo: true, reusedOffer: true, reusedPolicyRuntime: true,
+      previousAudit: result.audit, audit: { expandedNashConvBb: snapshot.quality.nashConvBb, candidates: [] } });
+    f.study.navigate(['wager:1000']);
+    f.emit({ ...identity, ...promoted, requestId: 4, kind: 'view',
+      view: { ...testView(reference, ['wager:1000']), ...promoted } });
+    expect(f.study.undoLastExpansion()).toBe(true);
+    expect(f.transport.activatePolicy).toHaveBeenLastCalledWith(base, testSnapshot(base), ['wager:1000']);
+    f.emit({ ...identity, ...promoted, requestId: 5, kind: 'policy-activated', snapshot: testSnapshot(base),
+      view: testView(base), runtime: testRuntime });
+    expect(f.state()).toMatchObject({ phase: 'ready', draft, path: [], unapplied: ['wager:1000'],
+      appliedExpansions: [], expansionBatchSizes: [], lastExpansionCount: 0, canReuseUndo: false, reusedPolicyRuntime: true });
+    expect(f.transport.start).toHaveBeenCalledTimes(1);
+    expect(f.state().referenceOffer?.snapshot).toEqual(snapshot);
   });
   it('discards a pretested audit if the new solve has a different strategy key', () => {
     const f = setup();

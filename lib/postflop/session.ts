@@ -1,18 +1,20 @@
 import { RiverClient, type RiverUpdate } from './client';
-import { buildExpandedGame, selectExpansion, type ExpansionOpportunity, type ExpansionRecommendation, type ExpansionSize } from './expansion';
+import { applyExpansionBatch, buildExpandedGame, selectExpansion, type ExpansionOpportunity, type ExpansionRecommendation, type ExpansionSize } from './expansion';
 import { RIVER_MENU_REASON, type BettingMenu } from './menus';
 import { addStudySize, configuredStudyGame, initialRiverDraft, streetCards, streetName, StudyInputError, type RiverDraft, type StudyStreet } from './study';
-import type { ExpandedAudit, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
+import type { ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 import { DEFAULT_STUDY_TARGET } from './quality';
 
-type Transport = Pick<RiverClient, 'start' | 'view' | 'audit' | 'cancelAudit' | 'cancel' | 'dispose'>;
+type Transport = Pick<RiverClient, 'start' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
-  phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'cancelled' | 'error';
+  phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'activating' | 'cancelled' | 'error';
   snapshot: RiverSnapshot | null; view: RiverView | null; display: RiverView | null;
   path: string[]; unapplied: string[]; runtime: RiverRuntime | null; iterations: number; overrun: boolean;
   appliedExpansions: ExpansionSize[];
+  expansionBatchSizes: number[]; lastExpansionCount: number; canReuseUndo: boolean;
   audit: ExpandedAudit | null; previousAudit: ExpandedAudit | null; auditAdditions: ExpansionSize[];
+  referenceOffer: RetainedPolicy | null; reusedOffer: boolean; reusedPolicyRuntime: boolean;
   auditUnverified: string | null; auditCancelling: boolean;
   riverTrials: RiverTrial[]; replayedTrial: boolean;
   recommendation: ExpansionSize | null; recommendationOpportunity: ExpansionOpportunity | null; recommendationReason: ExpansionRecommendation['reason'];
@@ -20,12 +22,26 @@ export interface StudyState {
 }
 const clearedAudit = {
   audit: null, previousAudit: null, auditAdditions: [] as ExpansionSize[], auditUnverified: null,
+  referenceOffer: null, reusedOffer: false,
   riverTrials: [] as RiverTrial[], replayedTrial: false,
   auditCancelling: false, recommendation: null, recommendationOpportunity: null, recommendationReason: null,
 };
-export const studyBusy = (s: StudyState) => s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating' || s.phase === 'auditing';
+export const studyBusy = (s: StudyState) => s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating' || s.phase === 'auditing' || s.phase === 'activating';
 export const studySolvePending = (s: StudyState) => s.phase === 'solving'
   || s.phase === 'restoring' && s.runtime !== null && s.runtime.clientElapsedMs === undefined;
+
+type SavedPolicy = { game: PostflopGameSpec; snapshot: RiverSnapshot; state: StudyState };
+
+function referenceComparison({ gameKey, strategyKey, quality }: RiverSnapshot): ExpandedAudit {
+  return {
+    baseGameKey: gameKey, baseStrategyKey: strategyKey, expandedGameKey: gameKey, expandedStrategyKey: strategyKey,
+    startingPotBb: quality.startingPotBb, profileValueBb: quality.profileValueBb,
+    restrictedBestResponseValueBb: quality.bestResponseValueBb, expandedBestResponseValueBb: quality.bestResponseValueBb,
+    restrictedNashConvBb: quality.nashConvBb, expandedNashConvBb: quality.nashConvBb,
+    expandedExploitabilityBb: quality.exploitabilityBb, responseGainBb: quality.responseGainBb,
+    addedResponseGainBb: [0, 0], candidates: [],
+  };
+}
 
 /** Owns one editable study and one worker. UI and tests use the same interface;
  * no model/manifest, storage, React or private hand is needed. */
@@ -33,7 +49,7 @@ export class PostflopStudy {
   private state: StudyState = {
     draft: structuredClone(initialRiverDraft), street: 'river', menu: 'original', menuNotice: '', options: { targetPotFraction: DEFAULT_STUDY_TARGET, memoryBudgetBytes: 536870912 },
     phase: 'idle', snapshot: null, view: null, display: null, path: [], unapplied: [], runtime: null, iterations: 0, overrun: false,
-    appliedExpansions: [], ...clearedAudit,
+    appliedExpansions: [], expansionBatchSizes: [], lastExpansionCount: 0, canReuseUndo: false, reusedPolicyRuntime: false, ...clearedAudit,
     status: 'Configure a postflop game, then solve', notice: '', error: null,
   };
   private listeners = new Set<() => void>();
@@ -41,6 +57,9 @@ export class PostflopStudy {
   private desired: string[] = [];
   private restoring = false;
   private comparisonAudit: ExpandedAudit | null = null;
+  private activeGame: PostflopGameSpec | null = null;
+  private pendingActivation: { next: SavedPolicy; undo: SavedPolicy | null } | null = null;
+  private cachedUndo: SavedPolicy | null = null;
   private started = 0;
   private restoreWarning: ReturnType<typeof setTimeout> | null = null;
   constructor(private transport: Transport = new RiverClient(), private now: () => number = () => performance.now()) {}
@@ -51,7 +70,14 @@ export class PostflopStudy {
     if (this.restoreWarning !== null) clearTimeout(this.restoreWarning);
     this.restoreWarning = null;
   }
-  private stop() { this.revision++; this.clearRestoreWarning(); this.transport.cancel(); }
+  private stop() {
+    this.revision++;
+    this.clearRestoreWarning();
+    this.activeGame = null;
+    this.pendingActivation = null;
+    this.cachedUndo = null;
+    this.transport.cancel();
+  }
   edit(patch: Partial<RiverDraft>, street = this.state.street, options: Partial<RiverOptions> = {}, menu = this.state.menu) {
     const draft = Object.keys(patch).length > 0 ? { ...this.state.draft, ...patch } : this.state.draft;
     let menuNotice = this.state.menuNotice;
@@ -72,6 +98,8 @@ export class PostflopStudy {
     if (changedGame) this.comparisonAudit = null;
     this.invalidate({ draft, street, menu, menuNotice, options: { ...this.state.options, ...options },
       appliedExpansions: changedGame ? [] : this.state.appliedExpansions,
+      expansionBatchSizes: changedGame ? [] : this.state.expansionBatchSizes,
+      lastExpansionCount: changedGame ? 0 : this.state.lastExpansionCount,
       notice: changedGame && this.state.appliedExpansions.length > 0
         ? 'Game inputs changed. The audited sizes were removed and your line is retained.'
         : 'The previous strategy is invalidated. Your line is kept and will be checked after solving.' });
@@ -79,7 +107,7 @@ export class PostflopStudy {
   private invalidate(patch: Partial<StudyState>) {
     this.stop();
     this.set({ phase: 'dirty', snapshot: null, view: null, display: null, runtime: null, overrun: false, iterations: 0,
-      error: null, ...clearedAudit, status: 'Inputs changed · solve the revised game', ...patch });
+      error: null, canReuseUndo: false, reusedPolicyRuntime: false, ...clearedAudit, status: 'Inputs changed · solve the revised game', ...patch });
   }
   setStreet(street: StudyStreet) { this.edit({ board: this.state.draft.board.slice(0,streetCards[street]) }, street); }
   setMenu(menu: BettingMenu) {
@@ -99,15 +127,17 @@ export class PostflopStudy {
   solve(expectedGameKey?: string) {
     return this.startSolve(this.state.appliedExpansions, expectedGameKey);
   }
-  private startSolve(appliedExpansions: ExpansionSize[], expectedGameKey?: string, trial?: ExpandedAudit) {
+  private startSolve(appliedExpansions: ExpansionSize[], expectedGameKey?: string, trial?: ExpandedAudit, expansionBatchSizes = this.state.expansionBatchSizes) {
     if (studyBusy(this.state)) return false;
     this.started = this.now(); this.stop();
     this.desired = [...this.state.path, ...this.state.unapplied];
     try {
-      const { game } = configuredStudyGame(this.state.draft, this.state.street, this.state.menu, appliedExpansions);
+      const { game } = configuredStudyGame(this.state.draft, this.state.street, this.state.menu, appliedExpansions, expansionBatchSizes);
       const revision = this.revision;
+      this.activeGame = game;
       this.set({ phase: 'solving', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false,
-        error: null, ...clearedAudit, appliedExpansions, notice: '', status: 'Starting local WebAssembly solver…' });
+        error: null, canReuseUndo: false, reusedPolicyRuntime: false, ...clearedAudit, appliedExpansions, expansionBatchSizes,
+        lastExpansionCount: expansionBatchSizes.at(-1) ?? 0, notice: '', status: 'Starting local WebAssembly solver…' });
       this.transport.start(game, this.state.options, event => {
         if (revision !== this.revision) return;
         if (expectedGameKey && 'gameKey' in event && event.gameKey !== null && event.gameKey !== expectedGameKey) {
@@ -117,7 +147,8 @@ export class PostflopStudy {
             status: 'Solver stopped · no qualified strategy available' });
           return;
         }
-        this.update(event, game, trial);
+        if (event.kind === 'complete') expectedGameKey = undefined;
+        this.update(event, this.activeGame ?? game, trial);
       });
       return true;
     } catch (error) {
@@ -125,8 +156,8 @@ export class PostflopStudy {
       return false;
     }
   }
-  private show(view: RiverView, notice = '') {
-    this.set({ phase: 'ready', view, path: [...view.path], display: view.state.phase === 'decision' ? view : this.state.display,
+  private show(view: RiverView, notice = '', patch: Partial<StudyState> = {}) {
+    this.set({ ...patch, phase: 'ready', view, path: [...view.path], display: view.state.phase === 'decision' ? view : patch.display ?? this.state.display,
       error: null, notice, status: view.state.phase === 'fold' ? `${view.state.winner === 0 ? 'OOP' : 'IP'} wins by fold` : view.state.phase === 'showdown' ? 'Showdown · conditional range values, not a private-hand winner' : view.state.phase === 'chance' ? `Choose the ${streetName(view.state.board.length+1).toLowerCase()} · all continuations already solved` : `${streetName(view.state.board.length)} · ${view.state.toAct === 0 ? 'OOP' : 'IP'} to act` });
   }
   private update(event: RiverUpdate, game: PostflopGameSpec, trial?: ExpandedAudit) {
@@ -137,7 +168,7 @@ export class PostflopStudy {
       this.clearRestoreWarning();
       const line = event.requestId !== undefined;
       this.set({ phase: line ? 'ready' : 'error', error: { scope: line ? 'line' : 'solve', message: event.message },
-        ...(!line ? { snapshot: null, view: null, display: null, ...clearedAudit } : {}), status: line ? 'Line unavailable · the last verified decision is unchanged' : 'Solver stopped · no qualified strategy available' });
+        ...(!line ? { snapshot: null, view: null, display: null, canReuseUndo: false, ...clearedAudit } : {}), status: line ? 'Line unavailable · the last verified decision is unchanged' : 'Solver stopped · no qualified strategy available' });
     } else if (event.kind === 'audit-progress') {
       if (this.state.phase !== 'auditing' || this.state.auditCancelling) return;
       const checkpoint = event.checkpoint ? ` · NashConv ${event.checkpoint.quality.nashConvBb.toFixed(4)}bb` : '';
@@ -154,11 +185,32 @@ export class PostflopStudy {
       const previousAudit = previous?.expandedGameKey === event.audit.expandedGameKey &&
         previous.expandedStrategyKey === event.audit.expandedStrategyKey ? previous : null;
       this.set({ phase: 'ready', ...clearedAudit, audit: event.audit, previousAudit, auditAdditions: additions,
-        riverTrials: event.riverTrials ?? [],
+        riverTrials: event.riverTrials ?? [], referenceOffer: event.retainedPolicy ?? null,
         recommendation: size, recommendationOpportunity: opportunity, recommendationReason: reason,
         status: previous && !previousAudit
           ? 'Expanded-tree audit complete · comparison unavailable because the reference game or strategy changed'
           : 'Expanded-tree audit complete' });
+    } else if (event.kind === 'policy-activated') {
+      const activation = this.pendingActivation;
+      if (this.state.phase !== 'activating' || !activation) return;
+      this.pendingActivation = null;
+      this.activeGame = activation.next.game;
+      this.cachedUndo = activation.undo;
+      this.comparisonAudit = activation.next.state.previousAudit;
+      const unapplied = this.desired.slice(event.view.path.length);
+      this.show(event.view, unapplied.length > 0
+        ? 'Some retained events are unavailable in this menu. The longest valid prefix is shown.'
+        : 'The retained line was checked against the qualified strategy.', {
+        ...activation.next.state, snapshot: event.snapshot, display: event.review ?? event.view, unapplied,
+        runtime: { ...event.runtime, clientElapsedMs: this.now() - this.started }, iterations: event.snapshot.iterations,
+        overrun: false, canReuseUndo: activation.undo !== null, reusedPolicyRuntime: true,
+      });
+    } else if (event.kind === 'policy-unavailable') {
+      if (this.state.phase !== 'activating') return;
+      this.pendingActivation = null;
+      this.cachedUndo = null;
+      this.set({ phase: 'ready', referenceOffer: null, canReuseUndo: false,
+        notice: event.reason, status: 'The retained strategy could not be opened' });
     } else if (event.kind === 'progress') {
       this.set({ iterations: event.iterations, runtime: event.runtime, status: `Solving · ${event.iterations.toLocaleString()} updates${event.snapshot ? ` · NashConv ${event.snapshot.quality.nashConvBb.toFixed(4)}bb / target ${event.snapshot.quality.requestedTargetBb.toFixed(4)}bb` : event.iterations === 0 ? ' · preparing complete tree' : ' · training joint policy'}` });
     } else if (event.kind === 'complete') {
@@ -224,7 +276,8 @@ export class PostflopStudy {
   }
   audit() {
     if (this.state.phase !== 'ready' || !this.state.snapshot) return false;
-    this.set({ phase: 'auditing', ...clearedAudit, error: null, status: 'Auditing the qualified strategy in an expanded tree…' });
+    this.cachedUndo = null;
+    this.set({ phase: 'auditing', ...clearedAudit, canReuseUndo: false, error: null, status: 'Auditing the qualified strategy in an expanded tree…' });
     try {
       this.transport.audit();
       return true;
@@ -244,29 +297,64 @@ export class PostflopStudy {
     return sent;
   }
   applyRecommendation() {
-    const { phase, audit, recommendation, appliedExpansions, snapshot } = this.state;
+    const { phase, audit, recommendation, appliedExpansions, expansionBatchSizes, snapshot } = this.state;
     if (phase !== 'ready' || !audit || !recommendation || !snapshot || audit.baseStrategyKey !== snapshot.strategyKey ||
       audit.baseGameKey !== snapshot.gameKey) return false;
     const previous = this.comparisonAudit;
     this.comparisonAudit = audit;
     const trial = this.state.riverTrials.find(({ size }) => size.actor === recommendation.actor &&
       size.kind === recommendation.kind && size.basisPoints === recommendation.basisPoints);
-    if (this.startSolve([...appliedExpansions, recommendation], trial?.snapshot.gameKey, trial?.audit)) return true;
+    if (this.startSolve([...appliedExpansions, recommendation], trial?.snapshot.gameKey, trial?.audit, [...expansionBatchSizes, 1])) return true;
     this.comparisonAudit = previous;
     return false;
+  }
+  chooseReference() {
+    const { phase, snapshot, audit, referenceOffer, appliedExpansions, expansionBatchSizes } = this.state;
+    if (phase !== 'ready' || !snapshot || !this.activeGame || !audit || !referenceOffer ||
+      audit.baseGameKey !== snapshot.gameKey || audit.baseStrategyKey !== snapshot.strategyKey) return false;
+    const { additions, audit: comparedAudit } = referenceOffer;
+    const game = applyExpansionBatch(this.activeGame, additions);
+    const next: SavedPolicy = {
+      game, snapshot: referenceOffer.snapshot,
+      state: {
+        ...this.state, ...clearedAudit, appliedExpansions: [...appliedExpansions, ...additions],
+        expansionBatchSizes: [...expansionBatchSizes, additions.length], lastExpansionCount: additions.length,
+        audit: comparedAudit ?? referenceComparison(referenceOffer.snapshot), previousAudit: audit, reusedOffer: true,
+        auditAdditions: comparedAudit ? buildExpandedGame(game).additions : [],
+      },
+    };
+    return this.activatePolicy(next, { game: this.activeGame, snapshot, state: { ...this.state, view: null, display: null } });
+  }
+  private activatePolicy(next: SavedPolicy, undo: SavedPolicy | null) {
+    this.pendingActivation = { next, undo };
+    this.desired = [...this.state.path, ...this.state.unapplied];
+    this.started = this.now();
+    this.set({ phase: 'activating', error: null, status: 'Loading the retained strategy for the revised menu…' });
+    try {
+      this.transport.activatePolicy(next.game, next.snapshot, this.desired);
+      return true;
+    } catch (error) {
+      this.pendingActivation = null;
+      this.cachedUndo = null;
+      this.set({ phase: 'ready', referenceOffer: null, canReuseUndo: false,
+        notice: error instanceof Error ? error.message : String(error), status: 'Retained strategy unavailable' });
+      return false;
+    }
   }
   resetExpansions() {
     if (studyBusy(this.state) || this.state.appliedExpansions.length === 0) return false;
     this.comparisonAudit = null;
-    this.invalidate({ appliedExpansions: [], notice: 'Audited sizes removed. Solve the selected menu to check your retained line.' });
+    this.invalidate({ appliedExpansions: [], expansionBatchSizes: [], lastExpansionCount: 0,
+      notice: 'Audited sizes removed. Solve the selected menu to check your retained line.' });
     return true;
   }
   undoLastExpansion() {
-    const { phase, appliedExpansions, audit } = this.state;
+    const { phase, appliedExpansions, expansionBatchSizes, lastExpansionCount, audit } = this.state;
     if (phase !== 'ready' || appliedExpansions.length === 0) return false;
+    if (this.cachedUndo) return this.activatePolicy(this.cachedUndo, null);
     const previous = this.comparisonAudit;
     this.comparisonAudit = audit;
-    if (this.startSolve(appliedExpansions.slice(0, -1))) return true;
+    if (this.startSolve(appliedExpansions.slice(0, -lastExpansionCount), undefined, undefined, expansionBatchSizes.slice(0, -1))) return true;
     this.comparisonAudit = previous;
     return false;
   }
@@ -280,7 +368,7 @@ export class PostflopStudy {
     if (this.state.phase === 'ready' && this.state.runtime && this.state.runtime.clientElapsedMs === undefined) this.set({ runtime: { ...this.state.runtime, clientElapsedMs: this.now()-this.started } });
   }
   cancel() {
-    this.stop(); this.set({ phase: 'cancelled', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false, error: null, ...clearedAudit, status: 'Solve cancelled · computation released · inputs and line retained' });
+    this.stop(); this.set({ phase: 'cancelled', snapshot: null, view: null, display: null, runtime: null, iterations: 0, overrun: false, error: null, canReuseUndo: false, reusedPolicyRuntime: false, ...clearedAudit, status: 'Solve cancelled · computation released · inputs and line retained' });
   }
   dispose() { this.revision++; this.clearRestoreWarning(); this.transport.dispose(); }
 }

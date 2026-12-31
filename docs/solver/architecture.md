@@ -34,9 +34,13 @@ and deeper uncached decisions still use the full view evaluator.
 A qualified study can run an [expanded-tree audit](expanded-tree-2026-12-30.md).
 The worker keeps the original policy and solves a wider starting street on
 request. It measures the gain from omitted actions for each seat and ranks
-individual bets and raises. Applying one recommendation starts a new solve
-and keeps Custom intact. Comparison requires matching reference game and
-strategy keys. The added-gain screen is separate from solve qualification.
+individual bets and raises. A single-size edit starts a new solve. When a
+[verified menu](verified-refinement-2026-12-30.md) is available, the worker
+can switch to the already qualified flop or turn reference, or a smaller
+joint river menu tested against it. Activation and immediate undo preserve
+Custom and restore the longest legal line. Comparison requires matching
+reference game and strategy keys. The added-gain screen is separate from
+solve qualification.
 
 On eligible deep flops with 16–256 live hands per side, the worker can
 [reuse exact all-in payouts during training](dcfr-extended-2026-12-21.md).
@@ -45,9 +49,11 @@ keeps the full card-by-card evaluator for qualification and navigation.
 For large dense solves at Standard or tighter, the [worker schedules the
 next full check](dcfr-sustained-2026-12-20.md) from the last measured gap.
 The estimate cannot qualify a result. Eligible threaded Standard solves
-[initialize regrets using showdown equity](dcfr-seeded-2026-12-26.md)
-and [price five river outcomes together](dcfr-five-outcomes-2026-12-25.md)
-during training with 64–256 live hands per player. Check/check keeps f64
+[initialize regrets using showdown equity](dcfr-seeded-2026-12-26.md).
+With 32–63 live hands on both sides the seeded path keeps f64 river math.
+With 64–256 live hands per player it can
+[price five river outcomes together](dcfr-five-outcomes-2026-12-25.md).
+Check/check keeps f64
 precision while [four wager outcomes](dcfr-batched-2026-12-21.md) use f32
 SIMD lanes. All three batched schedules
 [share turn jobs across flop histories](dcfr-parallel-2026-12-22.md)

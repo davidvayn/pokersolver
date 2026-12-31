@@ -160,6 +160,8 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     [128, 128, 'wide-flop-batched'],
     [129, 128, 'wide-flop-batched'],
     [256, 255, 'wide-flop-batched-extended'],
+    [32, 32, 'wide-flop-seeded'],
+    [32, 63, 'wide-flop-seeded'],
     [128, 128, 'wide-flop-seeded'],
     [256, 255, 'wide-flop-seeded'],
   ] as const)('replays %i x %i river training with %s in scalar WASM', (oop, ip, trainingSchedule) => {
@@ -168,7 +170,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       : JSON.parse(readFileSync('data/postflop/dcfr-wide-2026-12-19.json', 'utf8')).fixtures['128'];
     game.ranges = [game.ranges[0].slice(0, oop), game.ranges[1].slice(0, ip)];
     // Keep one history into each river. The two river sizes still exercise
-    // the four-way terminal kernel without a large multi-street test heap.
+    // the terminal kernel (or its narrow fallback) without a large test heap.
     game.betting.streets[0].bets = [[], []];
     game.betting.streets[1].bets = [[], []];
     // Explicit legacy 129 x 128 requests used the ordinary showdown and

@@ -2,6 +2,8 @@
 
 December 30, 2026 · [Browser measurements, including fixtures and every trial](../../data/postflop/expanded-tree-2026-12-30.json.gz) · [Core contract](postflop-core-contract.md#expanded-tree-response-audit)
 
+This records the initial single-size workflow. The [verified-menu follow-up](verified-refinement-2026-12-30.md) adds joint river trials and reuses the solved reference on eligible flops and turns.
+
 ## How to use the audit
 
 1. Solve the configured game. Custom remains the default. Pick Standard for a 0.5% starting-pot NashConv target.

@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { buildExpandedGame, expansionShortlist, MAX_EXPANSION_ACTIONS, recommendExpansion, selectExpansion, type ExpansionAction, type ExpansionSize } from './expansion';
+import {
+  applyExpansionBatch, buildExpandedGame, expansionShortlist, jointRiverShortlist, MAX_EXPANSION_ACTIONS,
+  recommendExpansion, referenceExpansionFits, selectExpansion, type ExpansionAction, type ExpansionSize,
+} from './expansion';
 import * as wasm from './pkg/postflop_core.js';
 import { initialRiverDraft, riverGame, type RiverDraft } from './study';
 import { testExpandedAudit, testSnapshot } from './test-support';
@@ -184,5 +187,50 @@ describe('expanded postflop candidates', () => {
     const fullGrid = scoredAudit(game, action => action.kind === 'bet' && action.actor === 0 ? 0.1 : 0);
     expect(selectExpansion(game, fullGrid, [])).toMatchObject({ reason: 'grid-full' });
     expect(selectExpansion(game, { ...fullGrid, candidates: [] }, [])).toMatchObject({ reason: 'no-legal-candidates' });
+  });
+
+  it('proposes a bounded set of joint river menus, with both seats’ bets and raises', () => {
+    const game = studyGame({ oopBet: '75%', ipBet: '75%' });
+    const audit = scoredAudit(game, action => action.actor === 1 && action.kind === 'bet' ? 1 : 0.001);
+    const shortlist = jointRiverShortlist(game, audit.candidates);
+    expect(shortlist.length).toBeLessThanOrEqual(4);
+    expect(shortlist[0]).toEqual([
+      { actor: 0, kind: 'bet', basisPoints: 5000 }, { actor: 0, kind: 'bet', basisPoints: 15_000 },
+      { actor: 1, kind: 'bet', basisPoints: 5000 }, { actor: 1, kind: 'bet', basisPoints: 15_000 },
+      { actor: 0, kind: 'raise', basisPoints: 5000 }, { actor: 1, kind: 'raise', basisPoints: 5000 },
+    ]);
+    expect(jointRiverShortlist(game, audit.candidates.toReversed())).toEqual(shortlist);
+    expect(jointRiverShortlist(game, scoredAudit(game, () => 0).candidates)).toEqual([]);
+    expect(jointRiverShortlist(studyGame({ board: [0, 5, 10, 23] }), audit.candidates)).toEqual([]);
+    const reference = buildExpandedGame(game).game;
+    for (const sizes of shortlist) {
+      const revised = applyExpansionBatch(game, sizes);
+      expect(buildExpandedGame(revised).game).toEqual(reference);
+      expect(revised.betting.streets[2].bets.every(grid => grid.length <= 3)).toBe(true);
+    }
+  });
+
+  it('applies a jointly legal bet and raise atomically and rejects sets above the editor cap', () => {
+    const empty = studyGame({ oopBet: '', ipBet: '' });
+    const halfPotBet = { actor: 0, kind: 'bet', basisPoints: 5000 } as const;
+    const halfPotRaise = { actor: 1, kind: 'raise', basisPoints: 5000 } as const;
+    expect(referenceExpansionFits(empty, [halfPotRaise])).toBe(false);
+    // A legal raise becomes reachable with the absent opening bet restored.
+    const result = applyExpansionBatch(empty, [halfPotRaise, halfPotBet]);
+    expect(legalActions(result, ['wager:10000']).map(action => action.id)).toEqual(['fold', 'call', 'wager:30000', 'wager:60000']);
+    expect(referenceExpansionFits(empty, [halfPotBet, halfPotBet])).toBe(false);
+    expect(referenceExpansionFits(empty, buildExpandedGame(empty).additions)).toBe(false);
+    const fullGrid = studyGame({ oopBet: '25%,65%,75%' });
+    expect(() => applyExpansionBatch(fullGrid, [halfPotBet])).toThrow('no longer fit');
+  });
+
+  it('can apply an entire expanded reference when each of its grids fits', () => {
+    const game = studyGame({ oopBet: '75%', ipBet: '75%', minBet: '8', lastFullRaise: '8', maxRaises: '0' });
+    const reference = buildExpandedGame(game);
+    expect(reference.additions).toHaveLength(4);
+    expect(referenceExpansionFits(game, reference.additions)).toBe(true);
+    const same = applyExpansionBatch(game, reference.additions.toReversed());
+    expect(same).toEqual(reference.game);
+    expect(buildExpandedGame(same).actions).toEqual([]);
   });
 });

@@ -1,10 +1,11 @@
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
-import { isKey, requireData, validateCheckpoint, validateExpandedAudit, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
+import { isKey, requireData, validateCheckpoint, validateExpandedAudit, validatePinnedSnapshot, validateRetainedPolicy, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
 type PendingRequest =
   | { kind: 'view'; path: string[]; restore: boolean }
+  | { kind: 'activate'; path: string[]; game: PostflopGameSpec; snapshot: RiverSnapshot }
   | { kind: 'audit'; expandedGameKey: string | null; iterations: number; cancelling: boolean };
 const auditCancelled = 'Audit cancelled';
 let nextJob = 1;
@@ -29,6 +30,7 @@ export class RiverClient {
   start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void) {
     this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.pending = null; this.lastIteration = 0; this.update = update;
     const job = this.job;
+    let activeGame = game;
     update({ kind: 'starting', jobId: job });
     try {
       const worker = this.factory(); this.worker = worker;
@@ -39,11 +41,12 @@ export class RiverClient {
         const message = event.data;
         try {
           const audit = message.kind === 'audit' || message.kind === 'audit-progress' || message.kind === 'audit-unverified';
-          requireData(message.schemaVersion === 1 && (audit || ['progress', 'complete', 'view', 'error'].includes(message.kind)), 'worker message');
-          if (audit || message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
+          const activation = message.kind === 'policy-activated' || message.kind === 'policy-unavailable';
+          requireData(message.schemaVersion === 1 && (audit || activation || ['progress', 'complete', 'view', 'error'].includes(message.kind)), 'worker message');
+          if (audit || activation || message.kind === 'view' || message.kind === 'error' && message.requestId !== undefined) {
             requireData(Number.isSafeInteger(message.requestId) && message.requestId! > 0 && message.requestId! <= this.request, 'request identity');
             if (message.requestId !== this.request || !this.pending) return;
-            requireData(this.pending.kind === (audit ? 'audit' : 'view'), 'request kind changed');
+            requireData(this.pending.kind === (audit ? 'audit' : activation ? 'activate' : 'view'), 'request kind changed');
           }
           if (this.snapshot && (message.kind === 'progress' || message.kind === 'complete')) return;
           requireData(message.gameKey === null ? message.kind === 'error' && this.key === null : isKey(message.gameKey) && (!this.key || message.gameKey === this.key), 'game identity changed');
@@ -52,18 +55,38 @@ export class RiverClient {
             requireData(Number.isSafeInteger(message.iterations) && message.iterations >= this.lastIteration && message.iterations <= 10_000_000, 'iteration count');
             this.lastIteration = message.iterations;
             validateRuntime(message.runtime);
-            if (message.snapshot !== null) { validateCheckpoint(message.snapshot, game, options); requireData(message.snapshot.gameKey === this.key && message.snapshot.iterations === message.iterations, 'progress identity'); }
+            if (message.snapshot !== null) { validateCheckpoint(message.snapshot, activeGame, options); requireData(message.snapshot.gameKey === this.key && message.snapshot.iterations === message.iterations, 'progress identity'); }
           } else if (message.kind === 'complete') {
-            validateSnapshot(message.snapshot, game, options, true); validateRuntime(message.runtime);
+            validateSnapshot(message.snapshot, activeGame, options, true); validateRuntime(message.runtime);
             requireData(message.snapshot.gameKey === this.key, 'snapshot game');
-            validateView(message.view, game, message.snapshot, []);
+            validateView(message.view, activeGame, message.snapshot, []);
             this.snapshot = message.snapshot; this.clearTimer();
           } else if (message.kind === 'view') {
             requireData(this.snapshot && this.pending?.kind === 'view', 'view before completion');
-            validateView(message.view, game, this.snapshot, this.pending.path, this.pending.restore);
+            validateView(message.view, activeGame, this.snapshot, this.pending.path, this.pending.restore);
             if (message.view.state.phase !== 'decision') {
               requireData(message.review && message.review.state.phase === 'decision' && message.review.path.length < message.view.path.length, 'missing preceding decision');
-              validateView(message.review, game, this.snapshot, message.view.path.slice(0,message.review.path.length));
+              validateView(message.review, activeGame, this.snapshot, message.view.path.slice(0,message.review.path.length));
+            }
+            this.pending = null;
+          } else if (activation) {
+            const pending = this.pending;
+            requireData(pending?.kind === 'activate' && this.snapshot && message.strategyKey === this.snapshot.strategyKey, 'policy activation identity');
+            if (message.kind === 'policy-activated') {
+              validateSnapshot(message.snapshot, pending.game, options, true);
+              validatePinnedSnapshot(message.snapshot, pending.snapshot);
+              validateRuntime(message.runtime);
+              requireData(message.runtime.allocatorPeakBytes <= options.memoryBudgetBytes, 'retained policy working memory');
+              validateView(message.view, pending.game, message.snapshot, pending.path, true);
+              if (message.view.state.phase !== 'decision') {
+                requireData(message.review && message.review.state.phase === 'decision' && message.review.path.length < message.view.path.length, 'missing preceding decision');
+                validateView(message.review, pending.game, message.snapshot, message.view.path.slice(0, message.review.path.length));
+              }
+              activeGame = pending.game;
+              this.key = message.snapshot.gameKey;
+              this.snapshot = message.snapshot;
+            } else {
+              requireData(typeof message.reason === 'string' && message.reason.length > 0, 'policy activation refusal');
             }
             this.pending = null;
           } else if (audit) {
@@ -75,7 +98,7 @@ export class RiverClient {
                 (!pending.expandedGameKey || message.expandedGameKey === pending.expandedGameKey), 'expanded game identity');
               requireData(Number.isSafeInteger(message.iterations) && message.iterations >= pending.iterations && message.iterations <= 10_000_000, 'expanded iteration count');
               if (message.checkpoint !== null) {
-                validateCheckpoint(message.checkpoint, game, options);
+                validateCheckpoint(message.checkpoint, activeGame, options);
                 requireData(message.checkpoint.gameKey === message.expandedGameKey && message.checkpoint.iterations === message.iterations, 'expanded checkpoint identity');
               }
               pending.expandedGameKey = message.expandedGameKey;
@@ -88,7 +111,7 @@ export class RiverClient {
                 return;
               }
               if (message.kind === 'audit') {
-                validateSnapshot(message.expandedSnapshot, game, options, true);
+                validateSnapshot(message.expandedSnapshot, activeGame, options, true);
                 validateRuntime(message.runtime);
                 requireData(Number.isSafeInteger(message.combinedEstimatedPeakBytes) &&
                   message.combinedEstimatedPeakBytes >= message.expandedSnapshot.estimatedPeakBytes &&
@@ -96,8 +119,9 @@ export class RiverClient {
                   message.runtime.allocatorPeakBytes <= options.memoryBudgetBytes, 'expanded audit working memory');
                 requireData(message.expandedSnapshot.iterations >= pending.iterations &&
                   (!pending.expandedGameKey || message.expandedSnapshot.gameKey === pending.expandedGameKey), 'expanded snapshot identity');
-                validateExpandedAudit(message.audit, game, this.snapshot, message.expandedSnapshot);
-                validateRiverTrials(message.riverTrials, game, options, this.snapshot, message.expandedSnapshot, message.audit);
+                validateExpandedAudit(message.audit, activeGame, this.snapshot, message.expandedSnapshot);
+                validateRiverTrials(message.riverTrials, activeGame, options, this.snapshot, message.expandedSnapshot, message.audit);
+                validateRetainedPolicy(message.retainedPolicy, activeGame, options, this.snapshot, message.expandedSnapshot, message.audit);
               } else {
                 requireData(typeof message.reason === 'string' && message.reason.length > 0, 'audit refusal details');
               }
@@ -121,10 +145,22 @@ export class RiverClient {
   view(path: string[], restore = false) {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
     if (this.pending?.kind === 'audit') throw new Error('The expanded-tree audit is running');
+    if (this.pending?.kind === 'activate') throw new Error('A retained policy is being activated');
     if (!validPath(path)) throw new Error('Invalid study path');
     this.pending = { kind: 'view', path: [...path], restore };
     try { this.worker.postMessage({ schemaVersion: 1, kind: 'view', jobId: this.job, strategyKey: this.snapshot.strategyKey, requestId: ++this.request, path, restore } satisfies RiverRequest); }
     catch (error) { this.fail(String(error)); }
+  }
+  activatePolicy(game: PostflopGameSpec, snapshot: RiverSnapshot, path: string[]) {
+    if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
+    if (this.pending) throw new Error('A postflop request is already running');
+    if (!validPath(path)) throw new Error('Invalid retained study path');
+    this.pending = { kind: 'activate', path: [...path], game, snapshot };
+    try {
+      this.worker.postMessage({ schemaVersion: 1, kind: 'activate-policy', jobId: this.job,
+        gameKey: this.snapshot.gameKey, strategyKey: this.snapshot.strategyKey, requestId: ++this.request,
+        targetGameKey: snapshot.gameKey, targetStrategyKey: snapshot.strategyKey, path } satisfies RiverRequest);
+    } catch (error) { this.fail(String(error)); }
   }
   audit() {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');

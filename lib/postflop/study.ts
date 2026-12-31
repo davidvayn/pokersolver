@@ -1,6 +1,6 @@
 import { cardToStr, comboKey, parseCard, parseRange } from '@/lib/cards';
 import type { ClassRow, ComboStrategy, NodeStrategy } from '@/lib/solver/strategy';
-import { buildExpandedGame, EDITOR_GRID_CAP, type ExpansionSize } from './expansion';
+import { applyExpansionBatch, buildExpandedGame, EDITOR_GRID_CAP, type ExpansionSize } from './expansion';
 import { prepareBettingMenu, type BettingMenu } from './menus';
 import type { CoreAction, CoreSize, CoreState, PostflopGameSpec, RiverView } from './types';
 
@@ -125,22 +125,35 @@ export function riverGame(draft: RiverDraft): PostflopGameSpec {
     betting: { minBet, maxRaises: draft.maxRaises.trim() === '' ? null : Number(draft.maxRaises), includeAllIn: draft.allIn,
       streets: [draft.board.length === 3 ? grid(['flopOopBet','flopIpBet','flopOopRaise','flopIpRaise']) : river(), draft.board.length <= 4 ? grid(['turnOopBet','turnIpBet','turnOopRaise','turnIpRaise']) : river(), river()] }, payoff: { kind: 'rake-free' } };
 }
-export function configuredStudyGame(draft: RiverDraft, street: StudyStreet, menu: BettingMenu, appliedExpansions: readonly ExpansionSize[] = []) {
+export function configuredStudyGame(
+  draft: RiverDraft, street: StudyStreet, menu: BettingMenu, appliedExpansions: readonly ExpansionSize[] = [],
+  expansionBatchSizes: readonly number[] = appliedExpansions.map(() => 1),
+) {
   if (draft.board.length !== streetCards[street]) {
     throw new StudyInputError('board', `Select ${streetCards[street]} ${street} board cards`);
   }
   const custom = riverGame(draft);
   const prepared = prepareBettingMenu(custom, menu);
   let game = prepared.game;
-  for (const size of appliedExpansions) {
-    const grid = game.betting.streets[game.board.length - 3];
-    const configured = (size.kind === 'bet' ? grid.bets : grid.raises)[size.actor];
-    const revised = buildExpandedGame(game, [size]);
-    if (configured.length >= EDITOR_GRID_CAP || revised.additions.length !== 1 || !revised.actions.length) {
-      throw new Error('An audited size is no longer available in the configured game');
+  let offset = 0;
+  for (const count of expansionBatchSizes) {
+    const batch = appliedExpansions.slice(offset, offset + count);
+    if (count < 1 || batch.length !== count) throw new Error('Invalid audited size batch');
+    if (count === 1) {
+      const [size] = batch;
+      const grid = game.betting.streets[game.board.length - 3];
+      const configured = (size.kind === 'bet' ? grid.bets : grid.raises)[size.actor];
+      const revised = buildExpandedGame(game, batch);
+      if (configured.length >= EDITOR_GRID_CAP || revised.additions.length !== 1 || !revised.actions.length) {
+        throw new Error('An audited size is no longer available in the configured game');
+      }
+      game = revised.game;
+    } else {
+      game = applyExpansionBatch(game, batch);
     }
-    game = revised.game;
+    offset += count;
   }
+  if (offset !== appliedExpansions.length) throw new Error('Invalid audited size batch');
   return { ...prepared, custom, game };
 }
 /** Adds configuration, not an action to the old policy. A new solve is required. */

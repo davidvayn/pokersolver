@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { testSnapshot } from '@/lib/postflop/test-support';
 import type { ExpandedAudit } from '@/lib/postflop/types';
 import { ExpandedTreeAudit } from './ExpandedTreeAudit';
 
@@ -19,11 +20,13 @@ function render(patch: Partial<AuditState> = {}) {
   const state: AuditState = {
     street: 'turn', phase: 'ready', audit: null, previousAudit: null, auditAdditions: [], riverTrials: [], replayedTrial: false,
     auditUnverified: null, auditCancelling: false, recommendation: null, recommendationOpportunity: null, recommendationReason: null,
+    referenceOffer: null, reusedOffer: false,
     options: { targetPotFraction: 0.02, memoryBudgetBytes: 536870912 },
     ...patch,
   };
   return renderToStaticMarkup(createElement(ExpandedTreeAudit, {
-    state, disabled: state.phase === 'auditing', onRun: vi.fn(), onCancel: vi.fn(), onApply: vi.fn(),
+    state, disabled: state.phase === 'auditing' || state.phase === 'activating',
+    onRun: vi.fn(), onCancel: vi.fn(), onApply: vi.fn(), onChooseReference: vi.fn(),
   }));
 }
 
@@ -34,6 +37,7 @@ describe('expanded-tree audit presentation', () => {
     expect(html).toContain('Gains from omitted sizes are unmeasured');
     expect(html).not.toContain('Expanded-tree NashConv');
     expect(html).not.toContain('Try this size and solve');
+    expect(html).not.toContain('Use verified menu');
   });
 
   it('offers its own cancel control and retains an explicit unmeasured state on refusal', () => {
@@ -87,5 +91,38 @@ describe('expanded-tree audit presentation', () => {
     expect(replay).toContain('previous menu had lower total exploitability');
     expect(replay).toContain('Test more river sizes');
     expect(replay).toContain('reproduced the tested river strategy');
+  });
+
+  it('offers the full qualified reference and preserves an exploratory single-size option', () => {
+    const recommendation = { actor: 1, kind: 'bet', basisPoints: 5000 } as const;
+    const additions = [{ actor: 0, kind: 'raise', basisPoints: 10000 } as const, recommendation];
+    const referenceOffer = { snapshot: testSnapshot(), additions };
+    const html = render({ audit, auditAdditions: additions, recommendation, referenceOffer });
+    expect(html).toContain('Adds all 2 audited turn sizes');
+    expect(html).toContain('0.800% → 0.100% of starting pot');
+    expect(html).toContain('Use verified menu');
+    expect(html).toContain('Try just this size and solve');
+    expect(render({ audit, referenceOffer, phase: 'activating' })).toMatch(/<button [^>]*disabled=""[^>]*>Use verified menu<\/button>/);
+  });
+
+  it('shows a joint river offer with its added sizes and the exact common-tree result', () => {
+    const referenceOffer = {
+      snapshot: testSnapshot(),
+      additions: [{ actor: 0, kind: 'bet', basisPoints: 5000 } as const, { actor: 1, kind: 'raise', basisPoints: 5000 } as const],
+      audit: { ...audit, expandedNashConvBb: 0.03 },
+    };
+    const html = render({ audit, street: 'river', referenceOffer, recommendationReason: 'no-improvement' });
+    expect(html).toContain('Adds 2 river sizes');
+    expect(html).toContain('OOP bets 50% of pot');
+    expect(html).toContain('IP raises 50% of pot after calling');
+    expect(html).toContain('0.800% → 0.300% of starting pot');
+    expect(html).not.toContain('Keep this menu');
+  });
+
+  it('identifies the active verified reference after adoption', () => {
+    const html = render({ audit: { ...audit, candidates: [] }, reusedOffer: true });
+    expect(html).toContain('active strategy includes every size');
+    expect(html).toContain('qualified strategy from this audit');
+    expect(html).not.toContain('Use verified menu');
   });
 });

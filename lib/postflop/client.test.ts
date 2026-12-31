@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RiverClient, type RiverUpdate } from './client';
-import { buildExpandedGame, expansionShortlist } from './expansion';
+import { applyExpansionBatch, buildExpandedGame, expansionShortlist, jointRiverShortlist } from './expansion';
 import { testExpandedAudit, testGame, testKey, testOptions, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
 import type { PostflopGameSpec, RiverResponse, RiverTrial } from './types';
 function setup(game = testGame()) {
@@ -233,6 +233,68 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     expect(f.events.at(-1)?.kind).toBe('error');
     f.client.dispose();
   });
+  it('validates a retained reference and switches the active view identity without restarting', () => {
+    const game = testGame([0, 5, 10, 23]);
+    game.potBeforeStreet = 2000;
+    game.stacks = [10_000, 10_000];
+    game.betting.maxRaises = 0;
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit();
+    const result = testExpandedAudit(game);
+    const { game: reference, additions } = buildExpandedGame(game);
+    const snapshot = result.expandedSnapshot;
+    f.send({ kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...result,
+      retainedPolicy: { additions, snapshot } });
+    expect(f.events.at(-1)?.kind).toBe('audit');
+    f.client.activatePolicy(reference, snapshot, ['check']);
+    expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'activate-policy',
+      gameKey: testKey, strategyKey: testStrategyKey, requestId: 2, path: ['check'],
+      targetGameKey: snapshot.gameKey, targetStrategyKey: snapshot.strategyKey }));
+    const view = { ...testView(reference, ['check']), gameKey: snapshot.gameKey, strategyKey: snapshot.strategyKey };
+    f.send({ kind: 'policy-activated', requestId: 2, strategyKey: testStrategyKey, snapshot, view, runtime: testRuntime });
+    expect(f.events.at(-1)?.kind).toBe('policy-activated');
+    f.client.view(['check']);
+    expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'view', strategyKey: snapshot.strategyKey, requestId: 3 }));
+    f.send({ kind: 'view', requestId: 3, gameKey: snapshot.gameKey, view });
+    expect(f.events.at(-1)?.kind).toBe('view');
+    expect(f.ports).toHaveLength(1);
+    f.client.dispose();
+  });
+  it.each([[0.02, 'audit'], [0.05, 'error']] as const)(
+    'validates a retained joint river strategy with %sbb of added gain per seat',
+    (gain, expectedKind) => {
+      const game = testGame();
+      game.potBeforeStreet = 20_000;
+      game.stacks = [60_000, 60_000];
+      game.betting.includeAllIn = true;
+      game.betting.maxRaises = 1;
+      game.betting.streets[2] = {
+        bets: [[{ kind: 'pot', basisPoints: 7500 }], [{ kind: 'pot', basisPoints: 7500 }]],
+        raises: [[], []],
+      };
+      const result = testExpandedAudit(game);
+      const [additions] = jointRiverShortlist(game, result.audit.candidates);
+      const revised = applyExpansionBatch(game, additions);
+      const snapshot = { ...testSnapshot(revised), gameKey: 'e'.repeat(64), strategyKey: 'f'.repeat(64) };
+      const { audit } = testExpandedAudit(revised, snapshot);
+      audit.expandedBestResponseValueBb = [snapshot.quality.bestResponseValueBb[0] + gain, snapshot.quality.bestResponseValueBb[1] + gain];
+      audit.addedResponseGainBb = [gain, gain];
+      audit.responseGainBb = [snapshot.quality.responseGainBb[0] + gain, snapshot.quality.responseGainBb[1] + gain];
+      audit.expandedNashConvBb = audit.responseGainBb[0] + audit.responseGainBb[1];
+      audit.expandedExploitabilityBb = audit.expandedNashConvBb / 2;
+      for (const candidate of audit.candidates) candidate.gainBb = gain;
+      const f = setup(game);
+      f.start();
+      f.complete();
+      f.client.audit();
+      f.send({ kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...result, riverTrials: [],
+        retainedPolicy: { additions, snapshot, audit } });
+      expect(f.events.at(-1)?.kind).toBe(expectedKind);
+      f.client.dispose();
+    },
+  );
   it.each([
     ['frozen strategy', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.baseStrategyKey = 'e'.repeat(64); }],
     ['expanded strategy', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.expandedStrategyKey = 'e'.repeat(64); }],

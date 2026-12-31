@@ -229,8 +229,24 @@ dimensions before allocating the response vectors. Scoped cancellation is
 cooperative between synchronous WASM calls. Releasing the temporary session
 frees allocations for reuse. The WASM memory high-water mark can remain until
 the worker exits. Declines and cancellations leave the base strategy available.
-See the [browser study](expanded-tree-2026-12-30.md) for the candidate set,
-comparison conditions, memory refusals and measurements.
+See the [initial browser study](expanded-tree-2026-12-30.md) for the candidate
+set, comparison conditions and memory refusals.
+
+An audit can retain one [verified alternative](verified-refinement-2026-12-30.md).
+For flops and turns this is the qualified reference itself when its menu
+fits the editor and improves expanded NashConv. Its in-game NashConv then
+measures the entire reference. For rivers the worker can test up to four
+joint additions after the single-size trials. Each trial is limited to
+250,000 projected action cells and 512 updates. A joint offer must qualify
+in its own game, improve against the same reference and have total expanded
+NashConv at most the smaller of the selected tolerance and 0.5% of the pot.
+Trial preflight counts the base and reference while both remain live.
+
+Activation names both source and destination game and strategy keys. It
+validates the restored line before exchanging the two sessions. The previous
+strategy stays available for immediate undo. A fresh audit releases the
+alternate, and editing the study invalidates the offer. A multi-size change
+is applied and undone as a unit.
 
 ## M3 joint turn/river extension
 
@@ -530,7 +546,7 @@ their initial intervals of 88/100/108 and 100/108/116 respectively.
 These intervals are empirical. All three schedules use the same rule for
 subsequent checks as accelerated, compact and seeded solves.
 
-Before the dense or extended option the worker tries `"wide-flop-seeded"`
+Before the runout, dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten
 million projected cells, no raises and one configured ordinary river bet
 per seat. Fixed bets below the minimum or at least the shorter stack are
@@ -541,6 +557,14 @@ checks start at 112 updates. After a miss with measured
 gap ratio `r`, estimate the next check at `t × r^(1/1.6)`, rounding extra
 updates up to a multiple of four bounded to 4–96. A miss always continues
 training.
+
+The same Standard conditions also admit 32–63 live combos on **both**
+sides at eight million projected cells. These narrower solves use the
+ordinary f64 river path and the existing equity seed. The first check is
+at 160 updates. Later checks estimate `t × sqrt(r)` with the same rounding
+and bounds. If seeding exceeds the budget, the worker retries the
+width-appropriate runout schedule. The audit planner checks its own game
+against the remaining budget at the already initialized lane count.
 
 For Standard or tighter targets (at most 0.5% of pot), a dense or extended plan with
 at least ten million projected combo-action cells gets its first exact check

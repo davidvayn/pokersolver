@@ -45,10 +45,10 @@ type PreviewReply = { game: PostflopGameSpec; options: RiverOptions } & ({ resul
 export function RiverWorkspace() {
   const [study] = useState(() => new PostflopStudy());
   const state = useSyncExternalStore(study.subscribe, study.getSnapshot, study.getSnapshot);
-  const { draft, street, menu, menuNotice, appliedExpansions, options, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
+  const { draft, street, menu, menuNotice, appliedExpansions, expansionBatchSizes, options, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
   const busy = studySolvePending(state);
-  const auditing = state.phase === 'auditing';
-  const viewPending = auditing || state.phase === 'navigating' || state.phase === 'restoring';
+  const menuPending = state.phase === 'auditing' || state.phase === 'activating';
+  const viewPending = menuPending || state.phase === 'navigating' || state.phase === 'restoring';
   const display = useMemo(() => state.display ? riverStrategy(state.display) : null, [state.display]);
   const [configOpen, setConfigOpen] = useState(true);
   const [customSize, setCustomSize] = useState('');
@@ -57,9 +57,9 @@ export function RiverWorkspace() {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const configured = useMemo(() => {
-    try { return configuredStudyGame(draft, street, menu, appliedExpansions); }
+    try { return configuredStudyGame(draft, street, menu, appliedExpansions, expansionBatchSizes); }
     catch { return null; }
-  }, [draft, street, menu, appliedExpansions]);
+  }, [draft, street, menu, appliedExpansions, expansionBatchSizes]);
   const game = configured?.game;
   const preview = previewReply && previewReply.game === game && previewReply.options === options ? previewReply : null;
   const plan = preview && 'result' in preview ? preview.result : null;
@@ -70,7 +70,7 @@ export function RiverWorkspace() {
     return reason ? { ...option, disabled: true, description: reason } : option;
   });
   useEffect(() => {
-    if (!game || !configOpen || busy || auditing || preview) return;
+    if (!game || !configOpen || busy || menuPending || preview) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -81,7 +81,7 @@ export function RiverWorkspace() {
       }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [game, options, configOpen, busy, auditing, preview]);
+  }, [game, options, configOpen, busy, menuPending, preview]);
   useEffect(() => () => study.dispose(), [study]);
   useEffect(() => { if (!snapshot) setCardEdit(null); }, [snapshot]);
   useEffect(() => {
@@ -106,6 +106,10 @@ export function RiverWorkspace() {
     setCardEdit(null);
     if (study.applyRecommendation()) statusRef.current?.focus({ preventScroll: true });
   }
+  function chooseReference() {
+    setCardEdit(null);
+    if (study.chooseReference()) statusRef.current?.focus({ preventScroll: true });
+  }
   function navigate(next: string[]) { setCardEdit(null); study.navigate(next); }
   function focusField(key = error?.field) {
     if (!key) return;
@@ -117,6 +121,10 @@ export function RiverWorkspace() {
   const colors = colorForActions(actions.map(label));
   const quality = snapshot?.quality;
   const menuLabel = BETTING_MENUS.find(item => item.value === menu)?.label;
+  const addedSizeLabel = appliedExpansions.length === 1 ? expansionSizeLabel(appliedExpansions[0]) : `${appliedExpansions.length} audited sizes`;
+  const undoLabel = state.lastExpansionCount > 1 ? 'Undo last menu change' : 'Undo last size';
+  const clientTiming = state.reusedPolicyRuntime ? 'to switch strategies and verify the line' : 'form submission to first usable result frame';
+  const workerTiming = state.reusedPolicyRuntime ? 'recorded by the worker when preparing this policy' : 'inside worker including asset initialization, preparation, training, qualification and first view';
   return <section data-solver-workspace data-river-workspace className="solver-workspace solver-study-workspace min-w-0 space-y-4 text-fg">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-lg font-semibold">Postflop study</h1><p className="text-xs text-muted">Exact cards · complete configured game through river · rake-free · browser-local</p></div>
@@ -200,20 +208,20 @@ export function RiverWorkspace() {
       </div><p className="text-xs text-muted">Your inputs and retained line are kept. Memory refusals require an explicit budget or tree adjustment; Retry never changes the requested quality or inputs.</p></div>}
     {notice && <p data-study-notice className="text-sm text-muted">{notice}</p>}
     {quality && <div className="space-y-2 rounded-lg border border-border bg-surface p-3 text-xs" data-river-quality>
-      <p className="font-semibold">Qualified for this configured {street === 'river' ? 'river' : `${street}-through-river`} game · {menuLabel}{appliedExpansions.length > 0 && ` + ${appliedExpansions.map(expansionSizeLabel).join(', ')}`} · NashConv {quality.nashConvBb.toFixed(5)}bb ({(quality.attainedPotFraction * 100).toFixed(3)}% of starting pot), target ≤{quality.requestedTargetBb.toFixed(5)}bb</p>
+      <p className="font-semibold">Qualified for this configured {street === 'river' ? 'river' : `${street}-through-river`} game · {menuLabel}{appliedExpansions.length > 0 && ` + ${addedSizeLabel}`} · NashConv {quality.nashConvBb.toFixed(5)}bb ({(quality.attainedPotFraction * 100).toFixed(3)}% of starting pot), target ≤{quality.requestedTargetBb.toFixed(5)}bb</p>
       <details><summary className="min-h-11 cursor-pointer">Quality, runtime and assumptions</summary>
         <p>Response gains OOP / IP: {quality.responseGainBb.map(v => v.toFixed(5)).join(' / ')}bb. Exploitability = NashConv / 2: {quality.exploitabilityBb.toFixed(5)}bb per configured spot, not full-game bb/hand.</p>
-        <p>{iterations.toLocaleString()} updates · {runtime?.clientElapsedMs === undefined ? 'Waiting for the first usable result frame' : `${(runtime.clientElapsedMs / 1000).toFixed(2)}s form submission to first usable result frame`}; {((runtime?.elapsedMs ?? 0) / 1000).toFixed(2)}s inside worker including asset initialization, preparation, training, qualification and first view. Projection {(snapshot!.estimatedPeakBytes / 1048576).toFixed(1)} MiB; peak allocator requests {((runtime?.allocatorPeakBytes ?? 0) / 1048576).toFixed(1)} MiB; WASM linear memory {((runtime?.wasmMemoryBytes ?? 0) / 1048576).toFixed(1)} MiB. These exclude whole-browser/JS memory; this single run is not p90 qualification.</p>
+        <p>{iterations.toLocaleString()} updates · {runtime?.clientElapsedMs === undefined ? 'Waiting for the first usable result frame' : `${(runtime.clientElapsedMs / 1000).toFixed(2)}s ${clientTiming}`} · {((runtime?.elapsedMs ?? 0) / 1000).toFixed(2)}s {workerTiming}. Projection {(snapshot!.estimatedPeakBytes / 1048576).toFixed(1)} MiB · peak allocator requests {((runtime?.allocatorPeakBytes ?? 0) / 1048576).toFixed(1)} MiB · WASM linear memory {((runtime?.wasmMemoryBytes ?? 0) / 1048576).toFixed(1)} MiB. Memory figures cover the solver allocations.</p>
         <p>EV = final stack minus supplied stack behind. Future actions follow this frozen average policy. Exact information-set responses; no neural leaves, rake or unrestricted-action guarantee. Root-weighted quality is not a pointwise bound on rare branches.</p>
-        {runtime?.phases && <p>Worker phases: assets {(runtime.phases.assetInitializationMs/1000).toFixed(2)}s · preparation {(runtime.phases.preparationMs/1000).toFixed(2)}s · training {(runtime.phases.trainingMs/1000).toFixed(2)}s · freeze/profile/best-response checks {(runtime.phases.qualificationMs/1000).toFixed(2)}s · first view {(runtime.phases.firstViewMs/1000).toFixed(2)}s. Other delivery/yield overhead is included in the total.</p>}
+        {runtime?.phases && <p>{state.reusedPolicyRuntime ? 'Original worker phases' : 'Worker phases'} · assets {(runtime.phases.assetInitializationMs/1000).toFixed(2)}s · preparation {(runtime.phases.preparationMs/1000).toFixed(2)}s · training {(runtime.phases.trainingMs/1000).toFixed(2)}s · freeze/profile/best-response checks {(runtime.phases.qualificationMs/1000).toFixed(2)}s · first view {(runtime.phases.firstViewMs/1000).toFixed(2)}s. Other delivery/yield overhead is included in the total.</p>}
         <p>{snapshot!.nodes.toLocaleString()} distinct history nodes · {snapshot!.geometryNodes.toLocaleString()} shared betting shapes · {snapshot!.boardContexts.toLocaleString()} ordered board contexts · {snapshot!.boardKernels.toLocaleString()} exact board-set kernels. Policies are not merged across histories.</p>
         <p className="break-all">Strategy {snapshot!.strategyKey} · game {snapshot!.gameKey} · {snapshot!.algorithm}</p>
       </details>
-      <ExpandedTreeAudit state={state} disabled={studyBusy(state)} onRun={() => { setCardEdit(null); study.audit(); }} onCancel={() => study.cancelAudit()} onApply={applyRecommendation} />
+      <ExpandedTreeAudit state={state} disabled={studyBusy(state)} onRun={() => { setCardEdit(null); study.audit(); }} onCancel={() => study.cancelAudit()} onApply={applyRecommendation} onChooseReference={chooseReference} />
       {appliedExpansions.length > 0 && <button type="button" className={button} disabled={studyBusy(state)} onClick={() => {
         setCardEdit(null);
         if (study.undoLastExpansion()) statusRef.current?.focus({ preventScroll: true });
-      }}>Undo last size and solve</button>}
+      }}>{undoLabel}{!state.canReuseUndo && ' and solve'}</button>}
     </div>}
     {(snapshot || path.length > 0 || unapplied.length > 0) && <section aria-label="Postflop betting line" aria-busy={viewPending || busy} className="space-y-3 border-y border-border py-3">
       <div className="flex flex-wrap items-center gap-2"><button className={button} disabled={!snapshot || viewPending || path.length === 0} onClick={() => navigate(path.slice(0, -1))}>Undo action</button><button className={button} disabled={studyBusy(state)} onClick={() => { setCardEdit(null); study.resetLine(); }}>Reset line</button>

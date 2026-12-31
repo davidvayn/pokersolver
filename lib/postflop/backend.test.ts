@@ -135,6 +135,22 @@ describe('worker training layout selection', () => {
     },
   );
 
+  it('plans both 32-hand trees with the same seeded schedule and a budgeted runout fallback', () => {
+    const hands = Array.from({ length: 32 }, (_, i) => ({ comboKey: i, weight: 1 }));
+    const medium = { ...game, board: [48, 37, 22], ranges: [hands, hands] } satisfies typeof game;
+    for (const cells of [9_549_568, 15_915_840]) {
+      for (const fits of [true, false]) {
+        const planner = (lanes: ComputeLanes, schedule?: TrainingSchedule) => ({
+          ...layout(lanes, schedule === 'wide-flop-seeded' && !fits ? 600_000_000 : 450_000_000, 32),
+          comboActionCellsUpperBound: cells,
+        });
+        const selected = chooseWorkerPlan(planner, medium, options, true, 10);
+        expect(selected.schedule).toBe(fits ? 'wide-flop-seeded' : 'wide-flop-runout');
+        expect(selected.plan.workerThreads).toBe(10);
+        expect(chooseWorkerPlan(planner, medium, options, false, 10).schedule).toBe('wide-flop-runout');
+      }
+    }
+  });
   it('retains both the seeded and runout fallback at 256 hands', () => {
     const narrow = { ...game, ranges: [game.ranges[0].slice(0, 256), game.ranges[1].slice(0, 64)] } satisfies typeof game;
     for (const [seededBytes, schedule] of [[500_000_000, 'wide-flop-seeded'], [600_000_000, 'wide-flop-extended']] as const) {

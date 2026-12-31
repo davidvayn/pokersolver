@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useBatchedFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 import type { PostflopGameSpec } from './types';
@@ -58,12 +58,21 @@ describe('interactive solve quality', () => {
     const wide = [...hands.slice(0, 128), ...ignored];
     game.ranges = [narrow, wide];
     const select = (changes: Partial<PostflopGameSpec> = {}, target = 0.005, cells = 10_000_000) =>
-      useBatchedFlopSchedule({ ...game, ...changes }, { comboActionCellsUpperBound: cells, workerThreads: 10 }, target);
+      useSeededFlopSchedule({ ...game, ...changes }, { comboActionCellsUpperBound: cells, workerThreads: 10 }, target);
 
     expect(select()).toBe(true);
     expect(select({ ranges: [wide, narrow] })).toBe(true);
     expect(select({ ranges: [[...hands.slice(0, 63), ...ignored], wide] })).toBe(false);
     expect(select({ ranges: [wide, hands.slice(0, 63)] })).toBe(false);
+    // Both ranges must qualify for the same path after zeroes and blockers.
+    const medium = [...hands.slice(0, 32), ...ignored];
+    const mediumPair: PostflopGameSpec['ranges'] = [medium, hands.slice(0, 63)];
+    expect(select({ ranges: mediumPair }, 0.005, 8_000_000)).toBe(true);
+    expect(select({ ranges: mediumPair }, 0.005, 7_999_999)).toBe(false);
+    expect(select({ ranges: [hands.slice(0, 31), medium] })).toBe(false);
+    expect(select({ ranges: [hands.slice(0, 64), medium] })).toBe(false);
+    expect(select({ ranges: mediumPair }, 0.01)).toBe(false);
+    expect(select({ ranges: mediumPair }, 0.001)).toBe(false);
     // Combo 231 is the first hand containing board card 22.
     const extended = [...hands.slice(0, 231), ...hands.slice(253),
       ...Array.from({ length: 22 }, (_, i) => ({ comboKey: 300 + i, weight: 1 }))];
@@ -80,7 +89,7 @@ describe('interactive solve quality', () => {
     expect(select({ betting: { ...game.betting, maxRaises: null } })).toBe(false);
     expect(select({ betting: { ...game.betting, includeAllIn: false } })).toBe(false);
 
-    expect(useBatchedFlopSchedule(game, { comboActionCellsUpperBound: 10_000_000, workerThreads: 0 }, 0.005)).toBe(false);
+    expect(useSeededFlopSchedule(game, { comboActionCellsUpperBound: 10_000_000, workerThreads: 0 }, 0.005)).toBe(false);
     game.betting.streets[2].bets = [[ordinary], [{kind: 'to', chips: 999}]];
     expect(select()).toBe(false);
     game.betting.streets[2].bets = [[ordinary], [{kind: 'to', chips: 100_000}]];
@@ -89,6 +98,16 @@ describe('interactive solve quality', () => {
     expect(select()).toBe(false);
     game.betting.streets[2].bets = [[ordinary, { kind: 'to', chips: 2_000 }], [ordinary]];
     expect(select()).toBe(false);
+  });
+  it('checks medium seeded flops earlier near Standard and bounds the next check after a miss', () => {
+    const checks = runoutChecks({ maximumPrivateRows: 32, comboActionCellsUpperBound: 9_549_568 },
+      0.005, 'wide-flop-seeded');
+    const next = (nashConvBb: number) => checks.next(checks.first, { nashConvBb, requestedTargetBb: 0.01 });
+    expect(checks.first).toBe(160);
+    expect(next(0.0130416)).toBe(184);
+    expect(next(0.0118108)).toBe(176);
+    expect(next(0.01001)).toBe(164);
+    expect(next(1)).toBe(256);
   });
   it('reserves the longer first interval for large dense plans at Standard or tighter', () => {
     const check = (maximumPrivateRows: number, target = 0.005, cells = 10_000_000) =>
@@ -173,7 +192,7 @@ describe('interactive solve quality', () => {
     expect(next(1)).toBe(224);
   });
   it('starts a new study at an explicitly selectable quick tolerance', () => {
-    const transport = {start() {}, view() {}, audit() {}, cancelAudit() { return false; }, cancel() {}, dispose() {}};
+    const transport = {start() {}, view() {}, audit() {}, activatePolicy() {}, cancelAudit() { return false; }, cancel() {}, dispose() {}};
     const study = new PostflopStudy(transport);
     expect(study.getSnapshot().options.targetPotFraction).toBe(DEFAULT_STUDY_TARGET);
     expect(DEFAULT_STUDY_TARGET).toBe(0.02);

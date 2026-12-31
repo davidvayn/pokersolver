@@ -12,6 +12,7 @@ export const STUDY_QUALITY_PRESETS = [
   { value: '0.0001', label: 'Fine · 0.01% of starting pot' },
 ];
 const LARGE_FLOP_CELLS = 10_000_000;
+const MEDIUM_FLOP_CELLS = 8_000_000;
 
 function liveCombos(game: PostflopGameSpec, range: PostflopGameSpec['ranges'][number], limit: number): number {
   // The base planner has already validated the keys and removed blockers and
@@ -66,12 +67,8 @@ export function runoutSchedule(width: number) {
   return null;
 }
 
-function eligibleBatchedFlop(
-  game: PostflopGameSpec,
-  comboActionCellsUpperBound: number,
-  targetPotFraction: number,
-): boolean {
-  return targetPotFraction === 0.005 && comboActionCellsUpperBound >= LARGE_FLOP_CELLS
+function eligibleSeededGame(game: PostflopGameSpec, targetPotFraction: number): boolean {
+  return targetPotFraction === 0.005
     && game.betting.maxRaises === 0 && game.betting.streets[2].bets.every(sizes => {
       if (sizes.length !== 1) return false;
       // Exclude fixed sizes that can never be distinct from the shove.
@@ -82,16 +79,18 @@ function eligibleBatchedFlop(
     && useWideFlopSchedule(game);
 }
 
-export function useBatchedFlopSchedule(
+export function useSeededFlopSchedule(
   game: PostflopGameSpec,
   plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'workerThreads'>,
   targetPotFraction: number,
 ): boolean {
-  return plan.workerThreads > 0 && eligibleBatchedFlop(game, plan.comboActionCellsUpperBound, targetPotFraction)
-    && game.ranges.every(range => {
-      const count = liveCombos(game, range, 257);
-      return count >= 64 && count <= 256;
-    });
+  if (!plan.workerThreads || plan.comboActionCellsUpperBound < MEDIUM_FLOP_CELLS ||
+    !eligibleSeededGame(game, targetPotFraction)) return false;
+  const widths = game.ranges.map(range => liveCombos(game, range, 257));
+  // Equity seeding also helps medium flops. The existing kernel uses its
+  // ordinary f64 river path here. Keep the separate SIMD eligibility intact.
+  if (widths.every(n => n >= 32 && n < 64)) return true;
+  return plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && widths.every(n => n >= 64 && n <= 256);
 }
 
 export function useCompactFlopSchedule(
@@ -100,7 +99,7 @@ export function useCompactFlopSchedule(
   targetPotFraction: number,
 ): boolean {
   return plan.maximumPrivateRows > 256 && plan.maximumPrivateRows <= 1176
-    && eligibleBatchedFlop(game, plan.comboActionCellsUpperBound, targetPotFraction)
+    && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && eligibleSeededGame(game, targetPotFraction)
     && game.ranges.every(range => liveCombos(game, range, 64) >= 64);
 }
 
@@ -125,6 +124,11 @@ export function runoutChecks(
     // Near full support the first complete two-seat audit is expensive.
     const first = plan.maximumPrivateRows <= 512 ? 100 : plan.maximumPrivateRows <= 1024 ? 108 : 116;
     return { first, next: nextBatchedCheck };
+  }
+  if (schedule === 'wide-flop-seeded' && plan.maximumPrivateRows < 64) {
+    // Narrow seeded flops were still above Standard at 160. Start there
+    // and use the observed gap to schedule the next full evaluation.
+    return { first: 160, next: nextMediumSeededCheck };
   }
   if (schedule === 'wide-flop-seeded' || schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated') {
     return { first: 112, next: nextBatchedCheck };
@@ -151,5 +155,12 @@ export function nextDenseCheck(iteration: number, quality: Pick<RiverSnapshot['q
 export function nextBatchedCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
   const ratio = quality.nashConvBb / quality.requestedTargetBb;
   const estimated = iteration * (ratio ** (1 / 1.6) - 1);
+  return iteration + Math.min(96, Math.max(4, 4 * Math.ceil(estimated / 4)));
+}
+
+// On the 32-hand base and expanded flops the measured gap near Standard
+// decayed closer to t^-2. Check earlier, retaining the same 4–96 update bounds.
+function nextMediumSeededCheck(iteration: number, quality: Pick<RiverSnapshot['quality'], 'nashConvBb' | 'requestedTargetBb'>): number {
+  const estimated = iteration * (Math.sqrt(quality.nashConvBb / quality.requestedTargetBb) - 1);
   return iteration + Math.min(96, Math.max(4, 4 * Math.ceil(estimated / 4)));
 }

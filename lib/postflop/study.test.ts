@@ -70,4 +70,17 @@ describe('river editor input preservation', () => {
     expect(after.game.betting.streets.slice(0, 2)).toEqual(before.game.betting.streets.slice(0, 2));
     expect(after.game.betting.streets[2].bets[0]).toEqual([{ kind: 'pot', basisPoints: 500 }, { kind: 'pot', basisPoints: 7500 }]);
   });
+  it('replays a verified river batch whose raise needs a bet from the same batch', () => {
+    const draft = { ...initialRiverDraft, pot: '20', oopStack: '60', ipStack: '60',
+      oopBet: '', ipBet: '', oopRaise: '', ipRaise: '', maxRaises: '1' };
+    const additions = [{ actor: 1, kind: 'raise', basisPoints: 5000 }, { actor: 0, kind: 'bet', basisPoints: 5000 }] as const;
+    const original = configuredStudyGame(draft, 'river', 'original');
+    expect(() => configuredStudyGame(draft, 'river', 'original', additions)).toThrow('no longer available');
+    const revised = configuredStudyGame(draft, 'river', 'original', additions, [2]);
+    expect(revised.custom).toEqual(original.game);
+    expect(revised.game.betting.streets[2]).toEqual({
+      bets: [[{ kind: 'pot', basisPoints: 5000 }], []],
+      raises: [[], [{ kind: 'pot', basisPoints: 5000 }]],
+    });
+  });
 });

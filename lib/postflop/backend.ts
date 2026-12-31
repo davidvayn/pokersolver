@@ -1,4 +1,4 @@
-import { runoutSchedule, useBatchedFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import { runoutSchedule, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PostflopGameSpec, RiverOptions, TrainingSchedule } from './types';
 
 /** Execution changes only: every backend solves the same exact f64 game. */
@@ -116,7 +116,7 @@ export function chooseWorkerPlan(
   const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;
   if (runout) {
     // Keep older schedules at the lane count selected for their f64 tables.
-    const schedules: TrainingSchedule[] = useBatchedFlopSchedule(game, plan, targetPotFraction)
+    const schedules: TrainingSchedule[] = useSeededFlopSchedule(game, plan, targetPotFraction)
       ? ['wide-flop-seeded', runout] : [runout];
     for (const schedule of schedules) {
       const tables = checkedPlan(plan, planner(plan.workerThreads, schedule));

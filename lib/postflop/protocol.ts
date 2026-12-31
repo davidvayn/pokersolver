@@ -1,5 +1,6 @@
-import { buildExpandedGame, expansionShortlist, MAX_EXPANSION_ACTIONS } from './expansion';
-import type { CoreAction, ExpandedAudit, PostflopGameSpec, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
+import { applyExpansionBatch, buildExpandedGame, expansionShortlist, jointRiverShortlist, MAX_EXPANSION_ACTIONS, referenceExpansionFits } from './expansion';
+import type { ExpansionSize } from './expansion';
+import type { CoreAction, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
@@ -110,6 +111,49 @@ export function validateRiverTrials(value: unknown, game: PostflopGameSpec, opti
     strategyKeys.add(trial.snapshot.strategyKey);
     const sameReference = trial.snapshot.gameKey === expanded.gameKey && buildExpandedGame(game).additions.length === 1;
     validateExpandedAudit(trial.audit, revised.game, trial.snapshot, expanded, sameReference);
+  }
+}
+
+export function validatePinnedSnapshot(snapshot: RiverSnapshot, expected: RiverSnapshot) {
+  const { quality } = snapshot;
+  requireData(snapshot.gameKey === expected.gameKey && snapshot.strategyKey === expected.strategyKey &&
+    snapshot.iterations === expected.iterations && snapshot.algorithm === expected.algorithm &&
+    quality.nashConvBb === expected.quality.nashConvBb &&
+    quality.profileValueBb.every((v, p) => v === expected.quality.profileValueBb[p]) &&
+    quality.bestResponseValueBb.every((v, p) => v === expected.quality.bestResponseValueBb[p]), 'retained snapshot identity');
+}
+
+function sameSizes(sizes: ExpansionSize[], expected: ExpansionSize[]) {
+  return sizes.length === expected.length && sizes.every((size, i) => {
+    const other = expected[i];
+    return size.actor === other.actor && size.kind === other.kind && size.basisPoints === other.basisPoints;
+  });
+}
+
+export function validateRetainedPolicy(value: unknown, game: PostflopGameSpec, options: RiverOptions, base: RiverSnapshot, expanded: RiverSnapshot, audit: ExpandedAudit): asserts value is RetainedPolicy | undefined {
+  if (value === undefined) return;
+  requireData(object(value), 'missing retained policy');
+  const retained = value as RetainedPolicy;
+  requireData(Array.isArray(retained.additions) && retained.additions.length > 0 &&
+    retained.additions.length <= MAX_EXPANSION_ACTIONS &&
+    retained.additions.every(size => object(size)), 'retained policy sizes');
+  if (retained.audit === undefined) {
+    const reference = buildExpandedGame(game);
+    requireData(game.board.length < 5 && sameSizes(retained.additions, reference.additions) &&
+      referenceExpansionFits(game, retained.additions), 'retained reference sizes');
+    validateSnapshot(retained.snapshot, reference.game, options, true);
+    validatePinnedSnapshot(retained.snapshot, expanded);
+    requireData(retained.snapshot.quality.nashConvBb < audit.expandedNashConvBb, 'retained reference improvement');
+  } else {
+    requireData(game.board.length === 5 &&
+      jointRiverShortlist(game, audit.candidates).some(sizes => sameSizes(retained.additions, sizes)), 'retained river sizes');
+    const revised = applyExpansionBatch(game, retained.additions);
+    validateSnapshot(retained.snapshot, revised, options, true);
+    requireData(retained.snapshot.gameKey !== base.gameKey && retained.snapshot.strategyKey !== base.strategyKey, 'retained river identity');
+    validateExpandedAudit(retained.audit, revised, retained.snapshot, expanded);
+    requireData(retained.audit.expandedNashConvBb < audit.expandedNashConvBb &&
+      retained.audit.expandedNashConvBb <= Math.min(retained.snapshot.quality.requestedTargetBb, 0.005 * audit.startingPotBb),
+      'retained river comparison');
   }
 }
 
