@@ -216,6 +216,7 @@ pub struct RiverSolve {
     regrets: Vec<f64>,
     average: Vec<f64>,
     iterations: u32,
+    training_finished: bool,
     estimate: u64,
     snapshot: Option<Snapshot>,
     profile_action_values: Vec<scratch::ProfileActionValues>,
@@ -429,6 +430,7 @@ impl RiverSolve {
             regrets,
             average: array()?,
             iterations: 0,
+            training_finished: false,
             estimate,
             snapshot: None,
             profile_action_values: Vec::new(),
@@ -514,9 +516,34 @@ impl RiverSolve {
         self.averages().policy(id, node, &mut policy);
         policy
     }
+    /// Release training-only allocations after the current policy qualifies.
+    /// The session keeps its frozen strategy and can still check and serve it.
+    pub fn finish_training(&mut self) -> Result<(), CoreError> {
+        if self.training_finished {
+            return Ok(());
+        }
+        self.qualified_snapshot()?;
+        self.regrets = Vec::new();
+        self.training_runouts = None;
+        if let Some(packed) = &mut self.packed {
+            packed.finish_training();
+        }
+        for worker in &mut self.parallel_scratch {
+            worker.frames = Vec::new();
+            worker.own = Vec::new();
+        }
+        self.training_finished = true;
+        Ok(())
+    }
     /// Bounded batch; the adapter yields between batches. Worker termination can
     /// also interrupt construction/evaluation without waiting for this method.
     pub fn step(&mut self, count: u32) -> Result<(), CoreError> {
+        if self.training_finished {
+            return Err(invalid(
+                "training-finished",
+                "the session has released its training state",
+            ));
+        }
         if count == 0
             || count > 64
             || self
@@ -1195,6 +1222,114 @@ fn discount(regrets: &mut [f64], average: &mut [f64], factors: Discount) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cannot_finish_training_without_a_qualified_snapshot() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut spec: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        spec.stacks = [1_000, 1_000];
+        let mut solve = RiverSolve::new(spec, SolveOptions::default()).unwrap();
+        assert_eq!(solve.finish_training().unwrap_err().code, "unfinished");
+        solve.step(1).unwrap();
+        assert!(!solve.check().unwrap().quality.qualified);
+        assert_eq!(solve.finish_training().unwrap_err().code, "unfinished");
+        assert!(solve.regrets.capacity() > 0);
+        solve.step(1).unwrap();
+    }
+
+    #[test]
+    fn finished_dense_and_packed_sessions_still_serve_exact_frozen_policies() {
+        let verify = || {
+            let data: serde_json::Value =
+                serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json"))
+                    .unwrap();
+            let mut spec: GameSpec =
+                serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+            spec.board.truncate(3);
+            spec.acted = [true, true];
+            spec.last_full_raise = 45_000;
+            spec.street_bets = [0, 45_000];
+            spec.stacks[1] = 0;
+            spec.ranges = std::array::from_fn(|p| {
+                let start = 24 + 8 * p as u8;
+                (start..start + 8)
+                    .map(|card| crate::game::ComboWeight {
+                        combo_key: crate::cards::Combo::new(card, 40 + p as u8).key() as u16,
+                        weight: f64::from(card - start + 1),
+                    })
+                    .collect()
+            });
+            for schedule in [
+                TrainingSchedule::WideFlopSeeded,
+                TrainingSchedule::WideFlopAdaptive,
+            ] {
+                let mut solve = RiverSolve::with_schedule(
+                    spec.clone(),
+                    SolveOptions {
+                        target_pot_fraction: 0.02,
+                        ..SolveOptions::default()
+                    },
+                    schedule,
+                )
+                .unwrap();
+                assert!(solve.training_runouts.is_some());
+                let snapshot = (0..8)
+                    .find_map(|_| {
+                        solve.step(16).unwrap();
+                        let snapshot = solve.check().unwrap();
+                        snapshot.quality.qualified.then_some(snapshot)
+                    })
+                    .expect("short all-in fixture must qualify");
+                let key = &snapshot.strategy_key;
+                let call = &solve.nodes[solve.nodes[0].children[1]];
+                let turn = &solve.nodes[call.children[0]];
+                let path = vec![
+                    "call".to_owned(),
+                    format!("card:{}", call.cards[0]),
+                    format!("card:{}", turn.cards[0]),
+                ];
+                let snapshot = serde_json::to_value(&snapshot).unwrap();
+                let root = serde_json::to_value(solve.view(key, &[]).unwrap()).unwrap();
+                let leaf = serde_json::to_value(solve.view(key, &path).unwrap()).unwrap();
+                let policy = solve.policy_dump().unwrap();
+
+                solve.finish_training().unwrap();
+                solve.finish_training().unwrap();
+                assert_eq!(solve.regrets.capacity(), 0);
+                assert!(solve.training_runouts.is_none());
+                for lane in &solve.parallel_scratch {
+                    assert_eq!(lane.frames.capacity(), 0);
+                    assert_eq!(lane.own.capacity(), 0);
+                    assert!(!lane.evaluation.is_empty());
+                }
+                assert_eq!(solve.step(1).unwrap_err().code, "training-finished");
+                assert_eq!(
+                    serde_json::to_value(solve.check().unwrap()).unwrap(),
+                    snapshot
+                );
+                assert_eq!(
+                    serde_json::to_value(solve.view(key, &[]).unwrap()).unwrap(),
+                    root
+                );
+                assert_eq!(
+                    serde_json::to_value(solve.view(key, &path).unwrap()).unwrap(),
+                    leaf
+                );
+                assert_eq!(solve.policy_dump().unwrap(), policy);
+            }
+        };
+        #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(3)
+            .build()
+            .unwrap()
+            .install(verify);
+        #[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+        verify();
+    }
+
     #[cfg(feature = "wasm")]
     #[test]
     fn checkpoint_reports_exact_quality_and_only_freezes_qualified_strategies() {

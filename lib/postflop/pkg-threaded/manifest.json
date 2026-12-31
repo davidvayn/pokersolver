@@ -47,7 +47,7 @@
     },
     {
       "path": "postflop-core/src/lib.rs",
-      "sha256": "554d6df5219ce4f82b3bdf539d0ab267ed61ab8b330008922f173141cf9029b0"
+      "sha256": "44ab6a339d04be64cb838f8f42425a34780f6bbaa18df9b5175ece94fe4612d1"
     },
     {
       "path": "postflop-core/src/memory.rs",
@@ -95,11 +95,11 @@
     },
     {
       "path": "postflop-core/src/river/kernel/indexed/batch.rs",
-      "sha256": "d7d148904967dabb03a78bdf8d5ab7e82133ff6d003fe7b50da9f048d994758e"
+      "sha256": "f491822cb6ae69360ba722dd80cbc7f9ae49d74a560b193c50db8bde2344fd9b"
     },
     {
       "path": "postflop-core/src/river/kernel/indexed/batch/streamed.rs",
-      "sha256": "d514545ce0d374fb34a001c3addcb2b9216f52e15ba1312a7ca5acfbb1f0e056"
+      "sha256": "a3699a8e350819a41d85501667093650e28b92f475a4483159333a4023a17b4a"
     },
     {
       "path": "postflop-core/src/river/layout.rs",
@@ -107,7 +107,7 @@
     },
     {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "93ddc5759d4f4c6168f99146a6b06ecdc2d6b4646b5e81c42058c43dab660ec3"
+      "sha256": "feeb9dbf4e17c70bbfeee0a2ad88ac49a989f2198b0e9657d03cff19fc65c530"
     },
     {
       "path": "postflop-core/src/river/parallel_eval.rs",
@@ -139,11 +139,11 @@
     },
     {
       "path": "postflop-core/src/river/training/flop_frontier.rs",
-      "sha256": "3a4e80668f94dfbf07b77ab1cff94fb6a32097b63763530c77da23f62b8aeace"
+      "sha256": "ee9eb284e4b07d1ecf07119b7a96f290a2f2d62c0e0f7308006928236cedbca5"
     },
     {
       "path": "postflop-core/src/river/training/packed.rs",
-      "sha256": "db355615ce8fde2a1b258d72b2d0debf2b959ea3d2bc7c141a91677cb77c1c18"
+      "sha256": "a4f4cc2e7f80ec5edc6d1b45777b6e636c8be6f2e0d47be2a8ba9627fa971253"
     },
     {
       "path": "postflop-core/src/river/training/packed/direct.rs",
@@ -189,19 +189,19 @@
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.d.ts",
-      "sha256": "b9ff533f0fb81e5f693cdb18305c4013edfe32f1c0c15c1b6d81adf8afdb39a8"
+      "sha256": "03f50a4958a6a6cd2a888c2174f0890fac90e0f22441200a3639d0022ed08031"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.js",
-      "sha256": "993b842bc5886867c6379de70d73d69e2bb3ae9424cb0277f9bb72c2bc2a8c5c"
+      "sha256": "6e3c8d8fb82db50bfad3023ddc7902c440b5cb792db3189c766a5d92d33fcb57"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm",
-      "sha256": "c5c9d6fda78eb00ba1990f7c02095949bb330d25df6f3673684ec4b6c25ba78b"
+      "sha256": "e73347dd1502138dfd999fae4be2cf0457c42b4d12c7203e0d7925bd0e848dd3"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm.d.ts",
-      "sha256": "b98d04c1f9c1734a908c4d67a0bfc9a3f3a91a5dddc893dcbbc47cd5b205a388"
+      "sha256": "a5fc1da6d0d1a3e9741b60213666c058d588e227b94cfb751febaeacfc737d9e"
     },
     {
       "path": "lib/postflop/pkg-threaded/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js",

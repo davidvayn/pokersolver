@@ -32,6 +32,32 @@ struct Staging {
     average: Vec<f64>,
 }
 
+#[cfg(test)]
+#[test]
+fn finish_training_releases_staging_and_regrets_but_retains_the_average() {
+    let mut tables = PackedTables {
+        regrets: vec![-2, 3],
+        average: vec![11, 12],
+        scales: vec![[3.0, 4.0]],
+        staging: vec![Staging {
+            regrets: vec![0.0; 4],
+            average: vec![0.0; 4],
+        }],
+        accelerated: true,
+        adaptive: true,
+        #[cfg(feature = "parallel")]
+        priority: Some(priority::Order::default()),
+    };
+    tables.finish_training();
+
+    assert_eq!(tables.regrets.capacity(), 0);
+    assert_eq!(tables.staging.capacity(), 0);
+    #[cfg(feature = "parallel")]
+    assert!(tables.priority.is_none());
+    assert_eq!(tables.average, [11, 12]);
+    assert_eq!(tables.scales, [[3.0, 4.0]]);
+}
+
 fn zeros<T: Copy + Default>(length: usize) -> Result<Vec<T>, CoreError> {
     let mut v = Vec::new();
     v.try_reserve_exact(length)
@@ -91,6 +117,15 @@ impl PackedTables {
                 })
                 .collect::<Result<_, CoreError>>()?,
         })
+    }
+
+    pub(in crate::river) fn finish_training(&mut self) {
+        self.regrets = Vec::new();
+        self.staging = Vec::new();
+        #[cfg(feature = "parallel")]
+        {
+            self.priority = None;
+        }
     }
 
     pub(in crate::river) fn train(

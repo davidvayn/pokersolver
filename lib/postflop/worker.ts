@@ -79,6 +79,7 @@ interface PendingAudit {
   riverScreening?: RiverScreening;
   iterations: number;
   started: number;
+  phases: NonNullable<RiverRuntime['auditPhases']>;
   lastProgress: number;
 }
 let pendingAudit: PendingAudit | null = null;
@@ -107,6 +108,9 @@ function advance() {
     let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
+      // Navigation, exact responses and undo use the frozen averages. Give
+      // the training tables back before sizing any subsequent audit.
+      session!.finish_training();
       baseSnapshot = snapshot;
       strategyKey = snapshot.strategyKey;
       views = new FrozenViews(gameKey!, strategyKey, (key,path) => session!.view(key,path), viewQuota);
@@ -209,7 +213,8 @@ function startAudit(identity: AuditIdentity) {
     const checks = schedule && schedule !== 'wide-flop' ? runoutChecks(plan, baseOptions!.targetPotFraction, schedule) : null;
     engine.postflop_reset_allocation_peak();
     const expanded = new engine.RiverSession(encoded);
-    pendingAudit = { identity, expanded, game, additions, plan, schedule, checks, combinedEstimatedPeakBytes,
+    const phases = { preparationMs: performance.now() - auditStarted, trainingMs: 0, qualificationMs: 0, comparisonMs: 0 };
+    pendingAudit = { identity, expanded, game, additions, plan, schedule, checks, combinedEstimatedPeakBytes, phases,
       nextCheck: checks?.first ?? null, iterations: 0, started: auditStarted, lastProgress: auditStarted };
     if (expanded.game_key() !== plan.gameKey) throw new Error('Solver backend changed the planned expanded game');
     sendAuditProgress(pendingAudit, null);
@@ -331,7 +336,10 @@ function advanceRiverScreening(
 function finishAudit(
   active: PendingAudit, expandedSnapshot: RiverSnapshot, audit: ExpandedAudit, riverTrials?: RiverTrial[], promotion?: PendingPromotion,
 ) {
+  // River screening also trains independent candidates. Only report this
+  // breakdown for the single-reference workflow.
   const auditedRuntime = runtime(active.started);
+  if (!active.riverScreening) auditedRuntime.auditPhases = active.phases;
   if (auditedRuntime.allocatorPeakBytes + viewQuota > baseOptions!.memoryBudgetBytes) {
     throw new Error('memory-budget: measured combined allocation exceeded the explicit budget');
   }
@@ -360,7 +368,9 @@ function advanceAudit(requestId: number) {
         }
         return;
       }
+      const start = performance.now();
       const audit: unknown = JSON.parse(session!.audit_expanded(active.expanded));
+      active.phases.comparisonMs = performance.now() - start;
       validateExpandedAudit(audit, baseGame!, baseSnapshot!, expandedSnapshot);
       if (baseGame!.board.length === 5 && computeThreads === 1) {
         const shortlist = expansionShortlist(baseGame!, audit.candidates);
@@ -376,12 +386,16 @@ function advanceAudit(requestId: number) {
       finishAudit(active, expandedSnapshot, audit, river ? [] : undefined, promotion);
       return;
     }
+    const start = performance.now();
     active.expanded.step(1);
+    const trained = performance.now();
+    active.phases.trainingMs += trained - start;
     active.iterations++;
     const checking = active.nextCheck === null
       ? shouldCheckPolicy(active.iterations, active.plan.comboActionCellsUpperBound >= 5_000_000, active.schedule !== undefined)
       : active.iterations === active.nextCheck;
     const checkpoint: RiverCheckpoint | RiverSnapshot | null = checking ? JSON.parse(active.expanded.checkpoint()) : null;
+    if (checking) active.phases.qualificationMs += performance.now() - trained;
     if (checkpoint && (checkpoint.gameKey !== active.plan.gameKey || checkpoint.iterations !== active.iterations)) {
       throw new Error('Expanded checkpoint identity changed');
     }
@@ -391,6 +405,7 @@ function advanceAudit(requestId: number) {
         throw new Error('Expanded solving layout differs from its preflight');
       }
       // Let cancellation run between qualification and the synchronous comparison.
+      active.expanded.finish_training();
       active.expandedSnapshot = checkpoint;
       auditChannel.port2.postMessage(requestId);
       return;

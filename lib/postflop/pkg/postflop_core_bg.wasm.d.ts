@@ -10,6 +10,7 @@ export const riversession_audit_expanded: (a: number, b: number) => [number, num
 export const riversession_audit_scratch_bytes: (a: number) => number;
 export const riversession_check: (a: number) => [number, number, number, number];
 export const riversession_checkpoint: (a: number) => [number, number, number, number];
+export const riversession_finish_training: (a: number) => [number, number];
 export const riversession_game_key: (a: number) => [number, number];
 export const riversession_new: (a: number, b: number) => [number, number, number];
 export const riversession_step: (a: number, b: number) => [number, number];

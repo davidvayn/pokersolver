@@ -79,6 +79,9 @@ impl RiverSession {
     pub fn step(&mut self, count: u32) -> Result<(), JsValue> {
         self.inner.step(count).map_err(js_error)
     }
+    pub fn finish_training(&mut self) -> Result<(), JsValue> {
+        self.inner.finish_training().map_err(js_error)
+    }
     pub fn check(&mut self) -> Result<String, JsValue> {
         serde_json::to_string(&self.inner.check().map_err(js_error)?)
             .map_err(|e| JsValue::from_str(&e.to_string()))

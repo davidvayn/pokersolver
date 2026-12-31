@@ -19,6 +19,7 @@ export class RiverSession {
      * it can serve the policy. The public check() still hashes every result.
      */
     checkpoint(): string;
+    finish_training(): void;
     game_key(): string;
     constructor(json: string);
     step(count: number): void;
@@ -50,6 +51,7 @@ export interface InitOutput {
     readonly riversession_audit_scratch_bytes: (a: number) => number;
     readonly riversession_check: (a: number) => [number, number, number, number];
     readonly riversession_checkpoint: (a: number) => [number, number, number, number];
+    readonly riversession_finish_training: (a: number) => [number, number];
     readonly riversession_game_key: (a: number) => [number, number];
     readonly riversession_new: (a: number, b: number) => [number, number, number];
     readonly riversession_step: (a: number, b: number) => [number, number];

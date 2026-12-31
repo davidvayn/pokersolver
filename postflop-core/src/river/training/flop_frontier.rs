@@ -2,12 +2,13 @@
 //! updating any of their ancestors. Every chance node still reduces in its
 //! original card order.
 use super::{mask_reach, scratch, ActionReaches, Phase, RiverSolve, Training};
+use crate::river::layout::SUCCESSOR_CAPTURE_BYTES;
 
-// One ordinary bet per seat plus the check-through. Wider trees keep
-// using the original per-chance queue.
-const MAX_HISTORIES: usize = 3;
+// Two ordinary bets per seat plus the check-through.
+const MAX_HISTORIES: usize = 5;
 const TURNS: usize = 49;
 const MAX_WIDTH: usize = crate::river::kernel::MAX_BATCH_HANDS;
+const CONTAINER_ALLOWANCE: usize = 4096;
 
 pub(super) struct FlopBranch {
     pub(super) id: usize,
@@ -28,15 +29,14 @@ struct TurnJob<'a> {
 
 // step() drops the captured view rows before training. Bound the short-lived
 // job vectors by that same reservation, including both reach copies, all turn
-// results, descriptors and 4 KiB of container and allocator overhead.
-const _: () = assert!(
-    MAX_HISTORIES
-        * (size_of::<FlopBranch>()
-            + TURNS * size_of::<TurnJob>()
-            + (TURNS + 2) * MAX_WIDTH * size_of::<f64>())
-        + 4096
-        <= crate::river::layout::SUCCESSOR_CAPTURE_BYTES
-);
+// results and descriptors. A wider private range leaves room for fewer lines.
+const fn bytes_per_history(width: usize) -> usize {
+    size_of::<FlopBranch>() + TURNS * size_of::<TurnJob>() + (TURNS + 2) * width * size_of::<f64>()
+}
+
+const HISTORY_BUDGET: usize = SUCCESSOR_CAPTURE_BYTES - CONTAINER_ALLOWANCE;
+const _: () = assert!(3 * bytes_per_history(MAX_WIDTH) <= HISTORY_BUDGET);
+const _: () = assert!(MAX_HISTORIES * bytes_per_history(128) <= HISTORY_BUDGET);
 
 impl Training<'_> {
     pub(super) fn train_flop_frontier(
@@ -48,13 +48,17 @@ impl Training<'_> {
         scratch: &mut [scratch::Frame],
         workers: &mut [scratch::ParallelFrame],
     ) -> bool {
-        if own.len().max(opponent.len()) > MAX_WIDTH {
+        let width = own.len().max(opponent.len());
+        if width > MAX_WIDTH {
             return false;
         }
         // Until collection succeeds, only scratch is touched. A fallback
         // therefore starts from the original rows and never trains twice.
-        let mut branches = Vec::with_capacity(MAX_HISTORIES);
-        if !self.collect_flop(0, p, own, opponent, scratch, &mut branches) || branches.len() < 2 {
+        let history_limit = MAX_HISTORIES.min(HISTORY_BUDGET / bytes_per_history(width));
+        let mut branches = Vec::with_capacity(history_limit);
+        if !self.collect_flop(0, p, own, opponent, scratch, &mut branches, history_limit)
+            || branches.len() < 2
+        {
             return false;
         }
         let histories = branches.len();
@@ -173,13 +177,14 @@ impl Training<'_> {
         opponent: &[f64],
         scratch: &mut [scratch::Frame],
         branches: &mut Vec<FlopBranch>,
+        history_limit: usize,
     ) -> bool {
         if own.iter().all(|w| *w == 0.0) && opponent.iter().all(|w| *w == 0.0) {
             return true;
         }
         let n = &self.nodes[id];
         if n.state.phase == Phase::Chance && n.offset != n.end_offset {
-            if branches.len() == MAX_HISTORIES
+            if branches.len() == history_limit
                 || n.state.board.len() != 3
                 || n.children.len() != TURNS
             {
@@ -218,10 +223,72 @@ impl Training<'_> {
             } else {
                 (own, reach)
             };
-            if !self.collect_flop(child, p, own, opponent, tail, branches) {
+            if !self.collect_flop(child, p, own, opponent, tail, branches, history_limit) {
                 return false;
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        river::{SolveOptions, TrainingSchedule},
+        rules::Size,
+        GameSpec,
+    };
+
+    #[test]
+    fn five_flop_histories_keep_the_serial_policy_and_values() {
+        let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../data/postflop/dcfr-wide-2026-12-19.json"
+        ))
+        .unwrap();
+        let mut game: GameSpec =
+            serde_json::from_value(fixtures["fixtures"]["64"].clone()).unwrap();
+        for sizes in &mut game.betting.streets[0].bets {
+            sizes.push(Size::Pot {
+                basis_points: 15_000,
+            });
+        }
+        // Keep the five histories and full chance support, with fewer later
+        // decisions so that comparing both lanes needs less work and memory.
+        game.betting.include_all_in = false;
+        for street in &mut game.betting.streets[1..] {
+            street.bets = [Vec::new(), Vec::new()];
+        }
+        let snapshot = |threads| {
+            rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .unwrap()
+                .install(|| {
+                    let mut solve = RiverSolve::with_schedule(
+                        game.clone(),
+                        SolveOptions::default(),
+                        TrainingSchedule::WideFlopSeeded,
+                    )
+                    .unwrap();
+                    let chances: Vec<_> = solve
+                        .nodes
+                        .iter()
+                        .filter(|n| n.state.board.len() == 3 && n.state.phase == Phase::Chance)
+                        .collect();
+                    assert_eq!(chances.len(), MAX_HISTORIES);
+                    assert!(chances
+                        .iter()
+                        .all(|n| { n.offset != n.end_offset && n.cards.len() == TURNS }));
+                    solve.step(4).unwrap();
+                    let mut snapshot = serde_json::to_value(solve.check().unwrap()).unwrap();
+                    snapshot
+                        .as_object_mut()
+                        .unwrap()
+                        .remove("estimatedPeakBytes");
+                    snapshot
+                })
+        };
+        assert_eq!(snapshot(1), snapshot(3));
     }
 }

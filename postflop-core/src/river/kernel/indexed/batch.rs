@@ -15,9 +15,26 @@ mod vector {
         f32x4 as pack, f32x4_add as add, f32x4_le as le, f32x4_max as max, f32x4_mul as mul,
         f32x4_splat as splat, f32x4_sub as sub, v128 as Four,
     };
-    use core::arch::wasm32::{f32x4_extract_lane, i32x4_bitmask};
+    use core::arch::wasm32::{
+        f32x4_demote_f64x2_zero, f32x4_extract_lane, i32x4_bitmask, i32x4_shuffle, i64x2_shuffle,
+        v128_load,
+    };
 
     pub(super) const ZERO: Four = pack(0.0, 0.0, 0.0, 0.0);
+
+    #[inline(always)]
+    pub(super) fn load_pair(values: &[f64; 2]) -> Four {
+        // SAFETY: Both f64s are readable and WASM supports unaligned loads.
+        unsafe { v128_load(values.as_ptr().cast()) }
+    }
+
+    #[inline(always)]
+    pub(super) fn pack_reach_pair(reaches: [Four; 4]) -> [Four; 2] {
+        let [a, b, c, d] = reaches.map(|v| f32x4_demote_f64x2_zero(v));
+        let ab = i32x4_shuffle::<0, 4, 1, 5>(a, b);
+        let cd = i32x4_shuffle::<0, 4, 1, 5>(c, d);
+        [i64x2_shuffle::<0, 2>(ab, cd), i64x2_shuffle::<1, 3>(ab, cd)]
+    }
 
     #[inline(always)]
     pub(super) fn unpack(v: Four) -> [f32; 4] {
@@ -137,9 +154,20 @@ impl Indexed {
                     .iter()
                     .zip(&hands.valid[1 - batch.player])
                     .all(|(&w, &valid)| valid || w == 0.0)));
-        for slice in batch.values.iter_mut().chain(&mut batch.response_mass) {
-            slice.fill(0.0);
-        }
+        let [first_call, second_call, first_wager, second_wager] = &mut batch.values;
+        let [first_mass, second_mass] = &mut batch.response_mass;
+        clear_blocked(
+            hands,
+            1 - batch.player,
+            [
+                first_call,
+                second_call,
+                first_wager,
+                second_wager,
+                first_mass,
+                second_mass,
+            ],
+        );
         let check = batch.check_reach;
         // The chance parent already zeroed board-blocked hands. The f64
         // direct-value and mass thresholds therefore use the same total.
@@ -162,16 +190,23 @@ impl Indexed {
                 batch.check_mass,
             );
             None
-        } else {
-            batch.check_value.fill(0.0);
-            batch.check_mass.fill(0.0);
-            (check_total != 0.0).then_some(Check {
+        } else if check_total != 0.0 {
+            clear_blocked(
+                hands,
+                1 - batch.player,
+                [&mut *batch.check_value, &mut *batch.check_mass],
+            );
+            Some(Check {
                 total: check_total,
                 small: check_total * 1e-4,
                 loss,
                 win: win - loss,
                 tie: tied - loss,
             })
+        } else {
+            batch.check_value.fill(0.0);
+            batch.check_mass.fill(0.0);
+            None
         };
         if let IndexPlan::Full(full) = &self.plan {
             FULL_SCRATCH.with_borrow_mut(|scratch| {
@@ -212,6 +247,67 @@ impl Indexed {
     }
 }
 
+fn clear_blocked<const N: usize>(hands: &Hands, opposing: usize, mut outputs: [&mut [f64]; N]) {
+    let width = hands.combos[1 - opposing].len();
+    if let Some(index) = hands.indexed[opposing]
+        .as_ref()
+        .filter(|_| outputs.iter().all(|output| output.len() == width))
+    {
+        // The opposite direction records our board-blocked rows. Both
+        // sweeps overwrite all other rows, including inactive wager lanes.
+        for (word, &blocked) in index.blocked().iter().take(width.div_ceil(64)).enumerate() {
+            let mut blocked = blocked;
+            while blocked != 0 {
+                let i = 64 * word + blocked.trailing_zeros() as usize;
+                for out in &mut outputs {
+                    out[i] = 0.0;
+                }
+                blocked &= blocked - 1;
+            }
+        }
+    } else {
+        for out in outputs {
+            out.fill(0.0);
+        }
+    }
+}
+
+fn pack_reaches([a, b, c, d]: [&[f64]; 4], slots: &mut [Four]) -> Four {
+    let mut total = ZERO;
+    #[cfg(all(target_arch = "wasm32", target_feature = "simd128"))]
+    let done = {
+        let pairs = slots.as_chunks_mut::<2>().0;
+        let count = pairs.len();
+        for ((((cells, a), b), c), d) in pairs
+            .iter_mut()
+            .zip(a.as_chunks::<2>().0)
+            .zip(b.as_chunks::<2>().0)
+            .zip(c.as_chunks::<2>().0)
+            .zip(d.as_chunks::<2>().0)
+        {
+            *cells = vector::pack_reach_pair([a, b, c, d].map(vector::load_pair));
+            // Keep each lane's original canonical sum order.
+            total = add(total, cells[0]);
+            total = add(total, cells[1]);
+        }
+        count * 2
+    };
+    #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+    let done = 0;
+    for ((((cell, &a), &b), &c), &d) in slots[done..]
+        .iter_mut()
+        .zip(&a[done..])
+        .zip(&b[done..])
+        .zip(&c[done..])
+        .zip(&d[done..])
+    {
+        let next = pack(a as f32, b as f32, c as f32, d as f32);
+        *cell = next;
+        total = add(total, next);
+    }
+    total
+}
+
 impl<I: Slot, H: Slot> Plan<I, H> {
     fn batch<const S: usize, const P: usize, const W: usize>(
         &self,
@@ -224,20 +320,11 @@ impl<I: Slot, H: Slot> Plan<I, H> {
         let q = 1 - args.player;
         let width = hands.combos[q].len();
         let start = width + 1;
-        let [a, b, c, d] = args.reaches.map(|r| &r[..width]);
-        let mut total = ZERO;
-        for ((((cell, &a), &b), &c), &d) in scratch.slots[1..=width]
-            .iter_mut()
-            .zip(a)
-            .zip(b)
-            .zip(c)
-            .zip(d)
-        {
-            // The chance parent has already masked all five reaches.
-            let next = pack(a as f32, b as f32, c as f32, d as f32);
-            *cell = next;
-            total = add(total, next);
-        }
+        // The chance parent has already masked all five reaches.
+        let total = pack_reaches(
+            args.reaches.map(|r| &r[..width]),
+            &mut scratch.slots[1..start],
+        );
         let mut active = 0b1111;
         for (lane, sum) in unpack(total).into_iter().enumerate() {
             if sum == 0.0 && args.reaches[lane].iter().all(|&w| w == 0.0) {
@@ -602,6 +689,8 @@ mod tests {
 
     #[test]
     fn five_terminal_reaches_match_values_and_compatible_masses() {
+        assert_five_terminal_reaches(64, 64, false);
+        assert_five_terminal_reaches(65, 127, false);
         assert_five_terminal_reaches(128, 97, false);
         assert_five_terminal_reaches(256, 255, false);
     }

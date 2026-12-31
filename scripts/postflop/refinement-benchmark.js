@@ -1,8 +1,9 @@
 // Evaluate expansion-browser-source.mjs output and then this script in the
 // same foreground /solver tab. Pass this build's emitted app worker URL.
 (() => {
-  const fixtureIds = ['flop-100bb-32', 'river-broad'];
-  const options = { targetPotFraction: 0.005, memoryBudgetBytes: 2_000_000_000 };
+  const defaultFixtureIds = ['flop-100bb-32', 'river-broad'];
+  const fixtureIds = [...defaultFixtureIds, 'flop-100bb-64', 'flop-100bb-128'];
+  const defaultMemoryBudgetBytes = 2_000_000_000;
 
   function exchange(worker, request, limitMs, pending, started = performance.now()) {
     return new Promise(resolve => {
@@ -52,7 +53,7 @@
       memoryBytes(runtime.allocatorPeakBytes) && memoryBytes(runtime.wasmMemoryBytes);
   }
 
-  function qualifies(snapshot, game) {
+  function qualifies(snapshot, game, options) {
     const key = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
     const pot = (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1]) / game.unitsPerBb;
     const quality = snapshot?.quality;
@@ -122,7 +123,7 @@
       Number.isFinite(audit.expandedNashConvBb) && audit.expandedNashConvBb >= 0;
   }
 
-  async function measure({ fixture, workerUrl, limitMs, row, setPending }) {
+  async function measure({ fixture, workerUrl, limitMs, options, row, setPending }) {
     const { game } = fixture;
     const started = performance.now();
     const worker = new Worker(workerUrl);
@@ -136,7 +137,7 @@
       if (solved.status !== 'delivered') return solved.status;
       const { snapshot: base, view: baseView, runtime: baseRuntime } = solved.reply;
       Object.assign(row.baseline, { snapshot: base, runtime: baseRuntime });
-      if (solved.reply.kind !== 'complete' || !qualifies(base, game) || solved.reply.gameKey !== base.gameKey ||
+      if (solved.reply.kind !== 'complete' || !qualifies(base, game, options) || solved.reply.gameKey !== base.gameKey ||
         !validView(baseView, base, []) || !validRuntime(baseRuntime)) return 'invalid-baseline';
       row.baseline.view = viewMetadata(baseView);
 
@@ -147,14 +148,14 @@
       const { expandedSnapshot: reference, audit: original, retainedPolicy, riverTrials, runtime, combinedEstimatedPeakBytes } = audited.reply;
       Object.assign(row.audit, { reference, score: original, retainedPolicy, riverTrials, runtime, combinedEstimatedPeakBytes });
       if (audited.reply.kind !== 'audit' || audited.reply.gameKey !== base.gameKey || audited.reply.strategyKey !== base.strategyKey ||
-        !qualifies(reference, game) || reference.gameKey === base.gameKey || !matchesAudit(original, base, reference) ||
+        !qualifies(reference, game, options) || reference.gameKey === base.gameKey || !matchesAudit(original, base, reference) ||
         !validRuntime(runtime) || !memoryBytes(combinedEstimatedPeakBytes) ||
         combinedEstimatedPeakBytes < reference.estimatedPeakBytes || combinedEstimatedPeakBytes > options.memoryBudgetBytes) {
         return 'invalid-audit';
       }
       if (!retainedPolicy) return 'no-retained-policy';
       const { additions, snapshot: target, audit: checked } = retainedPolicy;
-      if (!qualifies(target, game) || target.gameKey === base.gameKey || !Array.isArray(additions) || !additions.length) {
+      if (!qualifies(target, game, options) || target.gameKey === base.gameKey || !Array.isArray(additions) || !additions.length) {
         return 'invalid-retained-policy';
       }
 
@@ -166,7 +167,7 @@
         strategy: promotedAuditStrategyKey === original.expandedStrategyKey,
       };
       if (!row.referenceMatch.game || !row.referenceMatch.strategy) return 'reference-mismatch';
-      if (fixture.id === 'flop-100bb-32' ? !fullReference : fullReference || !matchesAudit(checked, target, reference)) {
+      if (game.board.length === 3 ? !fullReference : fullReference || !matchesAudit(checked, target, reference)) {
         return 'unexpected-retained-policy';
       }
 
@@ -178,7 +179,7 @@
       const { snapshot: promoted, view: promotedView, runtime: applyRuntime } = applied.reply;
       Object.assign(row.apply, { snapshot: promoted, runtime: applyRuntime });
       if (applied.reply.kind !== 'policy-activated' || applied.reply.gameKey !== base.gameKey || applied.reply.strategyKey !== base.strategyKey ||
-        !qualifies(promoted, game) || !samePolicy(promoted, target) || !validView(promotedView, promoted, []) || !validRuntime(applyRuntime)) {
+        !qualifies(promoted, game, options) || !samePolicy(promoted, target) || !validView(promotedView, promoted, []) || !validRuntime(applyRuntime)) {
         return 'invalid-activation';
       }
       row.apply.view = viewMetadata(promotedView);
@@ -208,14 +209,19 @@
   }
 
   globalThis.postflopRefinementBenchmark = async function ({
-    workerUrl, ids = fixtureIds, repeats = 1, limitMs = 60_000, cacheState = 'unspecified',
+    workerUrl, ids = defaultFixtureIds, repeats = 1, limitMs = 60_000, cacheState = 'unspecified',
+    memoryBudgetBytes = defaultMemoryBudgetBytes,
   }) {
     if (globalThis.postflopRefinementReport?.complete === false) throw new Error('A refinement benchmark is already running');
     if (!workerUrl || !ids.length || ids.some(id => !fixtureIds.includes(id)) ||
       !Number.isSafeInteger(repeats) || repeats < 1 || !Number.isFinite(limitMs) || limitMs <= 0) {
       throw new Error('Invalid refinement benchmark schedule');
     }
-    const available = globalThis.postflopExpansionFixtures();
+    if (!memoryBytes(memoryBudgetBytes) || memoryBudgetBytes < 16_777_216 || memoryBudgetBytes > 4_000_000_000) {
+      throw new Error('Invalid refinement benchmark memory budget');
+    }
+    const options = { targetPotFraction: 0.005, memoryBudgetBytes };
+    const available = [...globalThis.postflopExpansionFixtures(), ...(globalThis.postflopRefinementWideFlops ?? [])];
     const fixtures = ids.map(id => available.find(fixture => fixture.id === id));
     if (fixtures.some(fixture => !fixture)) throw new Error('Evaluate expansion-browser-source.mjs output before the refinement benchmark');
     const report = globalThis.postflopRefinementReport = {
@@ -237,7 +243,7 @@
           };
           document.addEventListener('visibilitychange', onVisibility);
           try {
-            row.status = await measure({ fixture, workerUrl, limitMs, row, setPending });
+            row.status = await measure({ fixture, workerUrl, limitMs, options, row, setPending });
           } catch (error) {
             row.status = 'benchmark-error';
             row.reason = String(error);

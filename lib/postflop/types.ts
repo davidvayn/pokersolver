@@ -74,7 +74,15 @@ export interface RiverView {
   rows: Array<{ comboKey: number; posteriorWeight: number; probabilities: number[]; actionEvBb: Array<number | null>; policyEvBb: number | null }>;
 }
 export interface SolvePhases { assetInitializationMs: number; preparationMs: number; trainingMs: number; qualificationMs: number; firstViewMs: number }
-export interface RiverRuntime { elapsedMs: number; clientElapsedMs?: number; computeThreads?: 1 | 4 | 8 | 10; allocatorPeakBytes: number; wasmMemoryBytes: number; phases?: SolvePhases }
+export interface RiverRuntime {
+  elapsedMs: number;
+  clientElapsedMs?: number;
+  computeThreads?: 1 | 4 | 8 | 10;
+  allocatorPeakBytes: number;
+  wasmMemoryBytes: number;
+  phases?: SolvePhases;
+  auditPhases?: { preparationMs: number; trainingMs: number; qualificationMs: number; comparisonMs: number };
+}
 export interface ExpandedCandidate {
   path: string[];
   actor: 0 | 1;

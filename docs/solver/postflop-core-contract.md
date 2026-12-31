@@ -242,6 +242,22 @@ in its own game, improve against the same reference and have total expanded
 NashConv at most the smaller of the selected tolerance and 0.5% of the pot.
 Trial preflight counts the base and reference while both remain live.
 
+The worker calls `finish_training()` on the qualified base and reference.
+This opt-in, irreversible transition drops regret storage, training runout
+tables, packed staging and per-lane training buffers. It keeps the frozen
+average, its scales, the evaluation buffers and the policy identity. A
+second call is harmless. An unfinished solve cannot be finalized, and
+further `step` calls on a finalized solve return `training-finished`.
+Shortlisted river trials stay trainable through the expanded quality gate.
+The original solve projection and peak counters still include training.
+Audit preflight counts retained live bytes and the existing scratch and
+view allowances. The WASM linear memory can retain its high-water size.
+
+Single-reference audit runtime includes preparation, training, qualification
+and comparison durations in `auditPhases`. These exclude worker delivery
+and scheduling gaps. River screening with additional candidates reports the
+whole audit duration only. See the [64- and 128-hand study](wide-refinement-2026-12-30.md).
+
 Activation names both source and destination game and strategy keys. It
 validates the restored line before exchanging the two sessions. The previous
 strategy stays available for immediate undo. A fresh audit releases the
@@ -509,13 +525,14 @@ stopping test.
 
 The three dense batched schedules finish discounting each player's average on that
 player's own walk. Regrets are discounted on the second walk after their
-last read. Zero-reach skips apply both rules. Where two or three flop
+last read. Zero-reach skips apply both rules. Where up to five flop
 histories lead to turn decisions, a threaded solve can dispatch those
 turns through one queue per player. Each job owns disjoint rows and
 returns a separate value vector. Reductions still follow the ordered
-cards in each history. More histories fall back before changing any rows.
-At most 147 jobs with up to 256 hands use the 512 KiB successor-capture
-allowance after the prior views have been cleared.
+cards in each history. At most 245 jobs use the 512 KiB successor-capture
+allowance after the prior views have been cleared. The range widths bound
+how many histories can fit. When the queue would exceed its allowance,
+the solver falls back to per-history dispatch before changing any rows.
 
 All batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,

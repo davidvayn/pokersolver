@@ -7,10 +7,11 @@ import vm from 'node:vm';
 
 const fixtures = execFileSync(process.execPath, [fileURLToPath(new URL('./expansion-browser-source.mjs', import.meta.url))], { encoding: 'utf8' });
 const runner = readFileSync(new URL('./refinement-benchmark.js', import.meta.url), 'utf8');
+const historicalFlops = JSON.parse(readFileSync(new URL('../../data/postflop/dcfr-wide-2026-12-19.json', import.meta.url), 'utf8')).fixtures;
 const runtime = (ms, bytes) => ({ elapsedMs: ms, allocatorPeakBytes: bytes, wasmMemoryBytes: bytes * 2 });
 const key = letter => letter.repeat(64);
 
-async function benchmark({ wrongReference = false } = {}) {
+async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}) {
   let now = 0;
   let active = false;
   class Worker {
@@ -30,15 +31,19 @@ async function benchmark({ wrongReference = false } = {}) {
         const { game, options } = request;
         this.game = game;
         this.flop = game.board.length === 3;
-        assert.deepEqual(Array.from(game.ranges, range => range.length), this.flop ? [32, 32] : [440, 482]);
+        this.width = game.ranges[0].length;
+        assert.deepEqual(Array.from(game.ranges, range => range.length), this.flop ? [this.width, this.width] : [440, 482]);
+        if (this.flop && this.width > 32) assert.deepEqual(JSON.parse(JSON.stringify(game)), historicalFlops[this.width]);
         assert.equal(options.targetPotFraction, 0.005);
-        assert.equal(options.memoryBudgetBytes, 2_000_000_000);
+        assert.equal(options.memoryBudgetBytes, memoryBudgetBytes ?? 2_000_000_000);
+        this.budget = options.memoryBudgetBytes;
         this.pot = (game.potBeforeStreet + game.streetBets[0] + game.streetBets[1]) / game.unitsPerBb;
         const snapshot = (g, s) => ({ gameKey: key(g), strategyKey: key(s), iterations: 8, estimatedPeakBytes: 2000,
           quality: { qualified: true, startingPotBb: this.pot, requestedPotFraction: 0.005,
             requestedTargetBb: this.pot * 0.005, nashConvBb: this.pot * 0.003 } });
         this.base = snapshot('a', 'b');
         this.reference = snapshot('c', 'd');
+        if (this.width === 128) this.reference.estimatedPeakBytes = 2_100_000_000;
         this.target = this.flop ? this.reference : snapshot('e', 'f');
         this.view = (snapshot, path) => {
           const phase = path.length === 2 ? this.flop ? 'chance' : 'showdown' : 'decision';
@@ -50,6 +55,11 @@ async function benchmark({ wrongReference = false } = {}) {
         assert.equal(requestId, 1);
         assert.equal(request.gameKey, this.base.gameKey);
         assert.equal(request.strategyKey, this.base.strategyKey);
+        const combinedEstimatedPeakBytes = this.width === 128 ? 2_500_000_000 : 5000;
+        if (combinedEstimatedPeakBytes > this.budget) {
+          send(20, { ...request, kind: 'audit-unverified', reason: 'memory-budget: combined projection exceeds the requested budget' });
+          return;
+        }
         const audited = (snapshot, fraction) => ({ baseGameKey: snapshot.gameKey, baseStrategyKey: snapshot.strategyKey,
           expandedGameKey: this.reference.gameKey, expandedStrategyKey: this.reference.strategyKey,
           startingPotBb: this.pot, restrictedNashConvBb: snapshot.quality.nashConvBb, expandedNashConvBb: this.pot * fraction });
@@ -59,7 +69,7 @@ async function benchmark({ wrongReference = false } = {}) {
           if (wrongReference) retainedPolicy.audit.expandedStrategyKey = key('0');
         }
         send(20, { ...request, expandedSnapshot: this.reference, audit: audited(this.base, 0.016),
-          retainedPolicy, combinedEstimatedPeakBytes: 5000, runtime: runtime(19, 3000) });
+          retainedPolicy, combinedEstimatedPeakBytes, runtime: runtime(19, 3000) });
       } else if (kind === 'activate-policy') {
         assert.equal(requestId, 2);
         assert.equal(request.gameKey, this.base.gameKey);
@@ -81,7 +91,7 @@ async function benchmark({ wrongReference = false } = {}) {
     performance: { now: () => now }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
   });
   vm.runInContext(`${fixtures}\n${runner}`, context);
-  await context.postflopRefinementBenchmark({ workerUrl: 'compiled-worker', cacheState: 'isolated cold-browser pilot' });
+  await context.postflopRefinementBenchmark({ workerUrl: 'compiled-worker', cacheState: 'isolated cold-browser pilot', ids, memoryBudgetBytes });
   assert.equal(active, false);
   return context.postflopRefinementReport;
 }
@@ -89,6 +99,8 @@ async function benchmark({ wrongReference = false } = {}) {
 test('measures fresh worker through qualified activation and then navigates the retained policy', async () => {
   const report = await benchmark();
   assert.equal(report.cacheState, 'isolated cold-browser pilot');
+  assert.equal(report.results.length, 2);
+  assert.equal(report.options.memoryBudgetBytes, 2_000_000_000);
   const [flop, river] = report.results;
   assert.equal(flop.id, 'flop-100bb-32');
   assert.equal(river.id, 'river-broad');
@@ -118,4 +130,19 @@ test('never activates a compact policy scored against a different reference stra
   assert.equal(river.referenceMatch.strategy, false);
   assert.equal(river.apply, undefined);
   assert.equal(river.endToEndMs, undefined);
+});
+
+test('opts into the original 64- and 128-hand games and raises memory only for an explicit retry', async () => {
+  const ids = ['flop-100bb-64', 'flop-100bb-128'];
+  const primary = await benchmark({ ids });
+  assert.deepEqual(Array.from(primary.results, row => [row.id, row.status]), [[ids[0], 'measured'], [ids[1], 'declined']]);
+  assert.match(primary.results[1].audit.reason, /memory-budget/);
+  assert.equal(primary.results[1].apply, undefined);
+
+  const retry = await benchmark({ ids: [ids[1]], memoryBudgetBytes: 3_000_000_000 });
+  assert.equal(retry.options.memoryBudgetBytes, 3_000_000_000);
+  assert.equal(retry.options.targetPotFraction, 0.005);
+  assert.equal(retry.results[0].status, 'measured');
+  assert.equal(retry.results[0].memory.projectedCombinedPeakBytes, 2_500_000_000);
+  assert.equal(retry.results[0].quality.referenceTargetMet, true);
 });

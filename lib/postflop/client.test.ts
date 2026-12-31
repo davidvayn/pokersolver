@@ -304,6 +304,9 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     ['candidate path', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.candidates[0].path = ['call']; }],
     ['candidate uniqueness', (m: ReturnType<typeof testExpandedAudit>) => { m.audit.candidates[1] = m.audit.candidates[0]; }],
     ['combined memory', (m: ReturnType<typeof testExpandedAudit>) => { m.combinedEstimatedPeakBytes = testOptions.memoryBudgetBytes + 1; }],
+    ['audit phase timings', (m: ReturnType<typeof testExpandedAudit>) => {
+      m.runtime = { ...m.runtime, auditPhases: { preparationMs: 1, trainingMs: 2, qualificationMs: 3, comparisonMs: NaN } };
+    }],
   ] as const)('rejects malformed audits with invalid %s', (_, mutate) => {
     const f = setup();
     f.start();

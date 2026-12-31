@@ -24,6 +24,9 @@ export function validateRuntime(value: unknown): asserts value is RiverRuntime {
   if (r.phases !== undefined) requireData(object(r.phases) && ['assetInitializationMs','preparationMs','trainingMs','qualificationMs','firstViewMs'].every(k => {
     const v = r.phases![k as keyof typeof r.phases]; return finite(v) && v >= 0;
   }), 'phase timings');
+  if (r.auditPhases !== undefined) requireData(object(r.auditPhases) && ['preparationMs','trainingMs','qualificationMs','comparisonMs'].every(k => {
+    const v = r.auditPhases![k as keyof typeof r.auditPhases]; return finite(v) && v >= 0;
+  }), 'audit phase timings');
 }
 export function validateSnapshot(value: unknown, game: PostflopGameSpec, options: RiverOptions, qualified = false): asserts value is RiverSnapshot {
   requireData(object(value), 'missing snapshot'); const s = value as RiverSnapshot;

@@ -110,6 +110,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       throw new Error('River failed to qualify');
     }
     try {
+      expect(() => small.finish_training()).toThrow();
       const a = solve(small, base);
       expect(() => small.audit_expanded(large)).toThrow();
       const b = solve(large, extra);
@@ -130,6 +131,11 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
         expect(candidate.gainBb).toBeCloseTo(one.response[p] - restricted.response[p], 10);
       }
       expect(() => large.audit_expanded(small)).toThrow();
+      small.finish_training();
+      small.finish_training();
+      expect(() => small.step(1)).toThrow();
+      expect(JSON.parse(small.check())).toEqual(a.snapshot);
+      expect(JSON.parse(small.audit_expanded(large))).toEqual(report);
       expect(small.view(a.snapshot.strategyKey, '[]')).toBe(original);
       large.step(1);
       expect(() => small.audit_expanded(large)).toThrow();

@@ -42,6 +42,11 @@ Custom and restore the longest legal line. Comparison requires matching
 reference game and strategy keys. The added-gain screen is separate from
 solve qualification.
 
+The worker [releases training storage](wide-refinement-2026-12-30.md) after
+the base and reference each qualify. The retained averages still support
+exact best responses, activation and navigation. Audit preflight uses the
+remaining live allocations, preserving the original working-memory budget.
+
 On eligible deep flops with 16–256 live hands per side, the worker can
 [reuse exact all-in payouts during training](dcfr-extended-2026-12-21.md).
 It checks the added memory before selecting this versioned schedule and

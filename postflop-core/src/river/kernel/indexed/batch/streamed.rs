@@ -1,7 +1,8 @@
 //! Full-width training sweep with a small live set of card marginals.
 use super::{
-    add, bits, correct_showdowns, direct_fold_mass, le, max, mul, pack, splat, sub, unpack, Four,
-    Hands, IndexPlan, Indexed, LiveCombos, OnceCell, RiverBatch, FULL_SCRATCH, FULL_WORDS, ZERO,
+    add, bits, clear_blocked, correct_showdowns, direct_fold_mass, le, max, mul, pack, splat, sub,
+    unpack, Four, Hands, IndexPlan, Indexed, LiveCombos, OnceCell, RiverBatch, FULL_SCRATCH,
+    FULL_WORDS, ZERO,
 };
 use crate::cards::Combo;
 
@@ -13,9 +14,7 @@ mod pair {
     };
     use core::arch::wasm32::{f64x2_extract_lane, i64x2_bitmask};
 
-    use core::arch::wasm32::{
-        f32x4_demote_f64x2_zero, f64x2_promote_low_f32x4, i32x4_shuffle, i64x2_shuffle, v128_load,
-    };
+    use core::arch::wasm32::{f64x2_promote_low_f32x4, i64x2_shuffle, v128_load};
 
     #[inline(always)]
     pub(super) fn promote_low(values: super::Four) -> Pair {
@@ -35,12 +34,10 @@ mod pair {
     ) -> ([super::Four; 2], [Pair; 2]) {
         // SAFETY: The caller verifies that every source contains both rows.
         let load = |v: &[f64]| unsafe { v128_load(v.as_ptr().add(offset).cast()) };
-        let [a, b, c, d] = reaches.map(|v| f32x4_demote_f64x2_zero(load(v)));
-        let ab = i32x4_shuffle::<0, 4, 1, 5>(a, b);
-        let cd = i32x4_shuffle::<0, 4, 1, 5>(c, d);
+        let packed = super::super::vector::pack_reach_pair(reaches.map(load));
         let [a, b] = folded.map(load);
         (
-            [i64x2_shuffle::<0, 2>(ab, cd), i64x2_shuffle::<1, 3>(ab, cd)],
+            packed,
             [i64x2_shuffle::<0, 2>(a, b), i64x2_shuffle::<1, 3>(a, b)],
         )
     }
@@ -468,27 +465,6 @@ fn sweep<const S: usize, const SAME_ORDER: bool, const OUTPUT_CHECK_MASS: bool>(
         }
         own_start = own_end;
         opposing_start = tie_end;
-    }
-}
-
-fn clear_blocked<const N: usize>(hands: &Hands, opposing: usize, mut outputs: [&mut [f64]; N]) {
-    if let Some(IndexPlan::Full(plan)) = hands.indexed[opposing].as_ref().map(|x| &x.plan) {
-        // The opposite-direction plan records our board-blocked rows. Every
-        // other row is overwritten by the rank sweep, including inactive lanes.
-        for (word, &blocked) in plan.blocked.iter().enumerate() {
-            let mut blocked = blocked;
-            while blocked != 0 {
-                let i = 64 * word + blocked.trailing_zeros() as usize;
-                for out in &mut outputs {
-                    out[i] = 0.0;
-                }
-                blocked &= blocked - 1;
-            }
-        }
-    } else {
-        for out in outputs {
-            out.fill(0.0);
-        }
     }
 }
 
