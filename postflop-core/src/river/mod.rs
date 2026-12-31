@@ -12,9 +12,11 @@ mod parallel_eval;
 mod policy_hash;
 mod runout;
 mod scratch;
+mod selective_warm;
 mod training;
 mod tree;
 mod view;
+mod warm;
 use crate::{
     game::{GameSpec, ValidatedGame},
     invalid,
@@ -36,6 +38,7 @@ pub const WIDE_FLOP_BATCHED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-f32x4-f64-v1";
 pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-batched-extended-f32x4-f64-v1";
+pub const WARM_ALGORITHM: &str = "exact-flop-turn-river-dcfr-warm-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
 pub const WIDE_FLOP_SELECTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-selective-v1";
@@ -180,6 +183,8 @@ pub struct Snapshot {
     pub algorithm: &'static str,
     pub game_key: String,
     pub strategy_key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warm_start: Option<(String, f64)>,
     pub iterations: u32,
     pub nodes: usize,
     pub geometry_nodes: u64,
@@ -217,6 +222,9 @@ pub struct RiverSolve {
     average: Vec<f64>,
     iterations: u32,
     training_finished: bool,
+    warm_regrets: Vec<f32>,
+    selective_warm: Option<selective_warm::SelectiveWarm>,
+    warm_start: Option<(String, f64)>,
     estimate: u64,
     snapshot: Option<Snapshot>,
     profile_action_values: Vec<scratch::ProfileActionValues>,
@@ -431,6 +439,9 @@ impl RiverSolve {
             average: array()?,
             iterations: 0,
             training_finished: false,
+            warm_regrets: Vec::new(),
+            selective_warm: None,
+            warm_start: None,
             estimate,
             snapshot: None,
             profile_action_values: Vec::new(),
@@ -516,6 +527,36 @@ impl RiverSolve {
         self.averages().policy(id, node, &mut policy);
         policy
     }
+    /// Optionally keep a compact, immutable copy for a compatible expansion.
+    /// The original solve stays qualified and cannot be stepped again.
+    pub fn freeze_for_expansion(&mut self) -> Result<(), CoreError> {
+        if !self.training_finished
+            && self.schedule == TrainingSchedule::WideFlopSeeded
+            && self.warm_start.is_none()
+            && self.estimate + (self.regrets.len() * size_of::<f32>()) as u64
+                <= self.options.memory_budget_bytes
+        {
+            self.qualified_snapshot()?;
+            if self
+                .warm_regrets
+                .try_reserve_exact(self.regrets.len())
+                .is_ok()
+            {
+                self.warm_regrets
+                    .extend(self.regrets.iter().map(|&value| value as f32));
+            }
+        }
+        self.finish_training()
+    }
+
+    pub fn has_warm_regrets(&self) -> bool {
+        !self.warm_regrets.is_empty()
+    }
+
+    pub fn release_warm_regrets(&mut self) {
+        self.warm_regrets = Vec::new();
+    }
+
     /// Release training-only allocations after the current policy qualifies.
     /// The session keeps its frozen strategy and can still check and serve it.
     pub fn finish_training(&mut self) -> Result<(), CoreError> {
@@ -532,6 +573,7 @@ impl RiverSolve {
             worker.frames = Vec::new();
             worker.own = Vec::new();
         }
+        self.selective_warm = None;
         self.training_finished = true;
         Ok(())
     }
@@ -605,6 +647,10 @@ impl RiverSolve {
                     linear.powi(2)
                 },
             };
+            if self.iterations < 48 && self.selective_warm_step(&mut scratch, factors) {
+                self.iterations += 1;
+                continue;
+            }
             for p in 0..2 {
                 if let Some(packed) = &mut self.packed {
                     // Regret matching normalizes only positive entries, all
@@ -1028,6 +1074,7 @@ impl RiverSolve {
         // a snapshot needs to stream all canonical policy bytes through SHA.
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
+            3 if self.warm_start.is_some() => WARM_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopSelective => {
                 WIDE_FLOP_SELECTIVE_ALGORITHM
             }
@@ -1060,6 +1107,10 @@ impl RiverSolve {
             identity.update(self.game.key.as_bytes());
             identity.update(algorithm.as_bytes());
             identity.update(self.iterations.to_le_bytes());
+            if let Some((origin, strength)) = &self.warm_start {
+                identity.update(origin.as_bytes());
+                identity.update(strength.to_le_bytes());
+            }
         }
         let policy_capacity = self
             .scratch
@@ -1141,6 +1192,7 @@ impl RiverSolve {
             algorithm,
             game_key: self.game.key.clone(),
             strategy_key: format!("{:x}", identity.finalize()),
+            warm_start: self.warm_start.clone(),
             iterations: self.iterations,
             nodes: self.nodes.len(),
             geometry_nodes: self.geometry_nodes,

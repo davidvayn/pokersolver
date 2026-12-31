@@ -1,4 +1,8 @@
-import type { CoreSize, CoreStreetGrid, ExpandedAudit, PostflopGameSpec, RiverTrial } from './types';
+import {
+  ADAPTIVE_GRID_CAP, configuredTargets, gridSizes, openingDecisions, selectAdaptiveSizes, wagerGeometry, wagerResponses, wagerTarget,
+} from './adaptive-sizing';
+import type { BettingRules, Decision } from './adaptive-sizing';
+import type { CoreStreetGrid, ExpandedAudit, PostflopGameSpec, RiverTrial } from './types';
 
 export interface ExpansionSize {
   actor: 0 | 1;
@@ -25,101 +29,19 @@ const BET_FRACTIONS = [500, 1000, 5000, 15_000];
 const RAISE_FRACTIONS = [5000, 10_000];
 const CORE_GRID_CAP = 16;
 const RIVER_TRIAL_LIMIT = 4;
-export const EDITOR_GRID_CAP = 3;
+export const EDITOR_GRID_CAP = ADAPTIVE_GRID_CAP;
 export const MAX_EXPANSION_ACTIONS = 2 * BET_FRACTIONS.length + 2 * (CORE_GRID_CAP + 1) * RAISE_FRACTIONS.length;
 
-type Position = Pick<PostflopGameSpec, 'stacks' | 'streetBets' | 'toAct' | 'acted' | 'lastFullRaise' | 'raises'>;
-type BettingRules = PostflopGameSpec['betting'];
-interface Decision { path: string[]; position: Position }
 interface ExpandedGame {
   game: PostflopGameSpec;
   additions: ExpansionSize[];
   actions: ExpansionAction[];
 }
-interface WagerGeometry {
-  kind: ExpansionSize['kind'];
-  actor: ExpansionSize['actor'];
-  high: number;
-  cap: number;
-  minimum: number;
-  base: number;
-}
-
-function gridSizes(grid: CoreStreetGrid, { actor, kind }: Pick<ExpansionSize, 'actor' | 'kind'>): CoreSize[] {
-  return (kind === 'bet' ? grid.bets : grid.raises)[actor];
-}
-
-function wagerGeometry(game: PostflopGameSpec, pos: Position): WagerGeometry | null {
-  const { streetBets, stacks, toAct: actor, acted, lastFullRaise, raises } = pos;
-  const opponent = actor === 0 ? 1 : 0;
-  const high = Math.max(...streetBets);
-  const cap = Math.min(streetBets[0] + stacks[0], streetBets[1] + stacks[1]);
-  const { minBet, maxRaises } = game.betting;
-  if (cap <= high || stacks[opponent] === 0 || acted[actor]
-    || high > 0 && maxRaises !== null && raises >= maxRaises) return null;
-  const call = high - streetBets[actor];
-  return { kind: high === 0 ? 'bet' : 'raise', actor, high, cap,
-    minimum: high === 0 ? minBet : lastFullRaise,
-    base: game.potBeforeStreet + streetBets[0] + streetBets[1] + call };
-}
-
-// Mirror the portable core's integer-chip rounding for this bounded enumeration.
-// Products can exceed Number.MAX_SAFE_INTEGER even for a valid table total.
-function wagerTarget(size: CoreSize, { high, cap, minimum, base }: WagerGeometry): number | null {
-  const raw = size.kind === 'to' ? BigInt(size.chips)
-    : BigInt(high) + (BigInt(base) * BigInt(size.basisPoints) + 5000n) / 10_000n;
-  const target = raw >= BigInt(cap) ? cap : Number(raw);
-  return target > high && (target - high >= minimum || target === cap) ? target : null;
-}
-
-function configuredTargets(grid: CoreStreetGrid, geometry: WagerGeometry, { includeAllIn }: BettingRules): Set<number> {
-  const targets = new Set<number>();
-  for (const size of gridSizes(grid, geometry)) {
-    const target = wagerTarget(size, geometry);
-    if (target !== null) targets.add(target);
-  }
-  if (includeAllIn) targets.add(geometry.cap);
-  return targets;
-}
-
-function openingDecisions(game: PostflopGameSpec): Decision[] {
-  const root = { path: [], position: game };
-  if (Math.max(...game.streetBets) > 0 || game.acted[1 - game.toAct]) return [root];
-  const acted: Position['acted'] = [...game.acted];
-  acted[game.toAct] = true;
-  return [root, { path: ['check'], position: { ...game, acted, toAct: game.toAct === 0 ? 1 : 0 } }];
-}
-
-function wagerResponses(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: Decision[]): Decision[] {
-  const responses: Decision[] = [];
-  for (const { path, position } of decisions) {
-    const geometry = wagerGeometry(game, position);
-    if (!geometry) continue;
-    const { actor, high, minimum } = geometry;
-    const raises = position.raises + (high > 0 ? 1 : 0);
-    if (raises > 65_535) continue;
-    for (const target of [...configuredTargets(grid, geometry, game.betting)].sort((a, b) => a - b)) {
-      const opponent = actor === 0 ? 1 : 0;
-      const stacks: Position['stacks'] = [...position.stacks];
-      const streetBets: Position['streetBets'] = [...position.streetBets];
-      const acted: Position['acted'] = [...position.acted];
-      const full = target - high >= minimum;
-      stacks[actor] -= target - streetBets[actor];
-      streetBets[actor] = target;
-      acted[actor] = true;
-      if (full) acted[opponent] = false;
-      responses.push({ path: [...path, `wager:${target}`], position: { stacks, streetBets, toAct: opponent, acted,
-        lastFullRaise: full ? target - high : position.lastFullRaise, raises } });
-    }
-  }
-  return responses;
-}
-
 function sameSize(a: ExpansionSize, b: ExpansionSize): boolean {
   return a.actor === b.actor && a.kind === b.kind && a.basisPoints === b.basisPoints;
 }
 
-function appendSizes(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: Decision[], additions: ExpansionSize[], selected?: readonly ExpansionSize[]) {
+function appendSizes(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: Decision[], additions: ExpansionSize[], selected?: readonly ExpansionSize[], adaptive = false) {
   const geometries = decisions.map(({ position }) => wagerGeometry(game, position));
   for (const kind of ['bet', 'raise'] as const) {
     for (const actor of [0, 1] as const) {
@@ -127,7 +49,10 @@ function appendSizes(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: De
       const nodes = geometries.flatMap(geometry => geometry?.kind === kind && geometry.actor === actor
         ? [{ geometry, covered: configuredTargets(grid, geometry, game.betting) }] : []);
       if (!nodes.length) continue;
-      for (const basisPoints of kind === 'bet' ? BET_FRACTIONS : RAISE_FRACTIONS) {
+      const fractions = adaptive
+        ? selected!.filter(size => size.actor === actor && size.kind === kind).map(size => size.basisPoints)
+        : kind === 'bet' ? BET_FRACTIONS : RAISE_FRACTIONS;
+      for (const basisPoints of fractions) {
         if (sizes.length >= CORE_GRID_CAP) break;
         const size = { actor, kind, basisPoints };
         if (selected && !selected.some(entry => sameSize(size, entry))) continue;
@@ -152,6 +77,18 @@ function appendSizes(game: PostflopGameSpec, grid: CoreStreetGrid, decisions: De
  * selected size can be compared against the same diagnostic tree. Report new
  * legal actions only at the input tree's root and first response decisions. */
 export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly ExpansionSize[]): ExpandedGame {
+  return growGame(game, selected, false);
+}
+
+/** Only the shortlisted subtrees enter the Rust game. Screened fractions
+ * outside this exact game have no measured response value. */
+export function buildAdaptiveGame(game: PostflopGameSpec) {
+  const { additions, screenedCandidates, legalCandidates } = selectAdaptiveSizes(game);
+  const grown = growGame(game, additions, true);
+  return { ...grown, screenedCandidates, legalCandidates };
+}
+
+function growGame(game: PostflopGameSpec, selected: readonly ExpansionSize[] | undefined, adaptive: boolean): ExpandedGame {
   const street = game.board.length - 3;
   const original = game.betting.streets[street];
   const additions: ExpansionSize[] = [];
@@ -160,8 +97,8 @@ export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly Ex
   const grid: CoreStreetGrid = { bets: [[...original.bets[0]], [...original.bets[1]]],
     raises: [[...original.raises[0]], [...original.raises[1]]] };
   const opening = openingDecisions(game);
-  appendSizes(game, grid, opening, additions, selected);
-  appendSizes(game, grid, wagerResponses(game, grid, opening), additions, selected);
+  appendSizes(game, grid, opening, additions, selected, adaptive);
+  appendSizes(game, grid, wagerResponses(game, grid, opening), additions, selected, adaptive);
   if (!additions.length) return { game, additions, actions };
 
   for (const { path, position } of [...opening, ...wagerResponses(game, original, opening)]) {
@@ -191,7 +128,7 @@ export function buildExpandedGame(game: PostflopGameSpec, selected?: readonly Ex
   return { game: { ...game, betting: { ...game.betting, streets } }, additions, actions };
 }
 
-function checkedExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[], reference: ExpandedGame): PostflopGameSpec | null {
+function checkedExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[], reference: ExpandedGame, adaptive = false): PostflopGameSpec | null {
   if (!sizes.length) return game;
   const street = game.board.length - 3;
   const grid = game.betting.streets[street];
@@ -202,20 +139,23 @@ function checkedExpansionBatch(game: PostflopGameSpec, sizes: readonly Expansion
       if (count > 0 && gridSizes(grid, { actor, kind }).length + count > EDITOR_GRID_CAP) return null;
     }
   }
-  const revised = buildExpandedGame(game, sizes);
+  const revised = growGame(game, sizes, adaptive);
   if (revised.additions.length !== sizes.length) return null;
+  // Geometry changes after applying a size. Validate adaptive batches
+  // against the source shortlist above, never a new round of selection.
+  if (adaptive) return revised.game;
   const rebuiltReference = buildExpandedGame(revised.game).game.betting.streets[street];
   return JSON.stringify(rebuiltReference) === JSON.stringify(reference.game.betting.streets[street]) ? revised.game : null;
 }
 
 /** Check the editor bound and whether the exact reference sizes can be applied. */
-export function referenceExpansionFits(game: PostflopGameSpec, sizes: readonly ExpansionSize[]): boolean {
-  return checkedExpansionBatch(game, sizes, buildExpandedGame(game)) !== null;
+export function referenceExpansionFits(game: PostflopGameSpec, sizes: readonly ExpansionSize[], adaptive = false): boolean {
+  return checkedExpansionBatch(game, sizes, adaptive ? buildAdaptiveGame(game) : buildExpandedGame(game), adaptive) !== null;
 }
 
 /** Apply a verified set atomically so a trial can be re-created with the same grid. */
-export function applyExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[]): PostflopGameSpec {
-  const revised = checkedExpansionBatch(game, sizes, buildExpandedGame(game));
+export function applyExpansionBatch(game: PostflopGameSpec, sizes: readonly ExpansionSize[], adaptive = false): PostflopGameSpec {
+  const revised = checkedExpansionBatch(game, sizes, adaptive ? buildAdaptiveGame(game) : buildExpandedGame(game), adaptive);
   if (!revised) throw new Error('Audited sizes no longer fit the configured grid or expanded reference');
   return revised;
 }
@@ -301,8 +241,8 @@ export function jointRiverShortlist(game: PostflopGameSpec, candidates: Expanded
 
 /** River trials use a shared frozen reference and can disqualify a size that
  * gained EV as a deviation but weakened the re-solved policy. */
-export function selectExpansion(game: PostflopGameSpec, audit: ExpandedAudit, riverTrials?: readonly RiverTrial[]): ExpansionRecommendation {
-  const opportunities = matchOpportunities(buildExpandedGame(game).actions, audit.candidates);
+export function selectExpansion(game: PostflopGameSpec, audit: ExpandedAudit, riverTrials?: readonly RiverTrial[], adaptive = false): ExpansionRecommendation {
+  const opportunities = matchOpportunities((adaptive ? buildAdaptiveGame(game) : buildExpandedGame(game)).actions, audit.candidates);
   if (riverTrials === undefined) return recommendExpansion(game, opportunities);
   const ranked = rankOpportunities(game, opportunities);
   if (typeof ranked === 'string') return { size: null, opportunity: null, reason: ranked };

@@ -79,6 +79,20 @@ impl RiverSession {
     pub fn step(&mut self, count: u32) -> Result<(), JsValue> {
         self.inner.step(count).map_err(js_error)
     }
+    pub fn warm_start_from(&mut self, source: &RiverSession, strength: f64) -> Result<(), JsValue> {
+        self.inner
+            .warm_start_from(&source.inner, strength)
+            .map_err(js_error)
+    }
+    pub fn freeze_for_expansion(&mut self) -> Result<(), JsValue> {
+        self.inner.freeze_for_expansion().map_err(js_error)
+    }
+    pub fn has_warm_regrets(&self) -> bool {
+        self.inner.has_warm_regrets()
+    }
+    pub fn release_warm_regrets(&mut self) {
+        self.inner.release_warm_regrets()
+    }
     pub fn finish_training(&mut self) -> Result<(), JsValue> {
         self.inner.finish_training().map_err(js_error)
     }

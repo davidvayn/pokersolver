@@ -16,17 +16,18 @@ const audit: ExpandedAudit = {
 
 type AuditState = Parameters<typeof ExpandedTreeAudit>[0]['state'];
 
-function render(patch: Partial<AuditState> = {}) {
+function render(patch: Partial<AuditState> = {}, adaptiveAvailable = false) {
   const state: AuditState = {
     street: 'turn', phase: 'ready', audit: null, previousAudit: null, auditAdditions: [], riverTrials: [], replayedTrial: false,
     auditUnverified: null, auditCancelling: false, recommendation: null, recommendationOpportunity: null, recommendationReason: null,
-    referenceOffer: null, reusedOffer: false,
+    referenceOffer: null, reusedOffer: false, adaptiveAudit: null,
     options: { targetPotFraction: 0.02, memoryBudgetBytes: 536870912 },
     ...patch,
   };
   return renderToStaticMarkup(createElement(ExpandedTreeAudit, {
     state, disabled: state.phase === 'auditing' || state.phase === 'activating',
     onRun: vi.fn(), onCancel: vi.fn(), onApply: vi.fn(), onChooseReference: vi.fn(),
+    onRunAdaptive: adaptiveAvailable ? vi.fn() : undefined,
   }));
 }
 
@@ -38,6 +39,24 @@ describe('expanded-tree audit presentation', () => {
     expect(html).not.toContain('Expanded-tree NashConv');
     expect(html).not.toContain('Try this size and solve');
     expect(html).not.toContain('Use verified menu');
+    expect(html).not.toContain('Run adaptive audit');
+  });
+
+  it('offers adaptive sizing alongside the regular audit and reports only the tested sizes', () => {
+    const html = render({ street: 'flop' }, true);
+    expect(html).toContain('Run expanded-tree audit');
+    expect(html).toContain('Run adaptive audit');
+    expect(html).toContain('The 0.5% NashConv target covers only the resulting menu.');
+    expect(render({ street: 'flop', phase: 'auditing' }, true)).not.toContain('Run adaptive audit');
+
+    const completed = render({
+      street: 'flop', audit, auditAdditions: [{ actor: 1, kind: 'bet', basisPoints: 15000 }],
+      adaptiveAudit: { screenedCandidates: 58, legalCandidates: 20, warmStart: true },
+    }, true);
+    expect(completed).toContain('screened 58 candidates across the player menus. Of 20 legal choices, the solver added 1 size');
+    expect(completed).toContain('Training started from the original strategy.');
+    expect(completed).toContain('The reference met 0.5% NashConv for the included sizes.');
+    expect(completed).toContain('Run expanded-tree audit');
   });
 
   it('offers its own cancel control and retains an explicit unmeasured state on refusal', () => {

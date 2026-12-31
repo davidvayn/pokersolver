@@ -45,7 +45,7 @@ type PreviewReply = { game: PostflopGameSpec; options: RiverOptions } & ({ resul
 export function RiverWorkspace() {
   const [study] = useState(() => new PostflopStudy());
   const state = useSyncExternalStore(study.subscribe, study.getSnapshot, study.getSnapshot);
-  const { draft, street, menu, menuNotice, appliedExpansions, expansionBatchSizes, options, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
+  const { draft, street, menu, menuNotice, appliedExpansions, expansionBatchSizes, adaptiveExpansionBatch, options, snapshot, view, path, unapplied, runtime, iterations, overrun, status, error, notice } = state;
   const busy = studySolvePending(state);
   const menuPending = state.phase === 'auditing' || state.phase === 'activating';
   const viewPending = menuPending || state.phase === 'navigating' || state.phase === 'restoring';
@@ -57,9 +57,9 @@ export function RiverWorkspace() {
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const configured = useMemo(() => {
-    try { return configuredStudyGame(draft, street, menu, appliedExpansions, expansionBatchSizes); }
+    try { return configuredStudyGame(draft, street, menu, appliedExpansions, expansionBatchSizes, adaptiveExpansionBatch); }
     catch { return null; }
-  }, [draft, street, menu, appliedExpansions, expansionBatchSizes]);
+  }, [draft, street, menu, appliedExpansions, expansionBatchSizes, adaptiveExpansionBatch]);
   const game = configured?.game;
   const preview = previewReply && previewReply.game === game && previewReply.options === options ? previewReply : null;
   const plan = preview && 'result' in preview ? preview.result : null;
@@ -217,7 +217,13 @@ export function RiverWorkspace() {
         <p>{snapshot!.nodes.toLocaleString()} distinct history nodes · {snapshot!.geometryNodes.toLocaleString()} shared betting shapes · {snapshot!.boardContexts.toLocaleString()} ordered board contexts · {snapshot!.boardKernels.toLocaleString()} exact board-set kernels. Policies are not merged across histories.</p>
         <p className="break-all">Strategy {snapshot!.strategyKey} · game {snapshot!.gameKey} · {snapshot!.algorithm}</p>
       </details>
-      <ExpandedTreeAudit state={state} disabled={studyBusy(state)} onRun={() => { setCardEdit(null); study.audit(); }} onCancel={() => study.cancelAudit()} onApply={applyRecommendation} onChooseReference={chooseReference} />
+      <ExpandedTreeAudit state={state} disabled={studyBusy(state)}
+        onRun={() => { setCardEdit(null); study.audit(); }}
+        onRunAdaptive={study.canAuditAdaptively() ? () => {
+          setCardEdit(null);
+          if (study.audit(true)) statusRef.current?.focus({ preventScroll: true });
+        } : undefined}
+        onCancel={() => study.cancelAudit()} onApply={applyRecommendation} onChooseReference={chooseReference} />
       {appliedExpansions.length > 0 && <button type="button" className={button} disabled={studyBusy(state)} onClick={() => {
         setCardEdit(null);
         if (study.undoLastExpansion()) statusRef.current?.focus({ preventScroll: true });

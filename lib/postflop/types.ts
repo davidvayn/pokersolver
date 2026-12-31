@@ -53,7 +53,14 @@ export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: nu
 export type TrainingSchedule = 'classic' | 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense'
   | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended' | 'wide-flop-seeded'
   | 'wide-flop-compact' | 'wide-flop-accelerated' | 'wide-flop-priority' | 'wide-flop-adaptive' | 'wide-flop-selective';
+export interface AdaptiveAudit {
+  screenedCandidates: number;
+  legalCandidates: number;
+  warmStart: boolean;
+}
 export interface RiverSnapshot {
+  /** Frozen source strategy key and positive regret strength for independent replay. */
+  warmStart?: [string, number];
   schemaVersion: 1; algorithm: string; gameKey: string; strategyKey: string; iterations: number;
   nodes: number; comboActionCells: number; estimatedPeakBytes: number; evBasis: 'incremental-from-study-root';
   geometryNodes: number; boardContexts: number; boardKernels: number; layout: string;
@@ -120,14 +127,14 @@ type AuditRequestIdentity = { schemaVersion: 1; jobId: number; gameKey: string; 
 export type RiverRequest =
   | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions }
   | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean }
-  | (AuditRequestIdentity & { kind: 'audit' | 'cancel-audit' })
+  | (AuditRequestIdentity & { kind: 'audit' | 'cancel-audit'; adaptive?: boolean })
   | (AuditRequestIdentity & { kind: 'activate-policy'; targetGameKey: string; targetStrategyKey: string; path: string[] });
 export type RiverResponse =
   | { schemaVersion: 1; kind: 'progress'; jobId: number; gameKey: string; iterations: number; snapshot: RiverCheckpoint | null; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'complete'; jobId: number; gameKey: string; snapshot: RiverSnapshot; view: RiverView; runtime: RiverRuntime }
   | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView; review?: RiverView }
   | (AuditRequestIdentity & { kind: 'audit-progress'; expandedGameKey: string; iterations: number; checkpoint: RiverCheckpoint | null })
-  | (AuditRequestIdentity & { kind: 'audit'; expandedSnapshot: RiverSnapshot; audit: ExpandedAudit; runtime: RiverRuntime; combinedEstimatedPeakBytes: number; riverTrials?: RiverTrial[]; retainedPolicy?: RetainedPolicy })
+  | (AuditRequestIdentity & { kind: 'audit'; adaptive?: AdaptiveAudit; expandedSnapshot: RiverSnapshot; audit: ExpandedAudit; runtime: RiverRuntime; combinedEstimatedPeakBytes: number; riverTrials?: RiverTrial[]; retainedPolicy?: RetainedPolicy })
   | (AuditRequestIdentity & { kind: 'audit-unverified'; reason: string })
   | (AuditRequestIdentity & { kind: 'policy-activated'; snapshot: RiverSnapshot; view: RiverView; review?: RiverView; runtime: RiverRuntime })
   | (AuditRequestIdentity & { kind: 'policy-unavailable'; reason: string })

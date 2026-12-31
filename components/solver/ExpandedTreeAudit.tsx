@@ -2,7 +2,7 @@ import type { ExpansionSize } from '@/lib/postflop/expansion';
 import type { StudyState } from '@/lib/postflop/session';
 import { pathEventLabel, streetCards, streetName } from '@/lib/postflop/study';
 
-type AuditState = Pick<StudyState, 'street' | 'phase' | 'options' | 'audit' | 'previousAudit' | 'auditAdditions' | 'auditUnverified' | 'auditCancelling' | 'recommendation' | 'recommendationOpportunity' | 'recommendationReason' | 'riverTrials' | 'replayedTrial' | 'referenceOffer' | 'reusedOffer'>;
+type AuditState = Pick<StudyState, 'street' | 'phase' | 'options' | 'audit' | 'previousAudit' | 'auditAdditions' | 'adaptiveAudit' | 'auditUnverified' | 'auditCancelling' | 'recommendation' | 'recommendationOpportunity' | 'recommendationReason' | 'riverTrials' | 'replayedTrial' | 'referenceOffer' | 'reusedOffer'>;
 
 const button = 'min-h-11 rounded border border-border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40';
 const seats = ['OOP', 'IP'] as const;
@@ -32,20 +32,22 @@ function ExpansionSizes({ additions }: { additions: ExpansionSize[] }) {
   </ul>;
 }
 
-export function ExpandedTreeAudit({ state, disabled, onRun, onCancel, onApply, onChooseReference }: {
+export function ExpandedTreeAudit({ state, disabled, onRun, onRunAdaptive, onCancel, onApply, onChooseReference }: {
   state: AuditState;
   disabled: boolean;
   onRun: () => void;
+  onRunAdaptive?: () => void;
   onCancel: () => void;
   onApply: () => void;
   onChooseReference: () => void;
 }) {
-  const { street, audit, previousAudit, auditAdditions, auditUnverified, auditCancelling, recommendation, recommendationOpportunity, referenceOffer, reusedOffer } = state;
+  const { street, audit, previousAudit, auditAdditions, adaptiveAudit, auditUnverified, auditCancelling, recommendation, recommendationOpportunity, referenceOffer, reusedOffer } = state;
   const pending = state.phase === 'auditing';
   const cards = streetCards[street];
   const startingStreet = streetName(cards);
   const change = audit && previousAudit ? audit.expandedNashConvBb - previousAudit.expandedNashConvBb : null;
   const repeatRiverAudit = street === 'river' && (state.replayedTrial || reusedOffer) && !!audit?.candidates.length;
+  const offerAdaptive = onRunAdaptive && !pending && !adaptiveAudit;
   const actionLabel = pending ? 'Cancel audit' : repeatRiverAudit ? 'Test more river sizes' : 'Run expanded-tree audit';
   const addedFraction = audit ? (audit.addedResponseGainBb[0] + audit.addedResponseGainBb[1]) / audit.startingPotBb : 0;
   const target = state.options.targetPotFraction;
@@ -60,12 +62,21 @@ export function ExpandedTreeAudit({ state, disabled, onRun, onCancel, onApply, o
         {!audit && !pending && <p className="text-muted">Gains from omitted sizes are unmeasured. Audit additional {street} bets and raises against this strategy.</p>}
         {pending && <p className="text-muted">Evaluating a reference strategy with extra {street} sizes. Cancellation takes effect after the current calculation.</p>}
       </div>
-      {(!audit || pending || repeatRiverAudit) && <button type="button" className={button} disabled={pending ? auditCancelling : disabled} onClick={pending ? onCancel : onRun}>
-        {auditCancelling ? 'Cancelling audit…' : actionLabel}
-      </button>}
+      <div className="flex flex-wrap gap-2">
+        {(!audit || pending || repeatRiverAudit || (adaptiveAudit && !reusedOffer)) && <button type="button" className={button} disabled={pending ? auditCancelling : disabled} onClick={pending ? onCancel : onRun}>
+          {auditCancelling ? 'Cancelling audit…' : actionLabel}
+        </button>}
+        {offerAdaptive && <button type="button" className={button} disabled={disabled} aria-describedby="study-adaptive-audit-scope" onClick={onRunAdaptive}>Run adaptive audit</button>}
+      </div>
     </div>
+    {offerAdaptive && <p id="study-adaptive-audit-scope" className="text-muted">Selects omitted flop sizes using the pot, stacks and configured wagers. The 0.5% NashConv target covers only the resulting menu.</p>}
     {auditUnverified && !pending && <p className="break-words text-muted">{auditUnverified}</p>}
     {audit && <>
+      {adaptiveAudit && <div className="space-y-1 text-muted">
+        <p>Adaptive audit screened {adaptiveAudit.screenedCandidates} candidates across the player menus. Of {adaptiveAudit.legalCandidates} legal choices, the solver added {auditAdditions.length} {auditAdditions.length === 1 ? 'size' : 'sizes'}.</p>
+        <ExpansionSizes additions={auditAdditions} />
+        <p>{adaptiveAudit.warmStart ? 'Training started from the original strategy.' : 'Training used the regular initialization.'} The reference met 0.5% NashConv for the included sizes.</p>
+      </div>}
       <dl className="grid grid-cols-2 gap-2 tabular-nums sm:grid-cols-3">
         {seats.map((seat, i) => <div key={seat} className="rounded border border-border p-2">
           <dt className="text-muted">{seat} added response gain</dt>
@@ -87,7 +98,7 @@ export function ExpandedTreeAudit({ state, disabled, onRun, onCancel, onApply, o
       {reusedOffer && <p>The active strategy is the qualified strategy from this audit.</p>}
       {audit.candidates.length > 0 && <details>
         <summary className="min-h-11 cursor-pointer">Sizes tested on the {startingStreet.toLowerCase()}</summary>
-        <ExpansionSizes additions={auditAdditions} />
+        {!adaptiveAudit && <ExpansionSizes additions={auditAdditions} />}
         <p className="mt-2 text-muted">The audit adds these sizes to the configured {street} grid wherever betting rules allow them. Later streets use their configured sizes.</p>
         <h3 className="mt-3 font-semibold">Gain by first added action</h3>
         <p className="text-muted">Each row allows one new action at the indicated decision, then all expanded continuations. These gains overlap and cannot be summed.</p>

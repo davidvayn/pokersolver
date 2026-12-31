@@ -242,7 +242,7 @@ in its own game, improve against the same reference and have total expanded
 NashConv at most the smaller of the selected tolerance and 0.5% of the pot.
 Trial preflight counts the base and reference while both remain live.
 
-The worker calls `finish_training()` on the qualified base and reference.
+The worker finalizes the qualified base and reference with `finish_training()`.
 This opt-in, irreversible transition drops regret storage, training runout
 tables, packed staging and per-lane training buffers. It keeps the frozen
 average, its scales, the evaluation buffers and the policy identity. A
@@ -252,6 +252,26 @@ Shortlisted river trials stay trainable through the expanded quality gate.
 The original solve projection and peak counters still include training.
 Audit preflight counts retained live bytes and the existing scratch and
 view allowances. The WASM linear memory can retain its high-water size.
+
+For a Standard flop the base calls `freeze_for_expansion()`, which can
+retain signed f32 regrets on a seeded solve before finalization. Both the
+temporary copy and the resident seed must fit the budget. A conventional
+audit, an incompatible schedule or memory pressure releases the seed before
+cold planning. An audit that still cannot fit returns `audit-unverified`
+and preserves the original strategy.
+
+An [adaptive audit](adaptive-refinement-2026-12-30.md) rebuilds its size
+selection from the base game in the worker and validates it again at the
+client boundary. The warm transfer checks the full root state, ordered
+weighted ranges and a strict action-tree extension before writing to a
+fresh seeded session. The versioned warm algorithm binds
+`warmStart: [sourceStrategyKey, strength]` into the strategy identity.
+The native `river` command accepts `warmStartFrom` with the source game,
+schedule, iterations, strategy key and strength and verifies the source
+before replay. Only a pair of new non-shove openings in an unacted,
+raise-free flop with unchanged later streets enables selective training.
+The full f64 profile and best-response computations apply to every branch
+at each quality check, including branches skipped during training.
 
 Single-reference audit runtime includes preparation, training, qualification
 and comparison durations in `auditPhases`. These exclude worker delivery

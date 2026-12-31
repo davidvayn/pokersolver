@@ -1,5 +1,6 @@
 // Evaluate expansion-browser-source.mjs output and then this script in the
 // same foreground /solver tab. Pass this build's emitted app worker URL.
+// Pass adaptive: true to opt into the worker's experimental audit path.
 (() => {
   const defaultFixtureIds = ['flop-100bb-32', 'river-broad'];
   const fixtureIds = [...defaultFixtureIds, 'flop-100bb-64', 'flop-100bb-128'];
@@ -123,7 +124,13 @@
       Number.isFinite(audit.expandedNashConvBb) && audit.expandedNashConvBb >= 0;
   }
 
-  async function measure({ fixture, workerUrl, limitMs, options, row, setPending }) {
+  function validAdaptiveMetadata(metadata) {
+    return Number.isSafeInteger(metadata?.screenedCandidates) && metadata.screenedCandidates >= 0 &&
+      Number.isSafeInteger(metadata.legalCandidates) && metadata.legalCandidates >= 0 &&
+      metadata.legalCandidates <= metadata.screenedCandidates && typeof metadata.warmStart === 'boolean';
+  }
+
+  async function measure({ fixture, workerUrl, limitMs, options, row, setPending, adaptive }) {
     const { game } = fixture;
     const started = performance.now();
     const worker = new Worker(workerUrl);
@@ -142,14 +149,15 @@
       row.baseline.view = viewMetadata(baseView);
 
       const activeKeys = { gameKey: base.gameKey, strategyKey: base.strategyKey };
-      const audited = await send('audit', { kind: 'audit', ...activeKeys });
+      const audited = await send('audit', { kind: 'audit', ...activeKeys, ...(adaptive ? { adaptive: true } : {}) });
       row.audit = withoutReply(audited);
+      if (audited.reply?.adaptive !== undefined) row.audit.adaptive = audited.reply.adaptive;
       if (audited.status !== 'delivered') return audited.status;
       const { expandedSnapshot: reference, audit: original, retainedPolicy, riverTrials, runtime, combinedEstimatedPeakBytes } = audited.reply;
       Object.assign(row.audit, { reference, score: original, retainedPolicy, riverTrials, runtime, combinedEstimatedPeakBytes });
       if (audited.reply.kind !== 'audit' || audited.reply.gameKey !== base.gameKey || audited.reply.strategyKey !== base.strategyKey ||
         !qualifies(reference, game, options) || reference.gameKey === base.gameKey || !matchesAudit(original, base, reference) ||
-        !validRuntime(runtime) || !memoryBytes(combinedEstimatedPeakBytes) ||
+        (adaptive && !validAdaptiveMetadata(row.audit.adaptive)) || !validRuntime(runtime) || !memoryBytes(combinedEstimatedPeakBytes) ||
         combinedEstimatedPeakBytes < reference.estimatedPeakBytes || combinedEstimatedPeakBytes > options.memoryBudgetBytes) {
         return 'invalid-audit';
       }
@@ -184,7 +192,7 @@
       }
       row.apply.view = viewMetadata(promotedView);
       row.endToEndMs = applied.delivered - started;
-      const after = checked?.expandedNashConvBb ?? promoted.quality.nashConvBb;
+      const after = fullReference ? promoted.quality.nashConvBb : checked.expandedNashConvBb;
       row.quality = {
         startingPotBb: original.startingPotBb, targetPotFraction: options.targetPotFraction,
         originalExpandedNashConvBb: original.expandedNashConvBb, refinedNashConvBb: promoted.quality.nashConvBb,
@@ -210,11 +218,11 @@
 
   globalThis.postflopRefinementBenchmark = async function ({
     workerUrl, ids = defaultFixtureIds, repeats = 1, limitMs = 60_000, cacheState = 'unspecified',
-    memoryBudgetBytes = defaultMemoryBudgetBytes,
+    memoryBudgetBytes = defaultMemoryBudgetBytes, adaptive = false,
   }) {
     if (globalThis.postflopRefinementReport?.complete === false) throw new Error('A refinement benchmark is already running');
     if (!workerUrl || !ids.length || ids.some(id => !fixtureIds.includes(id)) ||
-      !Number.isSafeInteger(repeats) || repeats < 1 || !Number.isFinite(limitMs) || limitMs <= 0) {
+      !Number.isSafeInteger(repeats) || repeats < 1 || !Number.isFinite(limitMs) || limitMs <= 0 || typeof adaptive !== 'boolean') {
       throw new Error('Invalid refinement benchmark schedule');
     }
     if (!memoryBytes(memoryBudgetBytes) || memoryBudgetBytes < 16_777_216 || memoryBudgetBytes > 4_000_000_000) {
@@ -229,6 +237,7 @@
       measurement: 'fresh worker creation through verified activation delivery, with separate navigation round trips',
       cacheState, userAgent: navigator.userAgent, hardwareConcurrency: navigator.hardwareConcurrency,
       crossOriginIsolated, workerUrl, options, fixtures, repeats, limitMs, results: [], pending: null, active: null, complete: false,
+      ...(adaptive ? { adaptive: true } : {}),
     };
     try {
       for (let trial = 0; trial < repeats; trial++) {
@@ -243,7 +252,7 @@
           };
           document.addEventListener('visibilitychange', onVisibility);
           try {
-            row.status = await measure({ fixture, workerUrl, limitMs, options, row, setPending });
+            row.status = await measure({ fixture, workerUrl, limitMs, options, row, setPending, adaptive });
           } catch (error) {
             row.status = 'benchmark-error';
             row.reason = String(error);

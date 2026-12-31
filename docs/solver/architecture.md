@@ -43,9 +43,15 @@ reference game and strategy keys. The added-gain screen is separate from
 solve qualification.
 
 The worker [releases training storage](wide-refinement-2026-12-30.md) after
-the base and reference each qualify. The retained averages still support
-exact best responses, activation and navigation. Audit preflight uses the
-remaining live allocations, preserving the original working-memory budget.
+each solve qualifies. On eligible Standard flops it can retain a compact
+regret copy for an [adaptive audit](adaptive-refinement-2026-12-30.md).
+This optional Custom workflow screens first-street bet and raise sizes
+before allocating the expanded tree. Compatible references reuse the base
+policy and may train only the new opening branches for the first 48 steps.
+Qualification and comparison always cover the entire selected tree.
+Audit preflight counts the retained copy and can discard it to fit a cold
+solve. Frozen averages still support exact best responses, activation,
+undo and navigation. Practice continues to use its pinned policy.
 
 On eligible deep flops with 16–256 live hands per side, the worker can
 [reuse exact all-in payouts during training](dcfr-extended-2026-12-21.md).

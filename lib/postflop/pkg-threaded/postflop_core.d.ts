@@ -20,10 +20,14 @@ export class RiverSession {
      */
     checkpoint(): string;
     finish_training(): void;
+    freeze_for_expansion(): void;
     game_key(): string;
+    has_warm_regrets(): boolean;
     constructor(json: string);
+    release_warm_regrets(): void;
     step(count: number): void;
     view(strategy_key: string, path_json: string): string;
+    warm_start_from(source: RiverSession, strength: number): void;
 }
 
 export function initThreadPool(num_threads: number): Promise<any>;
@@ -66,10 +70,14 @@ export interface InitOutput {
     readonly riversession_check: (a: number) => [number, number, number, number];
     readonly riversession_checkpoint: (a: number) => [number, number, number, number];
     readonly riversession_finish_training: (a: number) => [number, number];
+    readonly riversession_freeze_for_expansion: (a: number) => [number, number];
     readonly riversession_game_key: (a: number) => [number, number];
+    readonly riversession_has_warm_regrets: (a: number) => number;
     readonly riversession_new: (a: number, b: number) => [number, number, number];
+    readonly riversession_release_warm_regrets: (a: number) => void;
     readonly riversession_step: (a: number, b: number) => [number, number];
     readonly riversession_view: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly riversession_warm_start_from: (a: number, b: number, c: number) => [number, number];
     readonly wbg_rayon_poolbuilder_build: (a: number) => void;
     readonly wbg_rayon_poolbuilder_numThreads: (a: number) => number;
     readonly wbg_rayon_poolbuilder_receiver: (a: number) => number;

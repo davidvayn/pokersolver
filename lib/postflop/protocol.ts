@@ -1,6 +1,6 @@
-import { applyExpansionBatch, buildExpandedGame, expansionShortlist, jointRiverShortlist, MAX_EXPANSION_ACTIONS, referenceExpansionFits } from './expansion';
+import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, expansionShortlist, jointRiverShortlist, MAX_EXPANSION_ACTIONS, referenceExpansionFits } from './expansion';
 import type { ExpansionSize } from './expansion';
-import type { CoreAction, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
+import type { AdaptiveAudit, CoreAction, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const integer = (v: unknown): v is number => finite(v) && Number.isSafeInteger(v) && v >= 0;
@@ -28,10 +28,31 @@ export function validateRuntime(value: unknown): asserts value is RiverRuntime {
     const v = r.auditPhases![k as keyof typeof r.auditPhases]; return finite(v) && v >= 0;
   }), 'audit phase timings');
 }
+const WARM_ALGORITHM = 'exact-flop-turn-river-dcfr-warm-f32x4-f64-v1';
+
+export function validateAdaptiveAudit(
+  value: unknown, game: PostflopGameSpec, base: RiverSnapshot, expanded: RiverSnapshot, adaptive: boolean,
+): asserts value is AdaptiveAudit | undefined {
+  if (!adaptive) {
+    requireData(value === undefined && expanded.warmStart === undefined, 'unexpected adaptive audit');
+    return;
+  }
+  requireData(game.board.length === 3 && base.quality.requestedPotFraction === 0.005 && object(value), 'adaptive audit eligibility');
+  const selection = buildAdaptiveGame(game);
+  const result = value as AdaptiveAudit;
+  requireData(selection.actions.length > 0 && result.screenedCandidates === selection.screenedCandidates &&
+    result.legalCandidates === selection.legalCandidates && result.warmStart === (expanded.warmStart !== undefined) &&
+    (!result.warmStart || expanded.warmStart?.[0] === base.strategyKey), 'adaptive audit source or screening');
+}
+
 export function validateSnapshot(value: unknown, game: PostflopGameSpec, options: RiverOptions, qualified = false): asserts value is RiverSnapshot {
   requireData(object(value), 'missing snapshot'); const s = value as RiverSnapshot;
   requireData(s.schemaVersion === 1 && isKey(s.gameKey) && isKey(s.strategyKey) && s.evBasis === 'incremental-from-study-root', 'snapshot identity/basis');
   requireData(typeof s.algorithm === 'string' && s.algorithm.length > 0 && typeof s.layout === 'string', 'algorithm/layout');
+  if (s.algorithm === WARM_ALGORITHM || s.warmStart !== undefined) {
+    requireData(s.algorithm === WARM_ALGORITHM && game.board.length === 3 && Array.isArray(s.warmStart) &&
+      s.warmStart.length === 2 && isKey(s.warmStart[0]) && finite(s.warmStart[1]) && s.warmStart[1] > 0, 'warm start identity');
+  }
   requireData([s.iterations,s.nodes,s.geometryNodes,s.boardContexts,s.boardKernels,s.comboActionCells,s.estimatedPeakBytes].every(integer) && s.iterations > 0 && s.nodes > 0, 'snapshot counters');
   requireData(s.estimatedPeakBytes <= options.memoryBudgetBytes && s.iterations <= 10_000_000, 'declared resource limits');
   validateQuality(s.quality, game, options, qualified);
@@ -45,7 +66,7 @@ export function validateCheckpoint(value: unknown, game: PostflopGameSpec, optio
   requireData(!c.quality.qualified && !('strategyKey' in c), 'unexpected intermediate strategy');
 }
 
-export function validateExpandedAudit(value: unknown, game: PostflopGameSpec, base: RiverSnapshot, expanded: RiverSnapshot, allowSameGame = false): asserts value is ExpandedAudit {
+export function validateExpandedAudit(value: unknown, game: PostflopGameSpec, base: RiverSnapshot, expanded: RiverSnapshot, allowSameGame = false, adaptive = false): asserts value is ExpandedAudit {
   requireData(object(value), 'missing expanded audit');
   const audit = value as ExpandedAudit;
   const sameGame = base.gameKey === expanded.gameKey;
@@ -64,7 +85,7 @@ export function validateExpandedAudit(value: unknown, game: PostflopGameSpec, ba
     audit.addedResponseGainBb.every((v, p) => close(v, audit.expandedBestResponseValueBb[p] - audit.restrictedBestResponseValueBb[p])) &&
     close(audit.expandedNashConvBb, audit.responseGainBb[0] + audit.responseGainBb[1]) &&
     close(audit.expandedExploitabilityBb, audit.expandedNashConvBb / 2), 'expanded response totals');
-  const expected = buildExpandedGame(game).actions;
+  const expected = (adaptive ? buildAdaptiveGame(game) : buildExpandedGame(game)).actions;
   requireData(Array.isArray(audit.candidates) && (sameGame ? audit.candidates.length === 0 : audit.candidates.length > 0) &&
     audit.candidates.length <= MAX_EXPANSION_ACTIONS && audit.candidates.length === expected.length, 'expanded candidate count');
   if (sameGame) {
@@ -121,6 +142,7 @@ export function validatePinnedSnapshot(snapshot: RiverSnapshot, expected: RiverS
   const { quality } = snapshot;
   requireData(snapshot.gameKey === expected.gameKey && snapshot.strategyKey === expected.strategyKey &&
     snapshot.iterations === expected.iterations && snapshot.algorithm === expected.algorithm &&
+    snapshot.warmStart?.[0] === expected.warmStart?.[0] && snapshot.warmStart?.[1] === expected.warmStart?.[1] &&
     quality.nashConvBb === expected.quality.nashConvBb &&
     quality.profileValueBb.every((v, p) => v === expected.quality.profileValueBb[p]) &&
     quality.bestResponseValueBb.every((v, p) => v === expected.quality.bestResponseValueBb[p]), 'retained snapshot identity');
@@ -133,7 +155,7 @@ function sameSizes(sizes: ExpansionSize[], expected: ExpansionSize[]) {
   });
 }
 
-export function validateRetainedPolicy(value: unknown, game: PostflopGameSpec, options: RiverOptions, base: RiverSnapshot, expanded: RiverSnapshot, audit: ExpandedAudit): asserts value is RetainedPolicy | undefined {
+export function validateRetainedPolicy(value: unknown, game: PostflopGameSpec, options: RiverOptions, base: RiverSnapshot, expanded: RiverSnapshot, audit: ExpandedAudit, adaptive = false): asserts value is RetainedPolicy | undefined {
   if (value === undefined) return;
   requireData(object(value), 'missing retained policy');
   const retained = value as RetainedPolicy;
@@ -141,9 +163,9 @@ export function validateRetainedPolicy(value: unknown, game: PostflopGameSpec, o
     retained.additions.length <= MAX_EXPANSION_ACTIONS &&
     retained.additions.every(size => object(size)), 'retained policy sizes');
   if (retained.audit === undefined) {
-    const reference = buildExpandedGame(game);
+    const reference = adaptive ? buildAdaptiveGame(game) : buildExpandedGame(game);
     requireData(game.board.length < 5 && sameSizes(retained.additions, reference.additions) &&
-      referenceExpansionFits(game, retained.additions), 'retained reference sizes');
+      referenceExpansionFits(game, retained.additions, adaptive), 'retained reference sizes');
     validateSnapshot(retained.snapshot, reference.game, options, true);
     validatePinnedSnapshot(retained.snapshot, expanded);
     requireData(retained.snapshot.quality.nashConvBb < audit.expandedNashConvBb, 'retained reference improvement');

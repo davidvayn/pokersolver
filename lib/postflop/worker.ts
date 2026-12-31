@@ -1,10 +1,10 @@
 import * as portable from './pkg/postflop_core.js';
 import { chooseWorkerPlan, decodeSolverPlan } from './backend';
 import type { SolverPlan } from './backend';
-import { buildExpandedGame, expansionShortlist, jointRiverShortlist, referenceExpansionFits } from './expansion';
+import { buildAdaptiveGame, buildExpandedGame, expansionShortlist, jointRiverShortlist, referenceExpansionFits } from './expansion';
 import type { ExpansionOpportunity, ExpansionSize } from './expansion';
-import { validPath, validateCheckpoint, validateExpandedAudit, validateRetainedPolicy, validateRiverTrials, validateSnapshot, validateView } from './protocol';
-import type { CoreReply, CoreRequest, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverTrial, RiverView, SolvePhases, TrainingSchedule } from './types';
+import { validPath, validateAdaptiveAudit, validateCheckpoint, validateExpandedAudit, validateRetainedPolicy, validateRiverTrials, validateSnapshot, validateView } from './protocol';
+import type { AdaptiveAudit, CoreReply, CoreRequest, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverCheckpoint, RiverOptions, RiverRequest, RiverResponse, RiverRuntime, RiverSnapshot, RiverTrial, RiverView, SolvePhases, TrainingSchedule } from './types';
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 import { runoutChecks, runoutSchedule, shouldCheckPolicy, useCompactFlopSchedule, useSeededFlopSchedule, useWideFlopSchedule } from './quality';
@@ -35,7 +35,7 @@ let lastProgress = 0;
 let lastDecision: RiverView | null = null;
 let views: FrozenViews | null = null;
 let viewQuota = 0;
-type AuditIdentity = Omit<Extract<RiverRequest, { kind: 'audit' | 'cancel-audit' }>, 'kind'>;
+type AuditIdentity = Omit<Extract<RiverRequest, { kind: 'audit' | 'cancel-audit' }>, 'kind' | 'adaptive'>;
 const RIVER_TRIAL_MAX_CELLS = 250_000;
 const RIVER_TRIAL_MAX_ITERATIONS = 512;
 const RIVER_TRIAL_BATCH = 8;
@@ -66,6 +66,7 @@ interface RiverScreening {
   trial?: PendingRiverTrial;
 }
 interface PendingAudit {
+  adaptive?: AdaptiveAudit;
   identity: AuditIdentity;
   expanded: InstanceType<typeof portable.RiverSession>;
   game: PostflopGameSpec;
@@ -108,9 +109,10 @@ function advance() {
     let snapshot: RiverCheckpoint | RiverSnapshot | null = null;
     if (checking) { mark = performance.now(); snapshot = JSON.parse(session!.checkpoint()); phases.qualificationMs += performance.now() - mark; }
     if (snapshot && 'strategyKey' in snapshot && snapshot.quality.qualified) {
-      // Navigation, exact responses and undo use the frozen averages. Give
-      // the training tables back before sizing any subsequent audit.
-      session!.finish_training();
+      // A Standard seeded flop may retain signed f32 regrets as an optional
+      // expansion seed. The live allocation counts against audit preflight.
+      if (baseGame!.board.length === 3 && baseOptions!.targetPotFraction === 0.005) session!.freeze_for_expansion();
+      else session!.finish_training();
       baseSnapshot = snapshot;
       strategyKey = snapshot.strategyKey;
       views = new FrozenViews(gameKey!, strategyKey, (key,path) => session!.view(key,path), viewQuota);
@@ -201,21 +203,47 @@ function releaseAlternatePolicy() {
   alternate?.session.free();
 }
 
-function startAudit(identity: AuditIdentity) {
+function planResidentAudit(game: PostflopGameSpec, adaptive: boolean) {
+  const plan = () => planAudit(game, baseOptions!, auditRetainedBytes(basePlan!.estimatedPeakBytes));
+  if (!session!.has_warm_regrets()) return plan();
+  if (adaptive) {
+    try {
+      const candidate = plan();
+      if (candidate.schedule === 'wide-flop-seeded') return candidate;
+    } catch (error) {
+      if (!(error instanceof Error && error.message.startsWith('memory-budget:'))) throw error;
+    }
+  }
+  // The optional seed must never displace a solve that otherwise fits.
+  session!.release_warm_regrets();
+  return plan();
+}
+
+function startAudit(identity: AuditIdentity, adaptive: boolean) {
   const auditStarted = performance.now();
   try {
     releaseAlternatePolicy();
-    const { game, actions, additions } = buildExpandedGame(baseGame!);
+    if (adaptive && (baseGame!.board.length !== 3 || baseOptions!.targetPotFraction !== 0.005)) {
+      throw new Error('Adaptive sizing requires a qualified Standard flop');
+    }
+    const selection = adaptive ? buildAdaptiveGame(baseGame!) : undefined;
+    const { game, actions, additions } = selection ?? buildExpandedGame(baseGame!);
     if (actions.length === 0) throw new Error('No additional legal wagers in the audit menu');
-    const retainedBytes = auditRetainedBytes(basePlan!.estimatedPeakBytes);
-    const { encoded, plan, schedule, combinedEstimatedPeakBytes } = planAudit(game, baseOptions!, retainedBytes);
+    const { encoded, plan, schedule, combinedEstimatedPeakBytes } = planResidentAudit(game, adaptive);
+    const warmStart = adaptive && schedule === 'wide-flop-seeded' && session!.has_warm_regrets();
     if (plan.gameKey === identity.gameKey) throw new Error('Expanded audit did not add any wagers');
     const checks = schedule && schedule !== 'wide-flop' ? runoutChecks(plan, baseOptions!.targetPotFraction, schedule) : null;
     engine.postflop_reset_allocation_peak();
     const expanded = new engine.RiverSession(encoded);
     const phases = { preparationMs: performance.now() - auditStarted, trainingMs: 0, qualificationMs: 0, comparisonMs: 0 };
+    const first = warmStart ? (plan.maximumPrivateRows < 128 ? 112 : 68) : checks?.first;
     pendingAudit = { identity, expanded, game, additions, plan, schedule, checks, combinedEstimatedPeakBytes, phases,
-      nextCheck: checks?.first ?? null, iterations: 0, started: auditStarted, lastProgress: auditStarted };
+      adaptive: selection && { screenedCandidates: selection.screenedCandidates, legalCandidates: selection.legalCandidates, warmStart },
+      nextCheck: first ?? null, iterations: 0, started: auditStarted, lastProgress: auditStarted };
+    if (warmStart) {
+      expanded.warm_start_from(session!, 0.18);
+      phases.preparationMs = performance.now() - auditStarted;
+    }
     if (expanded.game_key() !== plan.gameKey) throw new Error('Solver backend changed the planned expanded game');
     sendAuditProgress(pendingAudit, null);
     auditChannel.port2.postMessage(identity.requestId);
@@ -348,7 +376,7 @@ function finishAudit(
     const { session, game, plan, offer } = promotion;
     alternatePolicy = { session, game, plan, snapshot: offer.snapshot, runtime: auditedRuntime, offeredBy: active.identity };
   }
-  send({ ...active.identity, kind: 'audit', expandedSnapshot, audit, riverTrials,
+  send({ ...active.identity, kind: 'audit', expandedSnapshot, audit, riverTrials, ...(active.adaptive && { adaptive: active.adaptive }),
     retainedPolicy: promotion?.offer, combinedEstimatedPeakBytes: active.combinedEstimatedPeakBytes, runtime: auditedRuntime });
 }
 
@@ -371,7 +399,8 @@ function advanceAudit(requestId: number) {
       const start = performance.now();
       const audit: unknown = JSON.parse(session!.audit_expanded(active.expanded));
       active.phases.comparisonMs = performance.now() - start;
-      validateExpandedAudit(audit, baseGame!, baseSnapshot!, expandedSnapshot);
+      validateAdaptiveAudit(active.adaptive, baseGame!, baseSnapshot!, expandedSnapshot, !!active.adaptive);
+      validateExpandedAudit(audit, baseGame!, baseSnapshot!, expandedSnapshot, false, !!active.adaptive);
       if (baseGame!.board.length === 5 && computeThreads === 1) {
         const shortlist = expansionShortlist(baseGame!, audit.candidates);
         active.riverScreening = { shortlist, baseline: audit, trials: [] };
@@ -380,7 +409,7 @@ function advanceAudit(requestId: number) {
       }
       const river = baseGame!.board.length === 5;
       const promotion = !river && expandedSnapshot.quality.nashConvBb < audit.expandedNashConvBb &&
-        referenceExpansionFits(baseGame!, active.additions)
+        referenceExpansionFits(baseGame!, active.additions, !!active.adaptive)
         ? { session: active.expanded, game: active.game, plan: active.plan, offer: { additions: active.additions, snapshot: expandedSnapshot } }
         : undefined;
       finishAudit(active, expandedSnapshot, audit, river ? [] : undefined, promotion);
@@ -479,7 +508,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
   if (request.kind === 'audit' || request.kind === 'cancel-audit') {
     if (!session || !strategyKey || request.jobId !== jobId || request.gameKey !== gameKey || request.strategyKey !== strategyKey
       || !Number.isSafeInteger(request.requestId) || request.requestId <= 0) return;
-    const { kind, ...identity } = request;
+    const { kind, adaptive, ...identity } = request;
     if (kind === 'cancel-audit') {
       if (pendingAudit?.identity.requestId === identity.requestId) {
         failAudit(identity, 'Audit cancelled');
@@ -497,7 +526,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
         }
       }
     } else if (!pendingAudit) {
-      startAudit(identity);
+      startAudit(identity, adaptive === true);
     }
     return;
   }

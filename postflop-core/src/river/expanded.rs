@@ -141,40 +141,57 @@ fn evaluate(
     candidates: &mut [Candidate],
 ) -> Result<[f64; 2], CoreError> {
     let rows = base.game.spec.ranges.iter().map(Vec::len).max().unwrap() as u64;
-    let frames = |solve: &RiverSolve, own_vectors: usize| {
+    let frames = |solve: &RiverSolve, own_vectors: usize, parallel: bool| {
         solve
             .scratch
             .iter()
             .map(move |frame| {
+                let output = if parallel {
+                    frame.children.len()
+                } else {
+                    frame.own.len()
+                };
                 let cells = frame.policy.len()
                     + frame.other.len()
                     + frame.masses.len()
-                    + own_vectors * frame.own.len();
+                    + own_vectors * output;
                 cells as u64 * 8 + 1024
             })
             .sum::<u64>()
     };
     // Reserve room for every candidate buffer even though only check-raises
     // and the current decision's other candidates can be pending together.
-    let bytes = frames(base, 3)
-        + frames(expanded, 2)
-        + 5 * rows * 8
-        + candidates.len() as u64 * (rows * 8 + 1024)
-        + 8192;
+    let serial_frames = frames(base, 3, false) + frames(expanded, 2, false);
+    let bytes = serial_frames + 5 * rows * 8 + candidates.len() as u64 * (rows * 8 + 1024) + 8192;
     if bytes > AUDIT_SCRATCH_BYTES {
         return Err(invalid(
             "memory-budget",
             format!("expanded response scratch projects {bytes} bytes above the {AUDIT_SCRATCH_BYTES}-byte allowance"),
         ));
     }
-    let mut scratch = scratch::evaluation(&base.scratch, false)
-        .into_iter()
-        .map(|evaluation| Frame {
-            restricted: vec![0.0; evaluation.child.len()],
-            evaluation,
-        })
-        .collect::<Vec<_>>();
-    let mut continuation = scratch::evaluation(&expanded.scratch, false);
+    #[cfg(feature = "parallel")]
+    let mut lanes = {
+        let coordinator = frames(base, 3, true) + frames(expanded, 2, true);
+        let lane = serial_frames + rows * 8 + 1024;
+        let affordable =
+            AUDIT_SCRATCH_BYTES.saturating_sub(bytes - serial_frames + coordinator) / lane;
+        base.parallel_scratch
+            .len()
+            .min(expanded.parallel_scratch.len())
+            .min(affordable as usize)
+    };
+    #[cfg(feature = "parallel")]
+    if rows < 8 || base.game.spec.board.len() == 5 {
+        lanes = 0;
+    }
+    #[cfg(feature = "parallel")]
+    let mut parallel = (lanes >= 2).then(|| ParallelScratch::new(base, expanded, lanes));
+    #[cfg(feature = "parallel")]
+    let threaded = parallel.is_some();
+    #[cfg(not(feature = "parallel"))]
+    let threaded = false;
+    let mut scratch = Frame::allocate(base, threaded);
+    let mut continuation = scratch::evaluation(&expanded.scratch, threaded);
     let priors = [base.priors(0), base.priors(1)];
     let mass = base.game.compatible_mass;
     let mut best = [0.0; 2];
@@ -188,6 +205,8 @@ fn evaluate(
             prior: &priors[p],
             candidates,
             continuation: &mut continuation,
+            #[cfg(feature = "parallel")]
+            parallel: parallel.as_mut(),
         }
         .visit(
             0,
@@ -314,6 +333,18 @@ struct Frame {
     restricted: Vec<f64>,
 }
 
+impl Frame {
+    fn allocate(solve: &RiverSolve, parallel: bool) -> Vec<Self> {
+        scratch::evaluation(&solve.scratch, parallel)
+            .into_iter()
+            .map(|evaluation| Self {
+                restricted: vec![0.0; evaluation.child.len()],
+                evaluation,
+            })
+            .collect()
+    }
+}
+
 struct Values<'a> {
     profile: &'a mut [f64],
     restricted: &'a mut [f64],
@@ -334,6 +365,121 @@ impl Values<'_> {
             expanded: self.expanded,
         }
     }
+
+    fn prefix(&mut self, len: usize) -> Values<'_> {
+        Values {
+            profile: &mut self.profile[..len],
+            restricted: &mut self.restricted[..len],
+            expanded: &mut self.expanded[..len],
+        }
+    }
+}
+
+#[cfg(feature = "parallel")]
+impl<'a> Values<'a> {
+    fn chunks(self, width: usize) -> impl Iterator<Item = Self> {
+        self.profile
+            .chunks_mut(width)
+            .zip(self.restricted.chunks_mut(width))
+            .zip(self.expanded.chunks_mut(width))
+            .map(|((profile, restricted), expanded)| Self {
+                profile,
+                restricted,
+                expanded,
+            })
+    }
+}
+
+#[cfg(feature = "parallel")]
+struct ParallelScratch {
+    shared: Vec<Vec<Frame>>,
+    continuation: Vec<scratch::ParallelFrame>,
+}
+
+#[cfg(feature = "parallel")]
+impl ParallelScratch {
+    fn new(base: &RiverSolve, expanded: &RiverSolve, lanes: usize) -> Self {
+        let rows = base.game.spec.ranges.iter().map(Vec::len).max().unwrap();
+        Self {
+            shared: (0..lanes).map(|_| Frame::allocate(base, false)).collect(),
+            continuation: (0..lanes)
+                .map(|_| scratch::ParallelFrame {
+                    frames: Vec::new(),
+                    evaluation: scratch::evaluation(&expanded.scratch, false),
+                    own: Vec::new(),
+                    other: vec![0.0; rows],
+                })
+                .collect(),
+        }
+    }
+
+    fn evaluate_chance(
+        &mut self,
+        [(base, children), (expanded, wide_children)]: [(&RiverSolve, &[usize]); 2],
+        player: usize,
+        weighted: &[f64],
+        width: usize,
+        values: Values<'_>,
+    ) {
+        // Each card owns its output. An omitted action below its arrival
+        // affects the full response, but is outside the candidate shortlist.
+        let lanes = self.shared.len();
+        let batch = if base.nodes[children[0]].state.board.len() == 4 {
+            1
+        } else {
+            children.len().div_ceil(lanes)
+        };
+        let jobs = std::sync::Mutex::new(
+            children
+                .chunks(batch)
+                .zip(wide_children.chunks(batch))
+                .zip(values.chunks(batch * width)),
+        );
+        rayon::in_place_scope(|scope| {
+            for (lane, (shared, continuation)) in self
+                .shared
+                .iter_mut()
+                .zip(&mut self.continuation)
+                .enumerate()
+            {
+                let jobs = &jobs;
+                let mut run = move || {
+                    let reach = &mut continuation.other[..weighted.len()];
+                    let mut walk = Walk {
+                        base,
+                        expanded,
+                        player,
+                        prior: &[],
+                        candidates: &mut [],
+                        continuation: &mut continuation.evaluation,
+                        parallel: None,
+                    };
+                    loop {
+                        let next = jobs.lock().unwrap().next();
+                        let Some(((cards, wide_cards), values)) = next else {
+                            break;
+                        };
+                        for ((&a, &b), out) in
+                            cards.iter().zip(wide_cards).zip(values.chunks(width))
+                        {
+                            let child = &base.nodes[a];
+                            mask_reach(
+                                weighted,
+                                &base.kernel(child.context).valid[1 - player],
+                                reach,
+                            );
+                            walk.visit(a, b, reach, out, &mut shared[child.depth..]);
+                        }
+                    }
+                };
+                if lane + 1 == lanes {
+                    run();
+                } else {
+                    scope.spawn(move |_| run());
+                }
+            }
+        });
+    }
 }
 
 struct Walk<'a> {
@@ -343,6 +489,8 @@ struct Walk<'a> {
     prior: &'a [f64],
     candidates: &'a mut [Candidate],
     continuation: &'a mut [scratch::EvalFrame],
+    #[cfg(feature = "parallel")]
+    parallel: Option<&'a mut ParallelScratch>,
 }
 
 impl Walk<'_> {
@@ -361,7 +509,14 @@ impl Walk<'_> {
         let wide = &expanded.nodes[expanded_id];
         let (frame, tail) = scratch.split_first_mut().expect("bounded tree depth");
         let width = out.profile.len();
-        let masses = &mut frame.evaluation.masses;
+        let scratch::EvalFrame {
+            policy,
+            other,
+            child: profile,
+            response,
+            masses,
+            ..
+        } = &mut frame.evaluation;
         if matches!(node.state.phase, Phase::Fold | Phase::Showdown) {
             base.kernel(node.context).values_into(
                 p,
@@ -381,11 +536,11 @@ impl Walk<'_> {
         if opponent.iter().all(|&w| w == 0.0) {
             return;
         }
-        let reach = &mut frame.evaluation.other[..opponent.len()];
-        let mut child = Values {
-            profile: &mut frame.evaluation.child[..width],
-            restricted: &mut frame.restricted[..width],
-            expanded: &mut frame.evaluation.response[..width],
+        let reach = &mut other[..opponent.len()];
+        let mut children = Values {
+            profile,
+            restricted: &mut frame.restricted,
+            expanded: response,
         };
         if node.state.phase == Phase::Chance {
             let denom = (48 - node.state.board.len()) as f64;
@@ -393,6 +548,24 @@ impl Walk<'_> {
             for (w, &r) in weighted.iter_mut().zip(opponent) {
                 *w = r / denom;
             }
+            #[cfg(feature = "parallel")]
+            if node.children.len() >= 8 && width >= 8 {
+                if let Some(parallel) = self.parallel.as_deref_mut() {
+                    let mut outputs = children.prefix(node.children.len() * width);
+                    parallel.evaluate_chance(
+                        [(base, &node.children), (expanded, &wide.children)],
+                        p,
+                        weighted,
+                        width,
+                        outputs.borrow(),
+                    );
+                    for child in outputs.chunks(width) {
+                        out.add(&child);
+                    }
+                    return;
+                }
+            }
+            let mut child = children.prefix(width);
             for (&a, &b) in node.children.iter().zip(&wide.children) {
                 mask_reach(
                     weighted,
@@ -405,11 +578,12 @@ impl Walk<'_> {
             return;
         }
 
+        let mut child = children.prefix(width);
         let actor = usize::from(node.state.to_act.unwrap());
         let own = actor == p;
         let actions = node.actions.len();
         let rows = base.game.spec.ranges[actor].len();
-        let policy = &mut frame.evaluation.policy[..actions * rows];
+        let policy = &mut policy[..actions * rows];
         base.averages().policy(base_id, node, policy);
         if own {
             out.restricted.fill(f64::NEG_INFINITY);
@@ -467,6 +641,13 @@ impl Walk<'_> {
                 // history. A responder can enter it, after which the entire
                 // continuation uses the expanded opponent's frozen rows.
                 let depth = expanded.nodes[wide_child].depth;
+                #[cfg(feature = "parallel")]
+                let workers = self
+                    .parallel
+                    .as_deref_mut()
+                    .map(|parallel| parallel.continuation.as_mut_slice());
+                #[cfg(not(feature = "parallel"))]
+                let workers = None;
                 expanded.evaluate_into::<true>(
                     wide_child,
                     p,
@@ -474,7 +655,7 @@ impl Walk<'_> {
                     child.expanded,
                     child.profile,
                     &mut self.continuation[depth..],
-                    None,
+                    workers,
                 );
                 maximize(out.expanded, child.expanded);
                 if node.depth <= 2 {
@@ -525,4 +706,69 @@ fn maximize(values: &mut [f64], child: &[f64]) {
 
 fn mean(prior: &[f64], values: &[f64], mass: f64) -> f64 {
     values.iter().zip(prior).map(|(v, w)| v * w).sum::<f64>() / mass
+}
+
+#[cfg(all(test, feature = "parallel", not(target_arch = "wasm32")))]
+mod tests {
+    use super::*;
+    use crate::{cards::Combo, game::ComboWeight, river::SolveOptions, rules::Size, GameSpec};
+
+    #[test]
+    fn card_batches_preserve_exact_expanded_responses_and_candidate_gains() {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(3)
+            .build()
+            .unwrap()
+            .install(|| {
+                let data: serde_json::Value =
+                    serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json"))
+                        .unwrap();
+                let mut game: GameSpec =
+                    serde_json::from_value(data["fixtures"][3]["game"].clone()).unwrap();
+                game.stacks = [5_000; 2];
+                game.betting.max_raises = Some(0);
+                game.betting.include_all_in = false;
+                for street in &mut game.betting.streets[1..] {
+                    street.bets = std::array::from_fn(|_| vec![Size::To { chips: 2_000 }]);
+                }
+                game.ranges = std::array::from_fn(|p| {
+                    let start = 24 + 8 * p as u8;
+                    (start..start + 8)
+                        .map(|card| ComboWeight {
+                            combo_key: Combo::new(card, 40 + p as u8).key() as u16,
+                            weight: f64::from(card - start + 1),
+                        })
+                        .collect()
+                });
+                let mut wider = game.clone();
+                for street in &mut wider.betting.streets[1..] {
+                    street.bets[0].push(Size::To { chips: 3_000 });
+                }
+                let mut base = RiverSolve::new(game, SolveOptions::default()).unwrap();
+                let mut expanded = RiverSolve::new(wider, SolveOptions::default()).unwrap();
+                base.step(4).unwrap();
+                expanded.step(4).unwrap();
+                let quality = base.check().unwrap().quality;
+                assert_eq!(base.parallel_scratch.len(), 4);
+
+                let run = |base: &RiverSolve, expanded: &RiverSolve| {
+                    let mut candidates = Vec::new();
+                    assert!(
+                        validate_tree(base, expanded, 0, 0, &mut Vec::new(), &mut candidates)
+                            .unwrap()
+                    );
+                    assert_eq!(candidates.len(), 1);
+                    let response =
+                        evaluate(base, expanded, &quality, 1e-8, &mut candidates).unwrap();
+                    (
+                        response.map(f64::to_bits),
+                        candidates[0].result.gain_bb.to_bits(),
+                    )
+                };
+                let threaded = run(&base, &expanded);
+                base.parallel_scratch.clear();
+                expanded.parallel_scratch.clear();
+                assert_eq!(run(&base, &expanded), threaded);
+            });
+    }
 }

@@ -1,12 +1,12 @@
 import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
-import { isKey, requireData, validateCheckpoint, validateExpandedAudit, validatePinnedSnapshot, validateRetainedPolicy, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
+import { isKey, requireData, validateAdaptiveAudit, validateCheckpoint, validateExpandedAudit, validatePinnedSnapshot, validateRetainedPolicy, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
 export type RiverUpdate = RiverResponse | { kind: 'starting' | 'overrun' | 'cancelled'; jobId: number };
 type PendingRequest =
   | { kind: 'view'; path: string[]; restore: boolean }
   | { kind: 'activate'; path: string[]; game: PostflopGameSpec; snapshot: RiverSnapshot }
-  | { kind: 'audit'; expandedGameKey: string | null; iterations: number; cancelling: boolean };
+  | { kind: 'audit'; expandedGameKey: string | null; iterations: number; cancelling: boolean; adaptive: boolean };
 const auditCancelled = 'Audit cancelled';
 let nextJob = 1;
 
@@ -119,9 +119,10 @@ export class RiverClient {
                   message.runtime.allocatorPeakBytes <= options.memoryBudgetBytes, 'expanded audit working memory');
                 requireData(message.expandedSnapshot.iterations >= pending.iterations &&
                   (!pending.expandedGameKey || message.expandedSnapshot.gameKey === pending.expandedGameKey), 'expanded snapshot identity');
-                validateExpandedAudit(message.audit, activeGame, this.snapshot, message.expandedSnapshot);
+                validateAdaptiveAudit(message.adaptive, activeGame, this.snapshot, message.expandedSnapshot, pending.adaptive);
+                validateExpandedAudit(message.audit, activeGame, this.snapshot, message.expandedSnapshot, false, pending.adaptive);
                 validateRiverTrials(message.riverTrials, activeGame, options, this.snapshot, message.expandedSnapshot, message.audit);
-                validateRetainedPolicy(message.retainedPolicy, activeGame, options, this.snapshot, message.expandedSnapshot, message.audit);
+                validateRetainedPolicy(message.retainedPolicy, activeGame, options, this.snapshot, message.expandedSnapshot, message.audit, pending.adaptive);
               } else {
                 requireData(typeof message.reason === 'string' && message.reason.length > 0, 'audit refusal details');
               }
@@ -162,12 +163,12 @@ export class RiverClient {
         targetGameKey: snapshot.gameKey, targetStrategyKey: snapshot.strategyKey, path } satisfies RiverRequest);
     } catch (error) { this.fail(String(error)); }
   }
-  audit() {
+  audit(adaptive = false) {
     if (!this.worker || !this.snapshot) throw new Error('No qualified postflop snapshot');
     if (this.pending) throw new Error('A postflop request is already running');
-    this.pending = { kind: 'audit', expandedGameKey: null, iterations: 0, cancelling: false };
+    this.pending = { kind: 'audit', expandedGameKey: null, iterations: 0, cancelling: false, adaptive };
     this.request++;
-    this.sendAudit('audit', this.worker, this.snapshot);
+    this.sendAudit('audit', this.worker, this.snapshot, adaptive);
   }
   cancelAudit() {
     if (!this.worker || !this.snapshot || this.pending?.kind !== 'audit' || this.pending.cancelling) return false;
@@ -175,10 +176,10 @@ export class RiverClient {
     this.sendAudit('cancel-audit', this.worker, this.snapshot);
     return true;
   }
-  private sendAudit(kind: 'audit' | 'cancel-audit', worker: Port, snapshot: RiverSnapshot) {
+  private sendAudit(kind: 'audit' | 'cancel-audit', worker: Port, snapshot: RiverSnapshot, adaptive = false) {
     try {
       worker.postMessage({ schemaVersion: 1, kind, jobId: this.job, gameKey: snapshot.gameKey,
-        strategyKey: snapshot.strategyKey, requestId: this.request } satisfies RiverRequest);
+        strategyKey: snapshot.strategyKey, requestId: this.request, ...(adaptive ? { adaptive: true } : {}) } satisfies RiverRequest);
     } catch (error) { this.fail(String(error)); }
   }
   private clearTimer() { if (this.timer !== null) clearTimeout(this.timer); this.timer = null; }

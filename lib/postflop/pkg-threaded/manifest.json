@@ -31,7 +31,7 @@
     },
     {
       "path": "postflop-core/src/bin/river.rs",
-      "sha256": "7b0fc8bf1ee3a6013395147d8fd40aa4915b56f6983d09934f540b5d0cdc60a2"
+      "sha256": "19230b8e00d855af15a18b8b6433469cab71c133527590b4b6722bb575553649"
     },
     {
       "path": "postflop-core/src/cards.rs",
@@ -47,7 +47,7 @@
     },
     {
       "path": "postflop-core/src/lib.rs",
-      "sha256": "44ab6a339d04be64cb838f8f42425a34780f6bbaa18df9b5175ece94fe4612d1"
+      "sha256": "b5268cd22e63f449a296676e145634f302874ded12fd77a2aa330094e046223c"
     },
     {
       "path": "postflop-core/src/memory.rs",
@@ -75,7 +75,7 @@
     },
     {
       "path": "postflop-core/src/river/expanded.rs",
-      "sha256": "7d996f31d1f2ba1ac805d0582b3fbaac125a57d9c2a745b4bf6f7c7b656d408a"
+      "sha256": "fdf32e55754d616077891ce4eeec3b00d0f717568aaa2fd3154efcded2e15be1"
     },
     {
       "path": "postflop-core/src/river/initialize.rs",
@@ -107,7 +107,7 @@
     },
     {
       "path": "postflop-core/src/river/mod.rs",
-      "sha256": "feeb9dbf4e17c70bbfeee0a2ad88ac49a989f2198b0e9657d03cff19fc65c530"
+      "sha256": "d8cc6ef833348fd7e5897e7f4dd32715c63b91af155b9c4dcaf241973b05ab12"
     },
     {
       "path": "postflop-core/src/river/parallel_eval.rs",
@@ -128,6 +128,10 @@
     {
       "path": "postflop-core/src/river/scratch.rs",
       "sha256": "3ab11284d5fd5d4460f892cbc420955ef5678fcf27796f609d0a56ead21eef17"
+    },
+    {
+      "path": "postflop-core/src/river/selective_warm.rs",
+      "sha256": "36eae00dff624b732ae039a66b4ceca4a07fdbb05a3eab096f36060ab622042c"
     },
     {
       "path": "postflop-core/src/river/training.rs",
@@ -170,6 +174,10 @@
       "sha256": "0ffab5c4c89f1fb70c329b7f93ab62eb7b3d8857a22530dc640ec19fc9717b84"
     },
     {
+      "path": "postflop-core/src/river/warm.rs",
+      "sha256": "f39178e5d8e0c61a5516becb3fcd53f2c8aa369ac194c2f9c684351b3ce981e1"
+    },
+    {
       "path": "postflop-core/src/rules.rs",
       "sha256": "5887a2f7a51540d20a37acefdfae3ce1c4132c0e2b7fbef3a05856fb3426f9ef"
     },
@@ -189,19 +197,19 @@
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.d.ts",
-      "sha256": "03f50a4958a6a6cd2a888c2174f0890fac90e0f22441200a3639d0022ed08031"
+      "sha256": "7d65e5012b3e5c5faa69190019362bbc93b4d158cba91b011c0aa45e6d4a9a97"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core.js",
-      "sha256": "6e3c8d8fb82db50bfad3023ddc7902c440b5cb792db3189c766a5d92d33fcb57"
+      "sha256": "4f750f6e81be280536748182a90beb3c1748b2fb9f503b60c5343d7bec6a1f48"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm",
-      "sha256": "e73347dd1502138dfd999fae4be2cf0457c42b4d12c7203e0d7925bd0e848dd3"
+      "sha256": "68f55808702ed1d01595b49c6e72b4395ac6b7c3a6ecd0d2afbef8020e396904"
     },
     {
       "path": "lib/postflop/pkg-threaded/postflop_core_bg.wasm.d.ts",
-      "sha256": "a5fc1da6d0d1a3e9741b60213666c058d588e227b94cfb751febaeacfc737d9e"
+      "sha256": "0f92705918cf4f0509ca4198fa24918637ed49d4825f7356171a74aad2b241a8"
     },
     {
       "path": "lib/postflop/pkg-threaded/snippets/wasm-bindgen-rayon-38edf6e439f6d70d/src/workerHelpers.js",

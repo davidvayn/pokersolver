@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PostflopStudy, studySolvePending } from './session';
 import type { RiverUpdate } from './client';
-import { applyExpansionBatch, buildExpandedGame, expansionShortlist } from './expansion';
+import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, expansionShortlist } from './expansion';
 import { applyBettingMenu } from './menus';
 import { fastFlopExample, riverGame } from './study';
 import { testExpandedAudit, testKey, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
@@ -146,6 +146,69 @@ describe('general study session interface',()=>{
     expect(f.study.applyRecommendation()).toBe(false);
     expect(f.transport.start).toHaveBeenCalledTimes(1);
     expect(f.study.act('check')).toBe(true);
+  });
+  it('limits adaptive audits to qualified Standard Custom flops', () => {
+    const f = setup();
+    f.study.solve();
+    f.complete();
+    expect(f.study.audit(true)).toBe(false);
+
+    f.study.edit(fastFlopExample(), 'flop');
+    f.study.solve();
+    f.complete();
+    expect(f.study.audit(true)).toBe(false);
+
+    f.study.edit({}, 'flop', { targetPotFraction: 0.005 });
+    f.study.setMenu('root');
+    f.study.solve();
+    f.complete();
+    expect(f.study.audit(true)).toBe(false);
+
+    f.study.setMenu('original');
+    f.study.solve();
+    expect(f.study.audit(true)).toBe(false);
+    f.complete();
+    expect(f.study.audit(true)).toBe(true);
+    expect(f.transport.audit).toHaveBeenCalledExactlyOnceWith(true);
+  });
+  it('replays a retained adaptive menu exactly and undoes it without solving it again', () => {
+    const f = setup();
+    f.study.edit({ ...fastFlopExample(), pot: '2', flopOopBet: '', flopIpBet: '', maxRaises: '0' }, 'flop',
+      { targetPotFraction: 0.005 });
+    f.study.solve();
+    f.complete();
+    f.study.act('check');
+    f.view(['check']);
+    const base = f.game();
+    const reference = buildAdaptiveGame(base);
+    expect(reference.game).not.toEqual(buildExpandedGame(base).game);
+    const { expandedSnapshot, ...result } = testExpandedAudit(base);
+    const adaptive = { screenedCandidates: reference.screenedCandidates, legalCandidates: reference.legalCandidates, warmStart: true };
+    const audit = { ...result.audit, candidates: reference.actions.map(({ path, actor, actionId, target }) =>
+      ({ path, actor, actionId, wagerTargetChips: target, gainBb: 0.1 })) };
+    const identity = { schemaVersion: 1, jobId: 1, requestId: 2, gameKey: testKey, strategyKey: testStrategyKey } as const;
+    expect(f.study.audit(true)).toBe(true);
+    f.emit({ ...identity, kind: 'audit', ...result, audit, adaptive, expandedSnapshot,
+      retainedPolicy: { additions: reference.additions, snapshot: expandedSnapshot } });
+    expect(f.state()).toMatchObject({ adaptiveAudit: adaptive, auditAdditions: reference.additions, path: ['check'] });
+    expect(f.study.chooseReference()).toBe(true);
+    expect(f.transport.activatePolicy).toHaveBeenLastCalledWith(reference.game, expandedSnapshot, ['check']);
+    f.emit({ ...identity, requestId: 3, kind: 'policy-activated', snapshot: expandedSnapshot,
+      view: { ...testView(reference.game, ['check']), gameKey: expandedSnapshot.gameKey, strategyKey: expandedSnapshot.strategyKey }, runtime: testRuntime });
+    expect(f.state()).toMatchObject({ adaptiveAudit: adaptive, appliedExpansions: reference.additions, adaptiveExpansionBatch: 0, canReuseUndo: true });
+    expect(f.study.canAuditAdaptively()).toBe(false);
+    expect(f.study.undoLastExpansion()).toBe(true);
+    expect(f.transport.activatePolicy).toHaveBeenLastCalledWith(base, testSnapshot(base), ['check']);
+    f.emit({ ...identity, requestId: 4, kind: 'policy-activated', snapshot: testSnapshot(base),
+      view: testView(base, ['check']), runtime: testRuntime });
+    expect(f.state()).toMatchObject({ adaptiveExpansionBatch: null, appliedExpansions: [], path: ['check'] });
+    expect(f.transport.start).toHaveBeenCalledTimes(1);
+
+    expect(f.study.chooseReference()).toBe(true);
+    f.emit({ ...identity, requestId: 5, kind: 'policy-activated', snapshot: expandedSnapshot,
+      view: { ...testView(reference.game, ['check']), gameKey: expandedSnapshot.gameKey, strategyKey: expandedSnapshot.strategyKey }, runtime: testRuntime });
+    f.study.solve();
+    expect(f.game()).toEqual(reference.game);
   });
   it('applies only the selected size in a fresh solve, keeps the draft and menu, and compares matching references', () => {
     const f = setup();

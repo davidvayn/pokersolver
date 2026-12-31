@@ -128,6 +128,7 @@ export function riverGame(draft: RiverDraft): PostflopGameSpec {
 export function configuredStudyGame(
   draft: RiverDraft, street: StudyStreet, menu: BettingMenu, appliedExpansions: readonly ExpansionSize[] = [],
   expansionBatchSizes: readonly number[] = appliedExpansions.map(() => 1),
+  adaptiveExpansionBatch: number | null = null,
 ) {
   if (draft.board.length !== streetCards[street]) {
     throw new StudyInputError('board', `Select ${streetCards[street]} ${street} board cards`);
@@ -136,10 +137,12 @@ export function configuredStudyGame(
   const prepared = prepareBettingMenu(custom, menu);
   let game = prepared.game;
   let offset = 0;
-  for (const count of expansionBatchSizes) {
+  for (const [index, count] of expansionBatchSizes.entries()) {
     const batch = appliedExpansions.slice(offset, offset + count);
     if (count < 1 || batch.length !== count) throw new Error('Invalid audited size batch');
-    if (count === 1) {
+    if (index === adaptiveExpansionBatch) {
+      game = applyExpansionBatch(game, batch, true);
+    } else if (count === 1) {
       const [size] = batch;
       const grid = game.betting.streets[game.board.length - 3];
       const configured = (size.kind === 'bet' ? grid.bets : grid.raises)[size.actor];

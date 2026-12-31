@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RiverClient, type RiverUpdate } from './client';
-import { applyExpansionBatch, buildExpandedGame, expansionShortlist, jointRiverShortlist } from './expansion';
+import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, expansionShortlist, jointRiverShortlist } from './expansion';
 import { testExpandedAudit, testGame, testKey, testOptions, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
 import type { PostflopGameSpec, RiverResponse, RiverTrial } from './types';
 function setup(game = testGame()) {
@@ -114,6 +114,7 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     f.client.audit();
     const identity = { requestId: 1, strategyKey: testStrategyKey };
     expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({ kind: 'audit', gameKey: testKey, ...identity }));
+    expect(f.ports[0].postMessage.mock.lastCall?.[0]).not.toHaveProperty('adaptive');
     expect(() => f.client.view([])).toThrow('audit is running');
     expect(() => f.client.audit()).toThrow('already running');
     const data = testExpandedAudit();
@@ -134,6 +135,48 @@ describe('postflop worker lifecycle and fail-closed decoding',()=>{
     f.client.view([]);
     f.send({ kind: 'view', requestId: 2, view: testView() });
     expect(f.events.at(-1)?.kind).toBe('view');
+    f.client.dispose();
+  });
+  it('sends adaptive mode only on the explicitly opted-in audit request', () => {
+    const f = setup(testGame([0, 5, 10]));
+    f.start();
+    f.complete();
+    f.client.audit(true);
+    expect(f.ports[0].postMessage).toHaveBeenLastCalledWith(expect.objectContaining({
+      kind: 'audit', gameKey: testKey, strategyKey: testStrategyKey, requestId: 1, adaptive: true,
+    }));
+    expect(f.client.cancelAudit()).toBe(true);
+    const cancel = f.ports[0].postMessage.mock.lastCall?.[0];
+    expect(cancel).toMatchObject({ kind: 'cancel-audit', gameKey: testKey, strategyKey: testStrategyKey, requestId: 1 });
+    expect(cancel).not.toHaveProperty('adaptive');
+    f.client.dispose();
+  });
+  it('pins an adaptive audit to its screened tree and frozen warm-start source', () => {
+    const game = testGame([0, 5, 10]);
+    game.betting.maxRaises = 0;
+    const reference = buildAdaptiveGame(game);
+    const { audit, expandedSnapshot, ...data } = testExpandedAudit(game);
+    const snapshot = {
+      ...expandedSnapshot, algorithm: 'exact-flop-turn-river-dcfr-warm-f32x4-f64-v1',
+      warmStart: [testStrategyKey, 0.25] as [string, number],
+    };
+    const result = {
+      kind: 'audit', requestId: 1, strategyKey: testStrategyKey, ...data,
+      expandedSnapshot: snapshot, retainedPolicy: { additions: reference.additions, snapshot },
+      adaptive: { screenedCandidates: reference.screenedCandidates, legalCandidates: reference.legalCandidates, warmStart: true },
+      audit: { ...audit, candidates: reference.actions.map(({ path, actor, actionId, target }) =>
+        ({ path, actor, actionId, wagerTargetChips: target, gainBb: 0.1 })) },
+    };
+    const f = setup(game);
+    f.start();
+    f.complete();
+    f.client.audit(true);
+    f.send(result);
+    expect(f.events.at(-1)).toMatchObject(result);
+    f.client.audit(true);
+    f.send({ ...result, requestId: 2, expandedSnapshot: { ...snapshot, warmStart: ['f'.repeat(64), 0.25] } });
+    expect(f.events.at(-1)).toMatchObject({ kind: 'error', message: expect.stringContaining('adaptive audit source') });
+    expect(f.ports[0].terminate).toHaveBeenCalledOnce();
     f.client.dispose();
   });
   it('preserves navigation after a refused audit and accepts a fresh report from the same worker', () => {

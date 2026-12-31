@@ -10,8 +10,12 @@ const runner = readFileSync(new URL('./refinement-benchmark.js', import.meta.url
 const historicalFlops = JSON.parse(readFileSync(new URL('../../data/postflop/dcfr-wide-2026-12-19.json', import.meta.url), 'utf8')).fixtures;
 const runtime = (ms, bytes) => ({ elapsedMs: ms, allocatorPeakBytes: bytes, wasmMemoryBytes: bytes * 2 });
 const key = letter => letter.repeat(64);
+const adaptiveMetadata = { screenedCandidates: 4, legalCandidates: 2, warmStart: true, screeningEstimateBb: 0 };
 
-async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}) {
+async function benchmark({
+  wrongReference = false, wrongActivation = false, unqualifiedReference = false,
+  ids, memoryBudgetBytes, adaptive, omitAdaptiveMetadata = false,
+} = {}) {
   let now = 0;
   let active = false;
   class Worker {
@@ -22,7 +26,7 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
     }
     terminate() { active = false; }
     postMessage(request) {
-      const { kind, jobId, requestId } = request;
+      const { kind, jobId, requestId, gameKey, strategyKey } = request;
       const send = (ms, reply) => {
         now += ms;
         this.onmessage({ data: { schemaVersion: 1, jobId, requestId, ...reply } });
@@ -43,6 +47,7 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
             requestedTargetBb: this.pot * 0.005, nashConvBb: this.pot * 0.003 } });
         this.base = snapshot('a', 'b');
         this.reference = snapshot('c', 'd');
+        if (unqualifiedReference) this.reference.quality.qualified = false;
         if (this.width === 128) this.reference.estimatedPeakBytes = 2_100_000_000;
         this.target = this.flop ? this.reference : snapshot('e', 'f');
         this.view = (snapshot, path) => {
@@ -53,11 +58,14 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
         send(10, { kind: 'complete', gameKey: this.base.gameKey, snapshot: this.base, view: this.view(this.base, []), runtime: runtime(9, 1000) });
       } else if (kind === 'audit') {
         assert.equal(requestId, 1);
-        assert.equal(request.gameKey, this.base.gameKey);
-        assert.equal(request.strategyKey, this.base.strategyKey);
+        assert.equal(gameKey, this.base.gameKey);
+        assert.equal(strategyKey, this.base.strategyKey);
+        assert.equal(Object.hasOwn(request, 'adaptive'), adaptive === true);
+        if (adaptive) assert.equal(request.adaptive, true);
+        const diagnostics = adaptive && !omitAdaptiveMetadata ? { adaptive: adaptiveMetadata } : {};
         const combinedEstimatedPeakBytes = this.width === 128 ? 2_500_000_000 : 5000;
         if (combinedEstimatedPeakBytes > this.budget) {
-          send(20, { ...request, kind: 'audit-unverified', reason: 'memory-budget: combined projection exceeds the requested budget' });
+          send(20, { kind: 'audit-unverified', gameKey, strategyKey, ...diagnostics, reason: 'memory-budget: combined projection exceeds the requested budget' });
           return;
         }
         const audited = (snapshot, fraction) => ({ baseGameKey: snapshot.gameKey, baseStrategyKey: snapshot.strategyKey,
@@ -68,7 +76,7 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
           retainedPolicy.audit = audited(this.target, 0.004);
           if (wrongReference) retainedPolicy.audit.expandedStrategyKey = key('0');
         }
-        send(20, { ...request, expandedSnapshot: this.reference, audit: audited(this.base, 0.016),
+        send(20, { kind: 'audit', gameKey, strategyKey, ...diagnostics, expandedSnapshot: this.reference, audit: audited(this.base, 0.016),
           retainedPolicy, combinedEstimatedPeakBytes, runtime: runtime(19, 3000) });
       } else if (kind === 'activate-policy') {
         assert.equal(requestId, 2);
@@ -76,8 +84,9 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
         assert.equal(request.strategyKey, this.base.strategyKey);
         assert.equal(request.targetGameKey, this.target.gameKey);
         assert.equal(request.targetStrategyKey, this.target.strategyKey);
-        send(3, { ...request, kind: 'policy-activated', snapshot: this.target,
-          view: this.view(this.target, request.path), runtime: runtime(2, 2500) });
+        const promoted = wrongActivation ? { ...this.target, strategyKey: key('0') } : this.target;
+        send(3, { ...request, kind: 'policy-activated', snapshot: promoted,
+          view: this.view(promoted, request.path), runtime: runtime(2, 2500) });
       } else {
         assert.equal(kind, 'view');
         assert.equal(request.strategyKey, this.target.strategyKey);
@@ -91,7 +100,7 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
     performance: { now: () => now }, document: { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} },
   });
   vm.runInContext(`${fixtures}\n${runner}`, context);
-  await context.postflopRefinementBenchmark({ workerUrl: 'compiled-worker', cacheState: 'isolated cold-browser pilot', ids, memoryBudgetBytes });
+  await context.postflopRefinementBenchmark({ workerUrl: 'compiled-worker', cacheState: 'isolated cold-browser pilot', ids, memoryBudgetBytes, adaptive });
   assert.equal(active, false);
   return context.postflopRefinementReport;
 }
@@ -99,6 +108,7 @@ async function benchmark({ wrongReference = false, ids, memoryBudgetBytes } = {}
 test('measures fresh worker through qualified activation and then navigates the retained policy', async () => {
   const report = await benchmark();
   assert.equal(report.cacheState, 'isolated cold-browser pilot');
+  assert.equal(report.adaptive, undefined);
   assert.equal(report.results.length, 2);
   assert.equal(report.options.memoryBudgetBytes, 2_000_000_000);
   const [flop, river] = report.results;
@@ -106,6 +116,7 @@ test('measures fresh worker through qualified activation and then navigates the 
   assert.equal(river.id, 'river-broad');
   for (const row of [flop, river]) {
     assert.equal(row.status, 'measured');
+    assert.equal(row.audit.adaptive, undefined);
     assert.equal(row.baseline.elapsedMs, 12);
     assert.equal(row.audit.elapsedMs, 20);
     assert.equal(row.apply.elapsedMs, 3);
@@ -145,4 +156,40 @@ test('opts into the original 64- and 128-hand games and raises memory only for a
   assert.equal(retry.results[0].status, 'measured');
   assert.equal(retry.results[0].memory.projectedCombinedPeakBytes, 2_500_000_000);
   assert.equal(retry.results[0].quality.referenceTargetMet, true);
+});
+
+test('opts into adaptive audits and measures qualified policies on the same wide flop fixtures', async () => {
+  const ids = ['flop-100bb-64', 'flop-100bb-128'];
+  const report = await benchmark({ ids, adaptive: true, memoryBudgetBytes: 3_000_000_000 });
+  assert.equal(report.adaptive, true);
+  assert.equal(report.results.length, ids.length);
+  for (const row of report.results) {
+    assert.equal(row.status, 'measured');
+    assert.deepEqual(row.audit.adaptive, adaptiveMetadata);
+    assert.equal(row.apply.snapshot, row.audit.reference);
+    assert.equal(row.quality.originalExpandedNashConvBb, row.audit.score.expandedNashConvBb);
+    assert.equal(row.quality.refinedExpandedNashConvBb, row.audit.reference.quality.nashConvBb);
+  }
+});
+
+test('records adaptive diagnostics on an unverified audit without activating it', async () => {
+  const { results: [row] } = await benchmark({ ids: ['flop-100bb-128'], adaptive: true });
+  assert.equal(row.status, 'declined');
+  assert.deepEqual(row.audit.adaptive, adaptiveMetadata);
+  assert.equal(row.apply, undefined);
+  assert.equal(row.quality, undefined);
+});
+
+test('adaptive results require audit metadata, exact qualification and the expected activation', async () => {
+  const options = { ids: ['flop-100bb-64'], adaptive: true };
+  for (const failure of [{ omitAdaptiveMetadata: true }, { unqualifiedReference: true }]) {
+    const { results: [row] } = await benchmark({ ...options, ...failure });
+    assert.equal(row.status, 'invalid-audit');
+    assert.equal(row.apply, undefined);
+    assert.equal(row.quality, undefined);
+  }
+  const { results: [row] } = await benchmark({ ...options, wrongActivation: true });
+  assert.equal(row.status, 'invalid-activation');
+  assert.equal(row.navigation, undefined);
+  assert.equal(row.quality, undefined);
 });
