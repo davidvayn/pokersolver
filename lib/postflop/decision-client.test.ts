@@ -55,8 +55,11 @@ function wideFlopInput(input: DecisionCheckInput, algorithm = 'exact-flop-turn-r
 }
 
 describe('decision check transport', () => {
-  it('pins progress and observations to the original request and releases the completed worker', () => {
-    const f = setup();
+  it.each([
+    ['river', [0, 5, 10, 23, 28], undefined],
+    ['learned flop', [0, 5, 10], 'exact-flop-turn-river-weighted-dcfr-learned-v1'],
+  ] as const)('pins %s progress and observations to the original request and releases the completed worker', (_label, board, algorithm) => {
+    const f = setup(testGame([...board]), algorithm);
     f.start();
     const [port] = f.ports;
     expect(port.postMessage.mock.calls[0][0].input).not.toHaveProperty('baselineView');
@@ -82,6 +85,7 @@ describe('decision check transport', () => {
   it.each([
     ['cycle', 'selective'],
     ['active', 'cycle'],
+    ['learned', 'active'],
   ])('rejects a %s replay with a %s observation even when strategy and game keys match', (schedule, previous) => {
     const f = setup(testGame([0, 5, 10]), `exact-flop-turn-river-weighted-dcfr-${schedule}-v1`);
     f.start();
@@ -89,6 +93,18 @@ describe('decision check transport', () => {
     const legacy = { ...second, snapshot: { ...second.snapshot, algorithm: `exact-flop-turn-river-weighted-dcfr-${previous}-v1` } };
     f.send({ kind: 'complete', observations: [first, legacy, third] });
     expect(f.events.at(-1)).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('observation identity') });
+    expect(f.ports[0].terminate).toHaveBeenCalledOnce();
+  });
+
+  it('rejects learned replay when the original checkpoint has a different strategy key', () => {
+    const f = setup(testGame([0, 5, 10]), 'exact-flop-turn-river-weighted-dcfr-learned-v1');
+    f.start();
+    const [first, ...later] = f.observations;
+    const strategyKey = 'c'.repeat(64);
+    f.send({ kind: 'complete', observations: [
+      { snapshot: { ...first.snapshot, strategyKey }, view: { ...first.view, strategyKey } }, ...later,
+    ] });
+    expect(f.events.at(-1)).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('snapshot identity') });
     expect(f.ports[0].terminate).toHaveBeenCalledOnce();
   });
 
@@ -134,6 +150,7 @@ describe('decision check transport', () => {
     ['wide-flop-selective', 'exact-flop-turn-river-weighted-dcfr-selective-v1'],
     ['wide-flop-cycle', 'exact-flop-turn-river-weighted-dcfr-cycle-v1'],
     ['wide-flop-active', 'exact-flop-turn-river-weighted-dcfr-active-v1'],
+    ['wide-flop-learned', 'exact-flop-turn-river-weighted-dcfr-learned-v1'],
   ])('preflights %s replay with the approved cap and original quality target', (trainingSchedule, algorithm) => {
     const input = wideFlopInput(setup().input, algorithm);
     const planner = { postflop_solver_plan: vi.fn((request: string, _lanes: number) => {

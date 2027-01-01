@@ -97,6 +97,21 @@ describe('worker training layout selection', () => {
     estimatedPeakBytes, maximumPrivateRows, fits: estimatedPeakBytes <= options.memoryBudgetBytes,
   });
 
+  it('preflights an explicit learned start without silently substituting a different policy', () => {
+    const planner = vi.fn((lanes: ComputeLanes, schedule?: TrainingSchedule) =>
+      layout(lanes, schedule === 'wide-flop-learned' && lanes > 4 ? 600_000_000 : 450_000_000));
+    expect(chooseWorkerPlan(planner, game, options, true, 10, 'learned')).toEqual({
+      plan: layout(4, 450_000_000), schedule: 'wide-flop-learned',
+    });
+    expect(chooseWorkerPlan(planner, game, options, false, 10, 'learned').plan.workerThreads).toBe(0);
+    const oversized = (lanes: ComputeLanes) => layout(lanes, 600_000_000);
+    expect(chooseWorkerPlan(oversized, game, options, true, 10, 'learned')).toMatchObject({
+      plan: { fits: false }, schedule: 'wide-flop-learned',
+    });
+    expect(() => chooseWorkerPlan(planner, { ...game, board: [1, 2, 3, 4] }, options, true, 10, 'learned'))
+      .toThrow(/eligible compact flop/);
+  });
+
   it('tries selective threaded layouts when the classic serial tables exceed the budget', () => {
     const planner = vi.fn((lanes: ComputeLanes, schedule?: TrainingSchedule) =>
       layout(lanes, schedule === 'wide-flop-selective' && lanes === 8 ? 520_000_000 : 600_000_000));
@@ -127,7 +142,10 @@ describe('worker training layout selection', () => {
     expect(chooseWorkerPlan(planner, raised, options, true, 10)).toEqual({
       plan: raisedLayout(8, 'wide-flop-cycle'), schedule: 'wide-flop-cycle',
     });
-    expect(planner.mock.calls).toEqual([[0], [10, 'wide-flop-cycle'], [8, 'wide-flop-cycle']]);
+    expect(planner.mock.calls).toEqual([
+      [0], [10, 'wide-flop-learned'], [8, 'wide-flop-learned'], [4, 'wide-flop-learned'], [0, 'wide-flop-learned'],
+      [10, 'wide-flop-cycle'], [8, 'wide-flop-cycle'],
+    ]);
     const selectiveOnly = (lanes: ComputeLanes, schedule?: TrainingSchedule) =>
       raisedLayout(lanes, schedule === 'wide-flop-selective' ? 'wide-flop-cycle' : undefined);
     expect(chooseWorkerPlan(selectiveOnly, raised, options, true, 10).schedule).toBe('wide-flop-selective');
@@ -135,7 +153,7 @@ describe('worker training layout selection', () => {
     expect(chooseWorkerPlan(planner, raised, options, false, 10)).toEqual({
       plan: raisedLayout(0, 'wide-flop-cycle'), schedule: 'wide-flop-cycle',
     });
-    expect(planner.mock.calls).toEqual([[0], [0, 'wide-flop-cycle']]);
+    expect(planner.mock.calls).toEqual([[0], [0, 'wide-flop-learned'], [0, 'wide-flop-cycle']]);
   });
 
   it('reports the lowest available memory rejection for preview and start', () => {

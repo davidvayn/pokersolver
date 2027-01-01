@@ -31,7 +31,7 @@ export class RiverClient {
   private lastIteration = 0;
   private update: ((event: RiverUpdate) => void) | null = null;
   constructor(private factory: () => Port = createStudyWorker) {}
-  start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void) {
+  start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void, initialization?: 'learned') {
     this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.pending = null; this.lastIteration = 0; this.update = update;
     const job = this.job;
     let activeGame = game;
@@ -158,7 +158,7 @@ export class RiverClient {
       worker.onerror = (event) => { event.preventDefault(); if (this.worker === worker) this.fail(event.message || 'River worker failed'); };
       worker.onmessageerror = () => { if (this.worker === worker) this.fail('River worker returned an unreadable message'); };
       this.timer = setTimeout(() => { this.timer = null; if (this.worker === worker && !this.snapshot) update({ kind: 'overrun', jobId: job }); }, 10_000);
-      worker.postMessage({ schemaVersion: 1, kind: 'start', jobId: job, game, options } satisfies RiverRequest);
+      worker.postMessage({ schemaVersion: 1, kind: 'start', jobId: job, game, options, ...(initialization && { initialization }) } satisfies RiverRequest);
     } catch (error) { this.fail(String(error)); }
   }
   view(path: string[], restore = false) {

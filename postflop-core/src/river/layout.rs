@@ -89,7 +89,8 @@ pub(super) fn compact_peak(
         // The strength seed is dropped before allocating the average table.
         // Training jobs and frozen-policy validation likewise never overlap.
         let initializing = initialize::compact_scratch_bytes(game, row_cells, workers);
-        let active = schedule == super::TrainingSchedule::WideFlopActive;
+        let learned = schedule == super::TrainingSchedule::WideFlopLearned;
+        let active = schedule == super::TrainingSchedule::WideFlopActive || learned;
         let jobs = if active || (schedule == super::TrainingSchedule::WideFlopCycle && workers > 0)
         {
             CYCLE_CHANCE_JOBS_BYTES
@@ -100,6 +101,11 @@ pub(super) fn compact_peak(
         // frozen policy hash never occupy the same phase.
         let extra = if active { BLOCK_CACHE_BYTES } else { 0 };
         let solving = table.checked_add(jobs.max(hash))?.checked_add(extra)?;
+        let seed = if learned {
+            table.checked_add(super::training::seed_average::scratch_bytes(game))?
+        } else {
+            0
+        };
         [
             common_bytes(game, census, workers)?,
             table,
@@ -108,7 +114,7 @@ pub(super) fn compact_peak(
             frame_headers,
             kernel_bytes,
             runout_bytes,
-            initializing.max(solving),
+            initializing.max(solving).max(seed),
         ]
         .into_iter()
         .try_fold(0u64, u64::checked_add)

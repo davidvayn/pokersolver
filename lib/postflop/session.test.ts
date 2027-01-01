@@ -17,6 +17,18 @@ function setup(now: () => number = () => 100) {
   return {study,transport,game,emit,complete,view,state:study.getSnapshot};
 }
 describe('general study session interface',()=>{
+  it('keeps the learned start on the imported expanded game and drops it after manual edits', () => {
+    const f = setup();
+    const spot = buildDeepSetup({ depth: 100, line: 'single', board: 'Ac Jd 7h', expanded: true });
+    expect(f.study.loadDeepSpot(spot, 0, 'learned')).toBe(true);
+    f.study.solve();
+    expect(f.game()).toEqual(spot.game);
+    expect(f.transport.start.mock.calls[0][3]).toBe('learned');
+    f.study.cancel();
+    f.study.edit({ flopIpRaise: '' });
+    f.study.solve();
+    expect(f.transport.start.mock.calls[1][3]).toBeUndefined();
+  });
   it('submits the exact selected menu and keeps the accuracy target independent',()=>{
     const f=setup();
     const draft=fastFlopExample();

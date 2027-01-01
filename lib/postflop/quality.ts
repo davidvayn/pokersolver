@@ -137,11 +137,13 @@ export function compactTrainingSchedules(game: PostflopGameSpec): TrainingSchedu
     && (game.betting.includeAllIn || game.stacks[0] <= 20 * game.potBeforeStreet);
   const fallback: TrainingSchedule[] = useCycle
     ? ['wide-flop-cycle', 'wide-flop-selective'] : ['wide-flop-selective'];
-  // Tiny shove trees often qualify before any block could be reused.
-  // Deep single-raised pots need more updates with stale continuations.
-  // Keep their earlier training policy and only adjust the first full check.
-  if (isRaiseEnabledChartFlop(game) && game.betting.includeAllIn
-    && game.stacks[0] > game.potBeforeStreet / 2) {
+  if (isRaiseEnabledChartFlop(game) && game.betting.includeAllIn) {
+    // On short shove trees the fitted prior can qualify before the active
+    // cache starts. Keep the earlier schedules available for tight budgets.
+    if (game.stacks[0] <= game.potBeforeStreet / 2 && game.ranges.every(range => range.length <= 256)) {
+      return ['wide-flop-learned', ...fallback];
+    }
+    if (game.stacks[0] <= game.potBeforeStreet / 2) return fallback;
     return ['wide-flop-active', ...fallback];
   }
   return fallback;
@@ -157,6 +159,16 @@ export function runoutChecks(
 ) {
   // These are empirical first audit times for each version. A miss
   // always schedules another full evaluation.
+  if (schedule === 'wide-flop-learned') {
+    // The teacher's quality does not certify the new game. Start checking
+    // earlier on short shove trees and always use both full best responses.
+    const spr = game ? game.stacks[0] / game.potBeforeStreet : 0;
+    const first = !game ? 88
+      : plan.maximumPrivateRows <= 256 ? (spr <= 0.5 ? 24 : spr >= 1.25 && spr <= 2 ? 92 : 104)
+      : game.betting.includeAllIn ? (spr >= 6 ? 144 : 120)
+      : spr > 20 ? 160 : 108;
+    return { first, next: nextBatchedCheck };
+  }
   if (schedule === 'wide-flop-active') {
     // These are only checkpoints. Every result must still pass the full
     // profile and both best responses, including temporarily deferred lines.

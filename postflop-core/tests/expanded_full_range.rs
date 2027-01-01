@@ -7,7 +7,7 @@ use postflop_core::{
     cards::{all_combos, Combo},
     game::ComboWeight,
     payoff::PayoffRules,
-    river::RiverSolve,
+    river::{RiverSolve, Snapshot},
     rules::{BettingRules, Phase, Size, StreetGrid},
     GameSpec,
 };
@@ -17,6 +17,8 @@ const STANDARD: f64 = 0.005;
 const BUDGET: u64 = 768 * 1024 * 1024;
 const COMPACT: &str = "wide-flop-selective";
 const CYCLE: &str = "wide-flop-cycle";
+const LEARNED: &str = "wide-flop-learned";
+const LEARNED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-learned-v1";
 
 fn expanded_game() -> GameSpec {
     let to = |chips| Size::To { chips };
@@ -95,6 +97,36 @@ fn request(game: &GameSpec, schedule: &str) -> String {
     .to_string()
 }
 
+#[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
+#[test]
+fn resuming_a_qualified_teacher_produces_identical_model_and_fitting_state() {
+    use postflop_core::river::fit_policy;
+
+    let mut teacher: serde_json::Value =
+        serde_json::from_str(&request(&expanded_game(), CYCLE)).unwrap();
+    teacher["iterations"] = json!(64);
+    let mut second = teacher.clone();
+    // Eight updates miss the gate. Retry without incorporating those rows.
+    second["iterations"] = json!(8);
+    second["maxIterations"] = json!(64);
+    let fit = |jobs: serde_json::Value, initial: Option<&[u8]>| {
+        let mut checkpoints = Vec::new();
+        fit_policy(&jobs.to_string(), initial, |model, state| {
+            checkpoints.push((model.to_vec(), state.to_vec()));
+            Ok(())
+        })
+        .unwrap();
+        checkpoints
+    };
+    let batch = fit(json!([teacher, second]), None);
+    assert_eq!(batch.len(), 2);
+    assert!(batch[0].0.starts_with(b"LP01"));
+    assert!(batch[0].1 != batch[1].1);
+    let resumed = fit(json!([second]), Some(&batch[0].1));
+    assert_eq!(resumed.len(), 1);
+    assert!(resumed[0] == batch[1]);
+}
+
 #[test]
 fn full_flop_ranges_and_raises_fit_the_compact_plan() {
     let mut game = expanded_game();
@@ -148,16 +180,43 @@ fn active_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
     verify_expanded_policy("wide-flop-active");
 }
 
+#[test]
+fn learned_packed_policy_matches_pairwise_best_responses_on_the_expanded_tree() {
+    verify_expanded_policy_with(LEARNED, |solve| {
+        const CHECK_INTERVAL: u32 = 32;
+        const MAX_UPDATES: u32 = 512;
+        loop {
+            solve.step(CHECK_INTERVAL).unwrap();
+            let snapshot = solve.check().unwrap();
+            assert_eq!(snapshot.algorithm, LEARNED_ALGORITHM);
+            assert_eq!(
+                snapshot.layout,
+                "shared-betting-geometry-distinct-history-i16-u16-v1"
+            );
+            if snapshot.quality.qualified || snapshot.iterations == MAX_UPDATES {
+                break snapshot;
+            }
+        }
+    });
+}
+
 fn verify_expanded_policy(schedule: &str) {
+    verify_expanded_policy_with(schedule, |solve| {
+        solve.step(8).unwrap();
+        assert!(!solve.check().unwrap().quality.qualified);
+        solve.step(56).unwrap();
+        solve.check().unwrap()
+    });
+}
+
+fn verify_expanded_policy_with(schedule: &str, train: impl Fn(&mut RiverSolve) -> Snapshot + Sync) {
     let game = expanded_game();
     let encoded = request(&game, schedule);
     let run = || {
         let mut solve = RiverSolve::from_json(&encoded).unwrap();
-        solve.step(8).unwrap();
-        assert!(!solve.check().unwrap().quality.qualified);
-        solve.step(56).unwrap();
-        let snapshot = solve.check().unwrap();
+        let snapshot = train(&mut solve);
         assert!(snapshot.quality.qualified, "{:?}", snapshot.quality);
+        assert_eq!(snapshot.quality.requested_pot_fraction, STANDARD);
         (solve, snapshot)
     };
     #[cfg(feature = "parallel")]
@@ -176,7 +235,11 @@ fn verify_expanded_policy(schedule: &str) {
     {
         let replay = pool(3).install(|| {
             let mut solve = RiverSolve::from_json(&encoded).unwrap();
-            solve.step(64).unwrap();
+            while solve.iterations() < snapshot.iterations {
+                solve
+                    .step((snapshot.iterations - solve.iterations()).min(64))
+                    .unwrap();
+            }
             solve.check().unwrap()
         });
         assert_eq!(snapshot.game_key, replay.game_key);

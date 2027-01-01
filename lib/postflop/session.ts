@@ -9,7 +9,7 @@ import { hasLegacyDeepSampling, type DeepSetupResult } from './deep-setup-model'
 
 type Transport = Pick<RiverClient, 'start' | 'live' | 'endLive' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
-  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat; editedBetting?: boolean };
+  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat; initialization?: 'learned'; editedBetting?: boolean };
   live: LiveFrame | null; livePending: boolean; liveError: string | null;
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
   phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'activating' | 'cancelled' | 'error';
@@ -96,7 +96,7 @@ export class PostflopStudy {
     };
   }
   /** A chart import starts a new hand, unlike editing the menu of a played line. */
-  loadDeepSpot({ draft, game, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat) {
+  loadDeepSpot({ draft, game, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat, initialization?: 'learned') {
     if (studyBusy(this.state) || hasLegacyDeepSampling(metadata) || 'retainedWeightFraction' in metadata ||
         game.ranges.some((range, seat) => !range.length || range.length !== metadata.availableCombos[seat] ||
           range.length !== metadata.usedCombos[seat])) return false;
@@ -105,7 +105,7 @@ export class PostflopStudy {
       targetPotFraction: Math.min(options.targetPotFraction, DEFAULT_STUDY_TARGET),
       memoryBudgetBytes: deepStudyBudget(metadata),
     }, 'original');
-    this.set({ deep: { metadata, hero, preferredSeat }, path: [], unapplied: [], notice: '' });
+    this.set({ deep: { metadata, hero, preferredSeat, initialization: metadata.expanded ? initialization : undefined }, path: [], unapplied: [], notice: '' });
     return true;
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -206,7 +206,7 @@ export class PostflopStudy {
         }
         if (event.kind === 'complete') expectedGameKey = undefined;
         this.update(event, this.activeGame ?? game, trial);
-      });
+      }, usesExpandedChartTree(this.state) ? this.state.deep?.initialization : undefined);
       return true;
     } catch (error) {
       this.set({ phase: 'error', snapshot: null, view: null, display: null, ...clearedLive, ...clearedAudit, error: { message: error instanceof Error ? error.message : String(error), field: error instanceof StudyInputError ? error.field : undefined, scope: 'input' }, status: 'Check the game inputs' });

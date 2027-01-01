@@ -26,7 +26,7 @@ const digest = (file) => createHash('sha256').update(readFileSync(path.join(root
 function rustSources(dir) {
   return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const name = `${dir}/${entry.name}`;
-    return entry.isDirectory() ? rustSources(name) : name.endsWith('.rs') ? [name] : [];
+    return entry.isDirectory() ? rustSources(name) : (name.endsWith('.rs') || name.endsWith('.bin')) ? [name] : [];
   });
 }
 const sourcePaths = [...rustSources('postflop-core/src'), 'postflop-core/Cargo.toml', 'postflop-core/Cargo.lock', 'scripts/postflop/build.mjs'].sort();

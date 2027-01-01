@@ -60,6 +60,7 @@ describe('full-range flop sizing', () => {
     [100, 'single', 'wide-flop-cycle'],
     [200, 'single', 'wide-flop-selective'],
     [200, 'threeBet', 'wide-flop-active'],
+    [100, 'fiveBet', 'wide-flop-learned'],
   ] as const)('uses the measured schedule at %i BB in a %s game', (depth, line, expected) => {
     const { game, metadata } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
     const options = { targetPotFraction: 0.005, memoryBudgetBytes: deepStudyBudget(metadata) };

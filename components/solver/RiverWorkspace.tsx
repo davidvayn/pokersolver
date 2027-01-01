@@ -45,7 +45,7 @@ function EffectiveMenus({ game }: { game: PostflopGameSpec }) {
 }
 
 type PreviewResult = Awaited<ReturnType<typeof previewGame>>;
-type PreviewReply = { game: PostflopGameSpec; options: RiverOptions } & ({ result: PreviewResult } | { error: string });
+type PreviewReply = { initialization?: 'learned'; game: PostflopGameSpec; options: RiverOptions } & ({ result: PreviewResult } | { error: string });
 
 export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
   const [study] = useState(() => new PostflopStudy());
@@ -70,7 +70,8 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
     catch { return null; }
   }, [draft, street, menu, appliedExpansions, expansionBatchSizes, adaptiveExpansionBatch]);
   const game = configured?.game;
-  const preview = previewReply && previewReply.game === game && previewReply.options === options ? previewReply : null;
+  const initialization = usesExpandedChartTree(state) ? state.deep?.initialization : undefined;
+  const preview = previewReply && previewReply.initialization === initialization && previewReply.game === game && previewReply.options === options ? previewReply : null;
   const plan = preview && 'result' in preview ? preview.result : null;
   const previewPending = !!game && !preview;
   const menuOptions = BETTING_MENUS.map(option => {
@@ -83,14 +84,14 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const result = await previewGame(game, options, controller.signal);
-        if (!controller.signal.aborted) setPreviewReply({ game, options, result });
+        const result = await previewGame(game, options, controller.signal, initialization);
+        if (!controller.signal.aborted) setPreviewReply({ game, options, initialization, result });
       } catch (error) {
-        if (!controller.signal.aborted) setPreviewReply({ game, options, error: error instanceof Error ? error.message : String(error) });
+        if (!controller.signal.aborted) setPreviewReply({ game, options, initialization, error: error instanceof Error ? error.message : String(error) });
       }
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [game, options, configOpen, fromPreflop, busy, menuPending, preview]);
+  }, [game, options, initialization, configOpen, fromPreflop, busy, menuPending, preview]);
   useEffect(() => () => study.dispose(), [study]);
   useEffect(() => { if (!snapshot) setCardEdit(null); }, [snapshot]);
   useEffect(() => {

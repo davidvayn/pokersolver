@@ -3,6 +3,7 @@
 //! both tables and the corresponding node scales.
 mod direct;
 mod priority;
+pub(in crate::river) mod seed_average;
 use crate::river::TrainingSchedule;
 
 use super::{
@@ -76,7 +77,20 @@ impl PackedTables {
         cells: usize,
         workers: usize,
         schedule: TrainingSchedule,
+        scratch: &mut [scratch::Frame],
+        parallel: &mut [scratch::ParallelFrame],
     ) -> Result<Self, CoreError> {
+        let learned = schedule == TrainingSchedule::WideFlopLearned;
+        let block = schedule == TrainingSchedule::WideFlopActive
+            || (learned
+                && game.spec.betting.include_all_in
+                && game.spec.stacks[0] > game.spec.pot_before_street / 2);
+        // Use the complete context-ordered queue, including on deep games.
+        let turn_cycle = learned
+            || matches!(
+                schedule,
+                TrainingSchedule::WideFlopCycle | TrainingSchedule::WideFlopActive
+            );
         let mut regrets = zeros(cells)?;
         let mut scales = zeros(nodes.len())?;
         initialize::seed_compact(
@@ -87,8 +101,9 @@ impl PackedTables {
             context_kernel,
             &mut regrets,
             &mut scales,
+            learned,
         );
-        if schedule.adaptive_openings() {
+        if !learned && schedule.adaptive_openings() {
             // Strengthen the opening prior without changing the seeded policy,
             // its support, or any average mass. Calls keep their original
             // scale because the pot already includes the outstanding wager.
@@ -115,20 +130,34 @@ impl PackedTables {
         }
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
+        let mut average = zeros(cells)?;
+        if learned {
+            // A single prior contribution. DCFR discounts it with the same
+            // factors as the rest of the average, starting at update one.
+            const PRIOR_WEIGHT: f64 = 64.0;
+            seed_average::seed(
+                game,
+                nodes,
+                hands,
+                context_kernel,
+                &regrets,
+                &mut average,
+                &mut scales,
+                PRIOR_WEIGHT,
+                scratch,
+                parallel,
+            )?;
+        }
         Ok(Self {
             adaptive: schedule.adaptive_openings(),
-            block: schedule == TrainingSchedule::WideFlopActive,
-            turn_cycle: matches!(
-                schedule,
-                TrainingSchedule::WideFlopCycle | TrainingSchedule::WideFlopActive
-            ),
+            block,
+            turn_cycle,
             accelerated: schedule != TrainingSchedule::WideFlopCompact,
-            priority: (schedule == TrainingSchedule::WideFlopActive
-                || (schedule.prioritizes_rivers() && workers > 0))
+            priority: (block || (schedule.prioritizes_rivers() && workers > 0))
                 .then(priority::Order::default),
             regrets,
             scales,
-            average: zeros(cells)?,
+            average,
             staging: (0..=workers)
                 .map(|_| {
                     Ok(Staging {

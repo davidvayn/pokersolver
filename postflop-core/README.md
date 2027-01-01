@@ -7,8 +7,10 @@ M2–M4 add complete river-only, joint turn/river or joint flop/turn/river solvi
 through `river::RiverSolve` and the compatible `RiverSession` web-WASM adapter.
 Every configured future decision belongs to the same game, without neural leaves.
 
-The crate has no model, filesystem, network, Node or browser dependency in its
-mathematics. `cards` and `evaluator` are the existing native implementations;
+Rules, payoffs and exact best responses have no model, filesystem, network,
+Node or browser dependency. One optional DCFR initializer embeds a fitted
+action table. [Training and measurements](../docs/solver/learned-policy.md)
+describe how to reproduce it. `cards` and `evaluator` are the existing native implementations;
 `preflop-solver` preserves its public module paths through re-exports. Native
 and WebAssembly adapters execute the same validation/replay code.
 

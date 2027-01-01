@@ -551,6 +551,21 @@ win/loss and tie counts for all ordered deals with f64 weighting. A
 missing count table falls back to card-by-card f64 evaluation. Any
 subtree with strategic choices retains both complete best responses.
 
+The flop-only `wide-flop-learned` schedule has identity
+`exact-flop-turn-river-weighted-dcfr-learned-v1`. The [fitted action
+prior](learned-policy.md) initializes regrets and the realization-weighted
+average once. It has no role in hand evaluation or best responses. This
+schedule uses the cycle queue and enables the active cache described below
+only with automatic all-ins and more than half a pot behind. Its strategy
+key includes the model SHA-256 after the algorithm identifier, followed
+by the iteration count and the same packed digest used by active. A replay
+must match the strategy key. Existing algorithms retain their identities.
+
+The worker accepts `initialization: "learned"` on start and preview for
+eligible compact flop layouts. Explicit requests use the requested schedule
+or fail preflight. Automatic selection can fall back within the same game
+and memory budget. A failed exact check always requires more refinement.
+
 The flop-only `wide-flop-active` schedule has identity
 `exact-flop-turn-river-weighted-dcfr-active-v1`. It extends cycle training
 and backs up the freshly updated opening policy on flop and turn decisions

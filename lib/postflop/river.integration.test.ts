@@ -8,6 +8,7 @@ import reference from '@/data/postflop/reference-v1.json';
 import turnRecord from '@/data/postflop/turn-m3-validation.json';
 import { evaluate } from '@/lib/evaluator';
 import { decodeSolverPlan } from './backend';
+import { prepareDecisionReplay, replayDecision } from './decision-worker-core';
 import type { CoreState, ExpandedAudit, ExpandedCandidate, PostflopGameSpec, RiverSnapshot, RiverView, TrainingSchedule } from './types';
 
 const enabled = process.env.POSTFLOP_CORE_PARITY === '1';
@@ -88,7 +89,71 @@ function liftedRiver(base: Dump, reference: Dump, only?: ExpandedCandidate): Dum
 }
 
 describe.runIf(enabled)('complete river frozen-policy audit', () => {
-  beforeAll(() => wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }));
+  let memory: WebAssembly.Memory;
+  beforeAll(() => {
+    memory = wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }).memory;
+  });
+
+  it('audits a qualified learned policy independently and reproduces it in decision replay', () => {
+    const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
+    game.board = [0, 5, 10];
+    game.stacks = [1000, 1000];
+    game.lastFullRaise = game.betting.minBet = 500;
+    game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
+    game.betting.includeAllIn = false;
+    game.betting.maxRaises = 0;
+    for (const grid of game.betting.streets) {
+      grid.bets = [[], []];
+      grid.raises = [[], []];
+    }
+    const bet = { kind: 'to', chips: 500 } as const;
+    game.betting.streets[0].bets[0] = [bet];
+    game.betting.streets[2].bets[0] = [bet];
+    const trainingSchedule = 'wide-flop-learned';
+    const options = { targetPotFraction: 0.005, memoryBudgetBytes: 512 * 1024 ** 2 };
+    const iterations = 128;
+    const result = native(game, iterations, true, trainingSchedule);
+    expect(result.dump).not.toBeNull();
+    const oracle = audit(result.dump!);
+    const session = new wasm.RiverSession(JSON.stringify({ game, options, trainingSchedule }));
+    const path = ['check', 'check', 'card:1', 'check', 'check', 'card:2'];
+    let snapshot: RiverSnapshot;
+    let view: RiverView;
+    try {
+      session.step(1);
+      session.step(63);
+      session.step(64);
+      snapshot = JSON.parse(session.checkpoint());
+      expect(snapshot).toEqual(result.snapshot);
+      expect(snapshot.algorithm).toBe('exact-flop-turn-river-weighted-dcfr-learned-v1');
+      expect(snapshot.layout).toBe('shared-betting-geometry-distinct-history-i16-u16-v1');
+      expect(snapshot.quality.qualified).toBe(true);
+      expect(snapshot.quality.requestedPotFraction).toBe(0.005);
+      expect(snapshot.quality.attainedPotFraction).toBeLessThanOrEqual(0.005);
+      for (const player of [0, 1]) {
+        expect(snapshot.quality.profileValueBb[player]).toBeCloseTo(oracle.profile[player], 8);
+        expect(snapshot.quality.bestResponseValueBb[player]).toBeCloseTo(oracle.response[player], 8);
+      }
+      const nashConv = oracle.response[0] + oracle.response[1] - oracle.profile[0] - oracle.profile[1];
+      expect(snapshot.quality.nashConvBb).toBeCloseTo(nashConv, 8);
+      expect(JSON.parse(session.view(snapshot.strategyKey, '[]'))).toEqual(result.view);
+      view = JSON.parse(session.view(snapshot.strategyKey, JSON.stringify(path)));
+      expect(view.state.board).toEqual([0, 5, 10, 1, 2]);
+      expect(view.actions.map(action => action.id)).toEqual(['check', 'wager:500']);
+    } finally { session.free(); }
+    const input = { game, snapshot, options, path, actor: 0 as const, comboKey: game.ranges[0][0].comboKey,
+      retainedMemoryBytes: memory.buffer.byteLength, computeThreads: 1 as const };
+    const prepared = prepareDecisionReplay(input, wasm);
+    expect(prepared.schedule).toBe(trainingSchedule);
+    const observations = replayDecision(input, prepared, wasm, memory, () => {});
+    expect(observations).toHaveLength(3);
+    expect(observations[0]).toEqual({ snapshot, view });
+    expect(observations.slice(1).every(({ snapshot: later }) => later.algorithm === snapshot.algorithm &&
+      later.quality.qualified && later.quality.attainedPotFraction <= 0.005)).toBe(true);
+    const forged = { ...input, snapshot: { ...snapshot, strategyKey: '0'.repeat(64) } };
+    expect(() => replayDecision(forged, prepared, wasm, memory, () => {})).toThrow('snapshot identity');
+  }, 120_000);
+
   it('reproduces each WASM omission score with an independent native-dump best response', () => {
     const settings = { ...initialRiverDraft, pot: '20', oopStack: '85', ipStack: '85',
       oopRange: 'AhAd,KhKd:0.5,9h8h', ipRange: 'AhQh:0.75,KsKh,JsTs', maxRaises: '1',
@@ -194,7 +259,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
   });
   it.each([
     'wide-flop-compact', 'wide-flop-accelerated', 'wide-flop-priority', 'wide-flop-adaptive', 'wide-flop-selective', 'wide-flop-cycle',
-    'wide-flop-active',
+    'wide-flop-active', 'wide-flop-learned',
   ] as const)('replays %s in scalar WASM past the old 256-hand cap', trainingSchedule => {
     const game = benchmarkGame('flop-stress-deep-full');
     game.ranges = [game.ranges[0].slice(0, 257), game.ranges[1].slice(-64)];

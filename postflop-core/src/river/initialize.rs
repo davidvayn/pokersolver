@@ -1,7 +1,11 @@
-//! Warm start for the seeded flop schedule. A small, positive regret prior
-//! changes the first strategies. No prior is added to average-policy mass.
+//! Warm starts for flop training. Positive regret priors change the first
+//! strategies. Compact training owns the separate average-policy tables.
 //! The frozen strategy is still evaluated against the entire legal tree.
 use super::{compact::pack_regret, Hands, Node, ValidatedGame};
+
+pub(super) mod learned;
+#[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
+pub(crate) mod teacher;
 
 // Three f64 vectors per seat and unordered board, Vec headers, the
 // board list and allocator headroom. Priors and one sort buffer are
@@ -187,6 +191,37 @@ fn fill_node(node: &Node, p: usize, strength: &Strength, units_per_bb: u32, regr
     }
 }
 
+fn fill_learned_node(
+    node: &Node,
+    p: usize,
+    strength: &Strength,
+    starting_pot_bb: f64,
+    regrets: &mut [f64],
+) {
+    let street = node.state.board.len() - 3;
+    // Board mass is summed over the remaining unordered runouts. Remove
+    // that multiplicity, then include the probability of cards already dealt.
+    let remaining_runouts = [990.0, 44.0, 1.0][street];
+    let deal_divisor = [1.0, 45.0, 45.0 * 44.0][street];
+    // Anchor to the starting pot so rare prior bet/call lines don't get a
+    // disproportionately large regret prior just because they built the pot.
+    let scale = 0.40 * starting_pot_bb / deal_divisor;
+    let features = learned::NodeFeatures::new(node, p);
+    for (i, row) in regrets.chunks_exact_mut(node.actions.len()).enumerate() {
+        if strength.mass[i] == 0.0 {
+            row.fill(0.0);
+            continue;
+        }
+        features.predict(strength.equity[i], strength.percentile[i], row);
+        // Keep a representable prior after packing even when the compatible
+        // opponent weight for a live hand is much smaller than its neighbors'.
+        let row_scale = scale * (strength.mass[i] / remaining_runouts).clamp(0.05, 1.0);
+        for regret in row {
+            *regret *= row_scale;
+        }
+    }
+}
+
 pub(super) fn seed(
     game: &ValidatedGame,
     nodes: &[Node],
@@ -246,9 +281,11 @@ pub(super) fn seed_compact(
     context_kernel: &[usize],
     regrets: &mut [i16],
     scales: &mut [[f64; 2]],
+    learned: bool,
 ) {
     let priors = std::array::from_fn(|p| game.spec.ranges[p].iter().map(|h| h.weight).collect());
     let strength = strengths(boards, hands, context_kernel, &priors);
+    let starting_pot_bb = nodes[0].state.pot() as f64 / f64::from(game.spec.units_per_bb);
     let cells = |node: &Node| {
         node.state
             .to_act
@@ -266,14 +303,13 @@ pub(super) fn seed_compact(
             }
             let index = node.offset - base;
             let row = &mut scratch[..cells(node)];
-            row.fill(0.0);
-            fill_node(
-                node,
-                p,
-                &strength[context_kernel[node.context]][p],
-                game.spec.units_per_bb,
-                row,
-            );
+            let strength = &strength[context_kernel[node.context]][p];
+            if learned {
+                fill_learned_node(node, p, strength, starting_pot_bb, row);
+            } else {
+                row.fill(0.0);
+                fill_node(node, p, strength, game.spec.units_per_bb, row);
+            }
             scale[0] = pack_regret(row, &mut regrets[index..index + row.len()]);
         }
     };
@@ -347,6 +383,7 @@ mod tests {
             &solve.context_kernel,
             &mut packed,
             &mut scales,
+            false,
         );
 
         let mut expected = vec![0; packed.len()];
@@ -368,6 +405,77 @@ mod tests {
             );
         }
         assert_eq!(packed, expected);
+    }
+
+    #[test]
+    fn learned_seed_keeps_all_actions_for_supported_rows_on_each_street() {
+        let fixtures: serde_json::Value =
+            serde_json::from_str(include_str!("../../../data/postflop/reference-v1.json")).unwrap();
+        let mut game: crate::GameSpec =
+            serde_json::from_value(fixtures["fixtures"][0]["game"].clone()).unwrap();
+        let combos = crate::cards::all_combos();
+        let shared_card = combos[game.ranges[1][0].combo_key as usize].low;
+        let [oop, ip] = &mut game.ranges;
+        for (range, pair, weight) in [(oop, [12, shared_card], 2.0), (ip, [36, 37], 1e-8)] {
+            range.push(crate::game::ComboWeight {
+                combo_key: crate::cards::Combo::new(pair[0], pair[1]).key() as u16,
+                weight,
+            });
+        }
+        game.board.truncate(3);
+        game.betting.include_all_in = false;
+        game.betting.max_raises = Some(0);
+        for street in &mut game.betting.streets {
+            street.bets = [vec![crate::rules::Size::To { chips: 1000 }], vec![]];
+        }
+        let solve = RiverSolve::new(game, Default::default()).unwrap();
+        let mut packed = vec![0; solve.regrets.len()];
+        let mut scales = vec![[0.0, 1.0]; solve.nodes.len()];
+        seed_compact(
+            &solve.game,
+            &solve.nodes,
+            &solve.boards,
+            &solve.hands,
+            &solve.context_kernel,
+            &mut packed,
+            &mut scales,
+            true,
+        );
+
+        let mut supported = [false; 3];
+        let mut blocked = false;
+        for (node, scale) in solve.nodes.iter().zip(scales) {
+            assert_eq!(scale[1], 1.0);
+            let Some(p) = node.state.to_act.map(usize::from) else {
+                continue;
+            };
+            let count = node.actions.len();
+            if count < 2 {
+                continue;
+            }
+            let [own, opponent] = [&solve.game.spec.ranges[p], &solve.game.spec.ranges[1 - p]];
+            let kernel = solve.kernel(node.context);
+            for (i, hand) in own.iter().enumerate() {
+                let start = node.offset + i * count;
+                let row = &packed[start..start + count];
+                let live = kernel.valid[p][i]
+                    && opponent.iter().enumerate().any(|(j, other)| {
+                        kernel.valid[1 - p][j]
+                            && !combos[hand.combo_key as usize]
+                                .overlaps(combos[other.combo_key as usize])
+                    });
+                if live {
+                    supported[node.state.board.len() - 3] = true;
+                    assert!(row.iter().all(|&regret| regret > 0));
+                    assert!(scale[0] > 0.0 && scale[0].is_finite());
+                } else {
+                    blocked = true;
+                    assert!(row.iter().all(|&regret| regret == 0));
+                }
+            }
+        }
+        assert_eq!(supported, [true; 3]);
+        assert!(blocked);
     }
 
     #[test]

@@ -10,7 +10,7 @@ describe('portable core generated-artifact identity', () => {
     function sources(dir: string): string[] {
       return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const file = `${dir}/${entry.name}`;
-        return entry.isDirectory() ? sources(file) : file.endsWith('.rs') ? [file] : [];
+        return entry.isDirectory() ? sources(file) : (file.endsWith('.rs') || file.endsWith('.bin')) ? [file] : [];
       });
     }
     expect(manifest.schema).toBe('postflop-core-build-v1');

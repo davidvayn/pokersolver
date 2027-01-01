@@ -9,6 +9,7 @@ export interface PreviewRequest {
   kind: 'preview';
   game: PostflopGameSpec;
   options: RiverOptions;
+  initialization?: 'learned';
 }
 
 export type PreviewReply =
@@ -18,7 +19,7 @@ export type PreviewReply =
 export type GamePreview = SolverPlan & { rootActions: CoreAction[] };
 
 /** A single-use worker keeps an edited draft independent of any running study. */
-export async function previewGame(game: PostflopGameSpec, options: RiverOptions, signal: AbortSignal): Promise<GamePreview> {
+export async function previewGame(game: PostflopGameSpec, options: RiverOptions, signal: AbortSignal, initialization?: 'learned'): Promise<GamePreview> {
   signal.throwIfAborted();
   const worker = createStudyWorker();
   let cleanup = () => {};
@@ -48,7 +49,7 @@ export async function previewGame(game: PostflopGameSpec, options: RiverOptions,
           resolve({ ...plan, rootActions: data.rootActions });
         } catch (error) { reject(error); }
       };
-      worker.postMessage({ schemaVersion: 1, jobId: 1, kind: 'preview', game, options } satisfies PreviewRequest);
+      worker.postMessage({ schemaVersion: 1, jobId: 1, kind: 'preview', game, options, ...(initialization && { initialization }) } satisfies PreviewRequest);
     });
   } finally {
     cleanup();

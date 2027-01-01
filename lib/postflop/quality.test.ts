@@ -290,6 +290,17 @@ describe('interactive solve quality', () => {
     const plan = { maximumPrivateRows: 948, comboActionCellsUpperBound: 200_000_000 };
     expect(runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-cycle', game).first).toBe(98);
   });
+  it.each([
+    [100, 'fiveBet', 130, 24], [100, 'fourBet', 144, 92], [200, 'fourBet', 156, 104],
+    [100, 'threeBet', 324, 120], [200, 'threeBet', 354, 144],
+    [100, 'single', 948, 108], [200, 'single', 993, 160],
+  ] as const)('checks both best responses after learned refinement for %i BB %s', (depth, line, maximumPrivateRows, first) => {
+    const { game } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
+    const plan = { maximumPrivateRows, comboActionCellsUpperBound: 300_000_000 };
+    const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-learned', game);
+    expect(checks.first).toBe(first);
+    expect(checks.next(first, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(first + 4);
+  });
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
     expect(next(0.01001)).toBe(136);

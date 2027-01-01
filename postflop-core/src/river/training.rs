@@ -3,7 +3,7 @@ use super::{kernel::Hands, runout::Runouts, scratch, tree::Node, Discount, River
 use crate::{game::ValidatedGame, rules::Phase};
 
 mod packed;
-pub(super) use packed::PackedTables;
+pub(super) use packed::{seed_average, PackedTables};
 mod final_pair;
 #[cfg(feature = "parallel")]
 mod flop_frontier;

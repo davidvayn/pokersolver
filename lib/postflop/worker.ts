@@ -589,7 +589,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
       JSON.stringify({ game: request.game, options: request.options, trainingSchedule });
     const { plan, schedule } = chooseWorkerPlan(
       (lanes, schedule) => decodeSolverPlan(portable.postflop_solver_plan(encode(schedule), lanes), lanes),
-      request.game, request.options, threadedSupport, self.navigator.hardwareConcurrency,
+      request.game, request.options, threadedSupport, self.navigator.hardwareConcurrency, request.initialization,
     );
     if (request.kind === 'preview') {
       // No thread pool or policy allocation. A solve always runs its own check.

@@ -359,9 +359,12 @@ There is no online solve, neural leaf or database lookup during this playback.
 
 ## Portable postflop core and migration
 
-[`postflop-core`](../../postflop-core/README.md) is a model-free Rust crate
+[`postflop-core`](../../postflop-core/README.md) is a portable Rust crate
 for arbitrary postflop roots, weighted exact ranges, configurable betting,
 integer-chip transitions, rake-free settlement and bounded memory preflight.
+The [learned flop initializer](learned-policy.md) uses a bundled action
+table at startup. Rules, payoff evaluation and best responses remain
+model-free. The separate pinned full-hand policy does not supply labels.
 Its native and web-WASM adapters share versioned TS schemas and parity fixtures.
 M1 inspection remains policy-free; M2–M4's `river::RiverSolve` / `RiverSession`
 provide complete policies from any postflop street, frozen qualification

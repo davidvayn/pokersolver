@@ -1,5 +1,5 @@
 /* Run on the production origin. Each timed solve starts a fresh solver worker. */
-globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, fixtures, repeats, timeoutMs }) {
+globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, fixtures, repeats, timeoutMs, learned = false }) {
   if (globalThis.expandedSpeedReport?.pending) throw new Error('An expanded speed benchmark is already running');
   const report = globalThis.expandedSpeedReport = {
     schema: 'postflop-expanded-speed-v1', sourceReceipt, solverUrl, repeats, timeoutMs,
@@ -114,7 +114,7 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
       try {
         report.progress = { caseId, trial, stage: 'solve', iterations: 0, elapsedMs: 0 };
         worker = new Worker(solverUrl);
-        const reply = await request(worker, { schemaVersion: 1, kind: 'start', jobId, game, options }, 'complete', timeoutMs,
+        const reply = await request(worker, { schemaVersion: 1, kind: 'start', jobId, game, options, ...(learned && { initialization: 'learned' }) }, 'complete', timeoutMs,
           data => {
             report.progress = { caseId, trial, stage: 'solve', iterations: data.iterations,
               elapsedMs: performance.now() - started, quality: data.snapshot?.quality, runtime: data.runtime };
@@ -122,6 +122,8 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
         const { snapshot, view, runtime } = reply;
         Object.assign(row, { solveMs: performance.now() - started, snapshot, view, runtime });
         verifyQualification(fixture, reply);
+        if (learned) requireData(snapshot.algorithm === 'exact-flop-turn-river-weighted-dcfr-learned-v1',
+          'Expected learned initialization followed by DCFR');
         report.progress = { caseId, trial, stage: 'after check', iterations: snapshot.iterations, elapsedMs: row.solveMs };
         const beforeCheck = performance.now();
         const afterCheck = await request(worker, { schemaVersion: 1, kind: 'view', jobId, strategyKey: snapshot.strategyKey,
