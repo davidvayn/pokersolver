@@ -19,6 +19,8 @@ const COMPACT: &str = "wide-flop-selective";
 const CYCLE: &str = "wide-flop-cycle";
 const LEARNED: &str = "wide-flop-learned";
 const LEARNED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-learned-v1";
+const CONDITIONED: &str = "wide-flop-conditioned";
+const CONDITIONED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-conditioned-v1";
 
 fn expanded_game() -> GameSpec {
     let to = |chips| Size::To { chips };
@@ -100,31 +102,60 @@ fn request(game: &GameSpec, schedule: &str) -> String {
 #[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
 #[test]
 fn resuming_a_qualified_teacher_produces_identical_model_and_fitting_state() {
-    use postflop_core::river::fit_policy;
+    use postflop_core::river::{fit_conditioned_policy, fit_policy};
 
     let mut teacher: serde_json::Value =
         serde_json::from_str(&request(&expanded_game(), CYCLE)).unwrap();
     teacher["iterations"] = json!(64);
-    let mut second = teacher.clone();
+    let mut retry = teacher.clone();
     // Eight updates miss the gate. Retry without incorporating those rows.
-    second["iterations"] = json!(8);
-    second["maxIterations"] = json!(64);
-    let fit = |jobs: serde_json::Value, initial: Option<&[u8]>| {
-        let mut checkpoints = Vec::new();
-        fit_policy(&jobs.to_string(), initial, |model, state| {
-            checkpoints.push((model.to_vec(), state.to_vec()));
-            Ok(())
+    retry["iterations"] = json!(8);
+    retry["maxIterations"] = json!(64);
+    for (conditioned, model_magic, state_magic) in
+        [(false, b"LP01", b"LS01"), (true, b"CP01", b"CS01")]
+    {
+        let fit = |jobs: serde_json::Value, initial: Option<&[u8]>| {
+            let mut checkpoints = Vec::new();
+            let checkpoint = |model: &[u8], state: &[u8]| {
+                checkpoints.push((model.to_vec(), state.to_vec()));
+                Ok(())
+            };
+            let input = jobs.to_string();
+            if conditioned {
+                fit_conditioned_policy(&input, initial, checkpoint)
+            } else {
+                fit_policy(&input, initial, checkpoint)
+            }
+            .unwrap();
+            checkpoints
+        };
+        let batch = fit(json!([teacher, retry]), None);
+        assert_eq!(batch.len(), 2);
+        assert!(batch[0].0.starts_with(model_magic));
+        assert!(batch[0].1.starts_with(state_magic));
+        assert!(batch[0].1 != batch[1].1);
+        let resumed = fit(json!([teacher]), Some(&batch[0].1));
+        assert_eq!(resumed.len(), 1);
+        assert!(resumed[0] == batch[1]);
+    }
+}
+
+#[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
+#[test]
+fn conditioned_fitter_rejects_learned_teachers() {
+    use postflop_core::river::fit_conditioned_policy;
+
+    for schedule in [LEARNED, CONDITIONED] {
+        let mut teacher: serde_json::Value =
+            serde_json::from_str(&request(&expanded_game(), schedule)).unwrap();
+        teacher["iterations"] = json!(64);
+        let error = fit_conditioned_policy(&json!([teacher]).to_string(), None, |_, _| {
+            panic!("learned teachers cannot publish a conditioned model")
         })
-        .unwrap();
-        checkpoints
-    };
-    let batch = fit(json!([teacher, second]), None);
-    assert_eq!(batch.len(), 2);
-    assert!(batch[0].0.starts_with(b"LP01"));
-    assert!(batch[0].1 != batch[1].1);
-    let resumed = fit(json!([second]), Some(&batch[0].1));
-    assert_eq!(resumed.len(), 1);
-    assert!(resumed[0] == batch[1]);
+        .unwrap_err();
+        assert_eq!(error.code, "teacher");
+        assert!(error.message.contains("cold"));
+    }
 }
 
 #[test]
@@ -182,13 +213,22 @@ fn active_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
 
 #[test]
 fn learned_packed_policy_matches_pairwise_best_responses_on_the_expanded_tree() {
-    verify_expanded_policy_with(LEARNED, |solve| {
+    verify_seeded_expanded_policy(LEARNED, LEARNED_ALGORITHM);
+}
+
+#[test]
+fn conditioned_packed_policy_matches_pairwise_best_responses_on_the_expanded_tree() {
+    verify_seeded_expanded_policy(CONDITIONED, CONDITIONED_ALGORITHM);
+}
+
+fn verify_seeded_expanded_policy(schedule: &str, algorithm: &str) {
+    verify_expanded_policy_with(schedule, |solve| {
         const CHECK_INTERVAL: u32 = 32;
         const MAX_UPDATES: u32 = 512;
         loop {
             solve.step(CHECK_INTERVAL).unwrap();
             let snapshot = solve.check().unwrap();
-            assert_eq!(snapshot.algorithm, LEARNED_ALGORITHM);
+            assert_eq!(snapshot.algorithm, algorithm);
             assert_eq!(
                 snapshot.layout,
                 "shared-betting-geometry-distinct-history-i16-u16-v1"
@@ -235,6 +275,7 @@ fn verify_expanded_policy_with(schedule: &str, train: impl Fn(&mut RiverSolve) -
     {
         let replay = pool(3).install(|| {
             let mut solve = RiverSolve::from_json(&encoded).unwrap();
+            solve.step(1).unwrap();
             while solve.iterations() < snapshot.iterations {
                 solve
                     .step((snapshot.iterations - solve.iterations()).min(64))

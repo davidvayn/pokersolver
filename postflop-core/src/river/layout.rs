@@ -86,10 +86,16 @@ pub(super) fn compact_peak(
             .checked_add(kernel::full_index_bytes(widths, board_len, workers))?;
         let runout_bytes = runout::compact_peak(widths, census.tree_nodes)?;
         let hash = policy_hash::parallel_scratch_bytes(census.tree_nodes, row_cells, workers)?;
-        // The strength seed is dropped before allocating the average table.
+        // The conditioned walk fills both tables while holding strengths.
+        // The older schedules drop strengths before allocating the average.
         // Training jobs and frozen-policy validation likewise never overlap.
-        let initializing = initialize::compact_scratch_bytes(game, row_cells, workers);
-        let learned = schedule == super::TrainingSchedule::WideFlopLearned;
+        let conditioned = schedule == super::TrainingSchedule::WideFlopConditioned;
+        let initializing = if conditioned {
+            table.checked_add(initialize::conditional_seed::scratch_bytes(game))?
+        } else {
+            initialize::compact_scratch_bytes(game, row_cells, workers)
+        };
+        let learned = conditioned || schedule == super::TrainingSchedule::WideFlopLearned;
         let active = schedule == super::TrainingSchedule::WideFlopActive || learned;
         let jobs = if active || (schedule == super::TrainingSchedule::WideFlopCycle && workers > 0)
         {

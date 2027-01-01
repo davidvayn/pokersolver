@@ -7,7 +7,7 @@ pub mod expanded;
 mod fast_evaluation;
 mod initialize;
 #[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
-pub use initialize::teacher::fit_policy;
+pub use initialize::teacher::{fit_conditioned_policy, fit_policy};
 mod kernel;
 mod layout;
 #[cfg(feature = "parallel")]
@@ -44,6 +44,8 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
 pub const WARM_ALGORITHM: &str = "exact-flop-turn-river-dcfr-warm-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_CONDITIONED_ALGORITHM: &str =
+    "exact-flop-turn-river-weighted-dcfr-conditioned-v1";
 pub const WIDE_FLOP_LEARNED_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-learned-v1";
 pub const WIDE_FLOP_ACTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-active-v1";
 pub const WIDE_FLOP_CYCLE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-cycle-v1";
@@ -77,6 +79,7 @@ pub enum TrainingSchedule {
     WideFlopCycle,
     WideFlopActive,
     WideFlopLearned,
+    WideFlopConditioned,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -104,7 +107,8 @@ impl TrainingSchedule {
             | Self::WideFlopSelective
             | Self::WideFlopCycle
             | Self::WideFlopActive
-            | Self::WideFlopLearned => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
+            | Self::WideFlopLearned
+            | Self::WideFlopConditioned => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -121,6 +125,7 @@ impl TrainingSchedule {
                 | Self::WideFlopCycle
                 | Self::WideFlopActive
                 | Self::WideFlopLearned
+                | Self::WideFlopConditioned
         )
     }
 
@@ -132,6 +137,7 @@ impl TrainingSchedule {
                 | Self::WideFlopCycle
                 | Self::WideFlopActive
                 | Self::WideFlopLearned
+                | Self::WideFlopConditioned
         )
     }
 
@@ -144,6 +150,7 @@ impl TrainingSchedule {
                 | Self::WideFlopCycle
                 | Self::WideFlopActive
                 | Self::WideFlopLearned
+                | Self::WideFlopConditioned
         )
     }
 
@@ -654,6 +661,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopCycle
                     | TrainingSchedule::WideFlopActive
                     | TrainingSchedule::WideFlopLearned
+                    | TrainingSchedule::WideFlopConditioned
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -707,6 +715,7 @@ impl RiverSolve {
                                 | TrainingSchedule::WideFlopCycle
                                 | TrainingSchedule::WideFlopActive
                                 | TrainingSchedule::WideFlopLearned
+                                | TrainingSchedule::WideFlopConditioned
                         )
                         .then_some(self.iterations + 1),
                     );
@@ -796,6 +805,7 @@ impl RiverSolve {
                 self.schedule,
                 TrainingSchedule::WideFlopActive
                     | TrainingSchedule::WideFlopLearned
+                    | TrainingSchedule::WideFlopConditioned
                     | TrainingSchedule::WideFlopCycle
                     | TrainingSchedule::WideFlopSelective
             )
@@ -813,6 +823,7 @@ impl RiverSolve {
                 TrainingSchedule::WideFlopCycle
                     | TrainingSchedule::WideFlopActive
                     | TrainingSchedule::WideFlopLearned
+                    | TrainingSchedule::WideFlopConditioned
             ) && n.state.board.len() == 3
                 && self.training_runouts.as_ref().is_some_and(|runouts| {
                     runouts.values_at(id, p, opponent, value, self.kernel(n.context))
@@ -1138,6 +1149,9 @@ impl RiverSolve {
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
             3 if self.warm_start.is_some() => WARM_ALGORITHM,
+            3 if self.schedule == TrainingSchedule::WideFlopConditioned => {
+                WIDE_FLOP_CONDITIONED_ALGORITHM
+            }
             3 if self.schedule == TrainingSchedule::WideFlopLearned => WIDE_FLOP_LEARNED_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopActive => WIDE_FLOP_ACTIVE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopCycle => WIDE_FLOP_CYCLE_ALGORITHM,
@@ -1174,6 +1188,8 @@ impl RiverSolve {
             identity.update(algorithm.as_bytes());
             if self.schedule == TrainingSchedule::WideFlopLearned {
                 identity.update(Sha256::digest(initialize::learned::MODEL));
+            } else if self.schedule == TrainingSchedule::WideFlopConditioned {
+                identity.update(Sha256::digest(initialize::conditioned::MODEL));
             }
             identity.update(self.iterations.to_le_bytes());
             if let Some((origin, strength)) = &self.warm_start {
@@ -1190,7 +1206,9 @@ impl RiverSolve {
         if self.schedule.is_batched() {
             let verify = if matches!(
                 self.schedule,
-                TrainingSchedule::WideFlopActive | TrainingSchedule::WideFlopLearned
+                TrainingSchedule::WideFlopActive
+                    | TrainingSchedule::WideFlopLearned
+                    | TrainingSchedule::WideFlopConditioned
             ) {
                 policy_hash::verify_parallel_packed
             } else {

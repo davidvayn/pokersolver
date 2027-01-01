@@ -14,10 +14,10 @@ import { StrategyView, colorForActions } from '@/components/solver/SolverResults
 import { Select } from '@/components/ui/Select';
 import { BETTING_MENUS, prepareBettingMenu, RIVER_MENU_REASON, type BettingMenu } from '@/lib/postflop/menus';
 import { previewGame } from '@/lib/postflop/preview';
-import { EXPANDED_STUDY_BUDGET, PostflopStudy, studyBusy, studySolvePending, usesExpandedChartTree } from '@/lib/postflop/session';
+import { EXPANDED_STUDY_BUDGET, PostflopStudy, studyBusy, studyFlopInitialization, studySolvePending, usesExpandedChartTree } from '@/lib/postflop/session';
 import { DEEP_QUALITY_PRESETS, STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
 import { actionLabel, configuredStudyGame, fastFlopExample, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
-import type { CoreSize, PostflopGameSpec, RiverOptions } from '@/lib/postflop/types';
+import type { CoreSize, FlopInitialization, PostflopGameSpec, RiverOptions } from '@/lib/postflop/types';
 
 const control = 'min-h-11 sm:min-h-9 w-full min-w-0 rounded border border-border bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 const button = 'min-h-11 rounded border border-border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-40';
@@ -45,7 +45,7 @@ function EffectiveMenus({ game }: { game: PostflopGameSpec }) {
 }
 
 type PreviewResult = Awaited<ReturnType<typeof previewGame>>;
-type PreviewReply = { initialization?: 'learned'; game: PostflopGameSpec; options: RiverOptions } & ({ result: PreviewResult } | { error: string });
+type PreviewReply = { initialization?: FlopInitialization; game: PostflopGameSpec; options: RiverOptions } & ({ result: PreviewResult } | { error: string });
 
 export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
   const [study] = useState(() => new PostflopStudy());
@@ -70,7 +70,7 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
     catch { return null; }
   }, [draft, street, menu, appliedExpansions, expansionBatchSizes, adaptiveExpansionBatch]);
   const game = configured?.game;
-  const initialization = usesExpandedChartTree(state) ? state.deep?.initialization : undefined;
+  const initialization = studyFlopInitialization(state);
   const preview = previewReply && previewReply.initialization === initialization && previewReply.game === game && previewReply.options === options ? previewReply : null;
   const plan = preview && 'result' in preview ? preview.result : null;
   const previewPending = !!game && !preview;

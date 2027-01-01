@@ -94,8 +94,10 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     memory = wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }).memory;
   });
 
-  it('audits a qualified learned policy independently and reproduces it in decision replay', () => {
+  it.each(['learned', 'conditioned'] as const)('audits a qualified %s policy independently and reproduces it in decision replay', initialization => {
     const game = structuredClone(reference.fixtures[0].game) as PostflopGameSpec;
+    const trainingSchedule = `wide-flop-${initialization}` as const;
+    expect(() => new wasm.RiverSession(JSON.stringify({ game, trainingSchedule }))).toThrow(/flop root/);
     game.board = [0, 5, 10];
     game.stacks = [1000, 1000];
     game.lastFullRaise = game.betting.minBet = 500;
@@ -109,7 +111,6 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     const bet = { kind: 'to', chips: 500 } as const;
     game.betting.streets[0].bets[0] = [bet];
     game.betting.streets[2].bets[0] = [bet];
-    const trainingSchedule = 'wide-flop-learned';
     const options = { targetPotFraction: 0.005, memoryBudgetBytes: 512 * 1024 ** 2 };
     const iterations = 128;
     const result = native(game, iterations, true, trainingSchedule);
@@ -125,7 +126,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       session.step(64);
       snapshot = JSON.parse(session.checkpoint());
       expect(snapshot).toEqual(result.snapshot);
-      expect(snapshot.algorithm).toBe('exact-flop-turn-river-weighted-dcfr-learned-v1');
+      expect(snapshot.algorithm).toBe(`exact-flop-turn-river-weighted-dcfr-${initialization}-v1`);
       expect(snapshot.layout).toBe('shared-betting-geometry-distinct-history-i16-u16-v1');
       expect(snapshot.quality.qualified).toBe(true);
       expect(snapshot.quality.requestedPotFraction).toBe(0.005);
@@ -259,7 +260,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
   });
   it.each([
     'wide-flop-compact', 'wide-flop-accelerated', 'wide-flop-priority', 'wide-flop-adaptive', 'wide-flop-selective', 'wide-flop-cycle',
-    'wide-flop-active', 'wide-flop-learned',
+    'wide-flop-active', 'wide-flop-learned', 'wide-flop-conditioned',
   ] as const)('replays %s in scalar WASM past the old 256-hand cap', trainingSchedule => {
     const game = benchmarkGame('flop-stress-deep-full');
     game.ranges = [game.ranges[0].slice(0, 257), game.ranges[1].slice(-64)];

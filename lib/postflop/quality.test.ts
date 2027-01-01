@@ -301,6 +301,18 @@ describe('interactive solve quality', () => {
     expect(checks.first).toBe(first);
     expect(checks.next(first, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(first + 4);
   });
+  it.each([
+    [100, 'fiveBet', 130, 24, 8], [100, 'fourBet', 144, 92, 32], [200, 'fourBet', 156, 104, 32],
+    [100, 'threeBet', 324, 116, 32], [200, 'threeBet', 354, 140, 32],
+    [100, 'single', 948, 108, 32], [200, 'single', 993, 168, 32],
+  ] as const)('limits the wait after a missed conditioned check at %i BB %s', (depth, line, maximumPrivateRows, first, maxDelay) => {
+    const { game } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
+    const plan = { maximumPrivateRows, comboActionCellsUpperBound: 300_000_000 };
+    const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-conditioned', game);
+    expect(checks.first).toBe(first);
+    expect(checks.next(first, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(first + 4);
+    expect(checks.next(first, { nashConvBb: 20, requestedTargetBb: 1 })).toBe(first + maxDelay);
+  });
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });
     expect(next(0.01001)).toBe(136);

@@ -1,6 +1,6 @@
 import type { LiveCommand, LiveFrame } from './live-types';
 import { validateLiveFrame } from './live-validation';
-import type { PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
+import type { FlopInitialization, PostflopGameSpec, RiverOptions, RiverRequest, RiverResponse, RiverSnapshot } from './types';
 import { isKey, requireData, validateAdaptiveAudit, validateCheckpoint, validateExpandedAudit, validatePinnedSnapshot, validateRetainedPolicy, validateRiverTrials, validateRuntime, validateSnapshot, validateView, validPath } from './protocol';
 
 type Port = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror' | 'onmessageerror'>;
@@ -31,7 +31,7 @@ export class RiverClient {
   private lastIteration = 0;
   private update: ((event: RiverUpdate) => void) | null = null;
   constructor(private factory: () => Port = createStudyWorker) {}
-  start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void, initialization?: 'learned') {
+  start(game: PostflopGameSpec, options: RiverOptions, update: (event: RiverUpdate) => void, initialization?: FlopInitialization) {
     this.cancel(); this.job = nextJob++; this.key = null; this.snapshot = null; this.request = 0; this.pending = null; this.lastIteration = 0; this.update = update;
     const job = this.job;
     let activeGame = game;

@@ -11,8 +11,11 @@ const server = await createServer({
   server: { middlewareMode: true, watch: null, ws: false },
 });
 try {
-  const { buildLearnedTeachers } = await server.ssrLoadModule('/scripts/postflop/learned-teachers-input.ts');
-  process.stdout.write(`${JSON.stringify(buildLearnedTeachers(process.argv.slice(2)))}\n`);
+  const { buildLearnedTeachers, buildConditionedTeachers } = await server.ssrLoadModule('/scripts/postflop/learned-teachers-input.ts');
+  const args = process.argv.slice(2);
+  const teachers = args.length === 1 && args[0] === '--conditioned'
+    ? buildConditionedTeachers() : buildLearnedTeachers(args);
+  process.stdout.write(`${JSON.stringify(teachers)}\n`);
 } finally {
   await server.close();
 }

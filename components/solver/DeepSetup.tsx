@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/Select';
 import { AppliedOpponent, OpponentRange, opponentForm, opponentInput } from './OpponentRange';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import { cardToStr, parseBoard } from '@/lib/cards';
-import type { CoreSize, PostflopGameSpec } from '@/lib/postflop/types';
+import type { CoreSize, FlopInitialization, PostflopGameSpec } from '@/lib/postflop/types';
 import {
   DEEP_LINE_LABELS,
   type DeepSetupInput,
@@ -26,10 +26,10 @@ export type DeepSetupAction = 'load' | 'solve' | 'play';
 
 interface Props {
   build: (input: DeepSetupInput, signal: AbortSignal) => Promise<DeepSetupResult>;
-  onLoad: (result: DeepSetupResult, heroSeat: 0 | 1, action: DeepSetupAction, initialization?: 'learned') => void;
+  onLoad: (result: DeepSetupResult, heroSeat: 0 | 1, action: DeepSetupAction, initialization?: FlopInitialization) => void;
   disabled?: boolean;
   initial?: Pick<DeepSetupInput, 'depth' | 'line'>;
-  loaded?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: 0 | 1; initialization?: 'learned' };
+  loaded?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: 0 | 1; initialization?: FlopInitialization };
   inline?: boolean;
 }
 
@@ -42,7 +42,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   }
   const [depth, setDepth] = useState<DeepSetupInput['depth']>(current?.depth ?? initial?.depth ?? 100);
   const [line, setLine] = useState<DeepSetupInput['line']>(current?.line ?? initial?.line ?? 'single');
-  const [learned, setLearned] = useState(loaded?.initialization === 'learned');
+  const [useRangeModel, setUseRangeModel] = useState(loaded?.initialization === 'conditioned');
   const [expanded, setExpanded] = useState(current ? current.expanded === true : true);
   const [board, setBoard] = useState(current?.board.map(cardToStr).join(' ') ?? 'Ac Jd 7h');
   const [heroCards, setHeroCards] = useState(
@@ -119,7 +119,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
       const result = currentPreview?.result ?? (await build(input, controller.signal));
       if (!controller.signal.aborted) {
         setPreview({ input, result });
-        onLoad(result, heroSeat, action, expanded && learned ? 'learned' : undefined);
+        onLoad(result, heroSeat, action, expanded && useRangeModel ? 'conditioned' : undefined);
       }
     } catch (caught) {
       if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
@@ -249,8 +249,8 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
         </p>
         {currentPreview?.result && <DeepBettingPreview game={currentPreview.result.game} />}
         {expanded && <label className="flex min-h-10 items-center gap-2 text-fg">
-          <input type="checkbox" className={focus} checked={learned} onChange={event => setLearned(event.target.checked)} />
-          <span>Force learned warm start <span className="text-muted">(experimental, may take longer)</span></span>
+          <input type="checkbox" className={focus} checked={useRangeModel} onChange={event => setUseRangeModel(event.target.checked)} />
+          <span>Use history and range model <span className="text-muted">(experimental, may take longer)</span></span>
         </label>}
         {bettingOpen && !currentPreview?.result && !previewError && <p role="status">Preparing betting sizes…</p>}
         {bettingOpen && previewError && !inline && !rangesOpen && <p role="alert">{previewError}</p>}

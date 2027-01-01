@@ -57,6 +57,7 @@ const SCHEDULES: ReadonlyMap<string, TrainingSchedule> = new Map([
   [`${FLOP_ALGORITHM}-weighted-dcfr-cycle-v1`, 'wide-flop-cycle'],
   [`${FLOP_ALGORITHM}-weighted-dcfr-active-v1`, 'wide-flop-active'],
   [`${FLOP_ALGORITHM}-weighted-dcfr-learned-v1`, 'wide-flop-learned'],
+  [`${FLOP_ALGORITHM}-weighted-dcfr-conditioned-v1`, 'wide-flop-conditioned'],
 ]);
 
 type SolveEngine = Pick<typeof import('./pkg/postflop_core.js'), 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'>;

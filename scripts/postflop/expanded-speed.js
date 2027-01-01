@@ -1,5 +1,5 @@
 /* Run on the production origin. Each timed solve starts a fresh solver worker. */
-globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, fixtures, repeats, timeoutMs, learned = false }) {
+globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, fixtures, repeats, timeoutMs, initialization }) {
   if (globalThis.expandedSpeedReport?.pending) throw new Error('An expanded speed benchmark is already running');
   const report = globalThis.expandedSpeedReport = {
     schema: 'postflop-expanded-speed-v1', sourceReceipt, solverUrl, repeats, timeoutMs,
@@ -43,6 +43,8 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
     const gains = quality.profileValueBb.map((value, seat) => Math.max(0, quality.bestResponseValueBb[seat] - value));
     requireData(gameKey === expectedGameKey && snapshot.gameKey === expectedGameKey && key(snapshot.strategyKey) &&
       snapshot.algorithm.startsWith('exact-flop-turn-river-'), 'Qualified snapshot game or policy mismatch');
+    if (initialization) requireData(snapshot.algorithm === `exact-flop-turn-river-weighted-dcfr-${initialization}-v1`,
+      `Expected ${initialization} initialization followed by DCFR`);
     requireData(quality.qualified && quality.startingPotBb === pot && quality.requestedTargetBb === target &&
       quality.requestedPotFraction === options.targetPotFraction && options.targetPotFraction === 0.005 &&
       same(quality.responseGainBb, gains) && quality.nashConvBb === gains[0] + gains[1] &&
@@ -102,6 +104,8 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
 
   try {
     requireData(crossOriginIsolated, 'Cross-origin isolation is required');
+    requireData(initialization === undefined || initialization === 'learned' || initialization === 'conditioned',
+      'Unknown benchmark initialization');
     for (let trial = 1; trial <= repeats; trial++) for (const fixture of fixtures) {
       const { caseId, game, options } = fixture;
       const jobId = report.rows.length + 1;
@@ -114,7 +118,7 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
       try {
         report.progress = { caseId, trial, stage: 'solve', iterations: 0, elapsedMs: 0 };
         worker = new Worker(solverUrl);
-        const reply = await request(worker, { schemaVersion: 1, kind: 'start', jobId, game, options, ...(learned && { initialization: 'learned' }) }, 'complete', timeoutMs,
+        const reply = await request(worker, { schemaVersion: 1, kind: 'start', jobId, game, options, ...(initialization && { initialization }) }, 'complete', timeoutMs,
           data => {
             report.progress = { caseId, trial, stage: 'solve', iterations: data.iterations,
               elapsedMs: performance.now() - started, quality: data.snapshot?.quality, runtime: data.runtime };
@@ -122,8 +126,6 @@ globalThis.benchmarkExpandedSpeed = async function ({ solverUrl, sourceReceipt, 
         const { snapshot, view, runtime } = reply;
         Object.assign(row, { solveMs: performance.now() - started, snapshot, view, runtime });
         verifyQualification(fixture, reply);
-        if (learned) requireData(snapshot.algorithm === 'exact-flop-turn-river-weighted-dcfr-learned-v1',
-          'Expected learned initialization followed by DCFR');
         report.progress = { caseId, trial, stage: 'after check', iterations: snapshot.iterations, elapsedMs: row.solveMs };
         const beforeCheck = performance.now();
         const afterCheck = await request(worker, { schemaVersion: 1, kind: 'view', jobId, strategyKey: snapshot.strategyKey,

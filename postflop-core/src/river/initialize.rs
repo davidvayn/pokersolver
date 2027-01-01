@@ -3,6 +3,9 @@
 //! The frozen strategy is still evaluated against the entire legal tree.
 use super::{compact::pack_regret, Hands, Node, ValidatedGame};
 
+pub(super) mod conditional_seed;
+pub(super) mod conditioned;
+mod context;
 pub(super) mod learned;
 #[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
 pub(crate) mod teacher;
@@ -24,6 +27,8 @@ struct Strength {
     equity: Vec<f64>,
     mass: Vec<f64>,
     percentile: Vec<f64>,
+    prior_equity: f64,
+    prior_joint_mass: f64,
 }
 
 impl Strength {
@@ -32,6 +37,8 @@ impl Strength {
             equity: vec![0.0; width],
             mass: vec![0.0; width],
             percentile: vec![0.0; width],
+            prior_equity: 0.0,
+            prior_joint_mass: 0.0,
         }
     }
 
@@ -49,11 +56,15 @@ impl Strength {
         if total == 0.0 {
             return;
         }
-        for (value, &mass) in self.equity.iter_mut().zip(&self.mass) {
+        let mut weighted_equity = 0.0;
+        for ((value, &mass), &weight) in self.equity.iter_mut().zip(&self.mass).zip(weights) {
             if mass > 0.0 {
+                weighted_equity += *value * weight;
                 *value /= mass;
             }
         }
+        self.prior_equity = weighted_equity / total;
+        self.prior_joint_mass = total;
         // Sum tied hands in canonical order, even across different sort implementations.
         order.sort_unstable_by(|&l, &r| self.equity[l].total_cmp(&self.equity[r]).then(l.cmp(&r)));
         let mut cumulative = 0.0;
@@ -348,6 +359,7 @@ mod tests {
             equity: vec![0.25, 0.125, 0.0, 0.75],
             mass: vec![1., 0.5, 0., 1.],
             percentile: vec![0.; 4],
+            ..Strength::new(0)
         };
         v.finish(&[1., 2., 100., 2.], &mut [3, 1, 2, 0]);
         assert_eq!(v.equity, [0.25, 0.25, 0., 0.75]);

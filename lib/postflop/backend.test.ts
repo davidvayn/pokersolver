@@ -97,18 +97,19 @@ describe('worker training layout selection', () => {
     estimatedPeakBytes, maximumPrivateRows, fits: estimatedPeakBytes <= options.memoryBudgetBytes,
   });
 
-  it('preflights an explicit learned start without silently substituting a different policy', () => {
+  it.each(['learned', 'conditioned'] as const)('preflights an explicit %s start without policy substitution', initialization => {
+    const expected = `wide-flop-${initialization}` as const;
     const planner = vi.fn((lanes: ComputeLanes, schedule?: TrainingSchedule) =>
-      layout(lanes, schedule === 'wide-flop-learned' && lanes > 4 ? 600_000_000 : 450_000_000));
-    expect(chooseWorkerPlan(planner, game, options, true, 10, 'learned')).toEqual({
-      plan: layout(4, 450_000_000), schedule: 'wide-flop-learned',
+      layout(lanes, schedule === expected && lanes > 4 ? 600_000_000 : 450_000_000));
+    expect(chooseWorkerPlan(planner, game, options, true, 10, initialization)).toEqual({
+      plan: layout(4, 450_000_000), schedule: expected,
     });
-    expect(chooseWorkerPlan(planner, game, options, false, 10, 'learned').plan.workerThreads).toBe(0);
+    expect(chooseWorkerPlan(planner, game, options, false, 10, initialization).plan.workerThreads).toBe(0);
     const oversized = (lanes: ComputeLanes) => layout(lanes, 600_000_000);
-    expect(chooseWorkerPlan(oversized, game, options, true, 10, 'learned')).toMatchObject({
-      plan: { fits: false }, schedule: 'wide-flop-learned',
+    expect(chooseWorkerPlan(oversized, game, options, true, 10, initialization)).toMatchObject({
+      plan: { fits: false }, schedule: expected,
     });
-    expect(() => chooseWorkerPlan(planner, { ...game, board: [1, 2, 3, 4] }, options, true, 10, 'learned'))
+    expect(() => chooseWorkerPlan(planner, { ...game, board: [1, 2, 3, 4] }, options, true, 10, initialization))
       .toThrow(/eligible compact flop/);
   });
 

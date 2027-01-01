@@ -80,7 +80,8 @@ impl PackedTables {
         scratch: &mut [scratch::Frame],
         parallel: &mut [scratch::ParallelFrame],
     ) -> Result<Self, CoreError> {
-        let learned = schedule == TrainingSchedule::WideFlopLearned;
+        let conditioned = schedule == TrainingSchedule::WideFlopConditioned;
+        let learned = conditioned || schedule == TrainingSchedule::WideFlopLearned;
         let block = schedule == TrainingSchedule::WideFlopActive
             || (learned
                 && game.spec.betting.include_all_in
@@ -93,16 +94,18 @@ impl PackedTables {
             );
         let mut regrets = zeros(cells)?;
         let mut scales = zeros(nodes.len())?;
-        initialize::seed_compact(
-            game,
-            nodes,
-            boards,
-            hands,
-            context_kernel,
-            &mut regrets,
-            &mut scales,
-            learned,
-        );
+        if !conditioned {
+            initialize::seed_compact(
+                game,
+                nodes,
+                boards,
+                hands,
+                context_kernel,
+                &mut regrets,
+                &mut scales,
+                learned,
+            );
+        }
         if !learned && schedule.adaptive_openings() {
             // Strengthen the opening prior without changing the seeded policy,
             // its support, or any average mass. Calls keep their original
@@ -131,7 +134,20 @@ impl PackedTables {
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         let mut average = zeros(cells)?;
-        if learned {
+        if conditioned {
+            initialize::conditional_seed::seed(
+                game,
+                nodes,
+                boards,
+                hands,
+                context_kernel,
+                &mut regrets,
+                &mut average,
+                &mut scales,
+                scratch,
+                parallel,
+            )?;
+        } else if learned {
             // A single prior contribution. DCFR discounts it with the same
             // factors as the rest of the average, starting at update one.
             const PRIOR_WEIGHT: f64 = 64.0;

@@ -51,10 +51,11 @@ export type CoreReply = { schemaVersion: 1; ok: true; result: CoreInspection }
   | { schemaVersion: 1; ok: false; error: { code: string; message: string } };
 
 export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: number }
+export type FlopInitialization = 'learned' | 'conditioned';
 export type TrainingSchedule = 'classic' | 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense'
   | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended' | 'wide-flop-seeded'
   | 'wide-flop-compact' | 'wide-flop-accelerated' | 'wide-flop-priority' | 'wide-flop-adaptive' | 'wide-flop-selective'
-  | 'wide-flop-cycle' | 'wide-flop-active' | 'wide-flop-learned';
+  | 'wide-flop-cycle' | 'wide-flop-active' | 'wide-flop-learned' | 'wide-flop-conditioned';
 export interface AdaptiveAudit {
   screenedCandidates: number;
   legalCandidates: number;
@@ -127,7 +128,7 @@ export interface RetainedPolicy {
 }
 type AuditRequestIdentity = { schemaVersion: 1; jobId: number; gameKey: string; strategyKey: string; requestId: number };
 export type RiverRequest =
-  | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions; initialization?: 'learned' }
+  | { schemaVersion: 1; kind: 'start'; jobId: number; game: PostflopGameSpec; options: RiverOptions; initialization?: FlopInitialization }
   | { schemaVersion: 1; kind: 'view'; jobId: number; strategyKey: string; requestId: number; path: string[]; restore?: boolean }
   | (AuditRequestIdentity & { kind: 'audit' | 'cancel-audit'; adaptive?: boolean })
   | (AuditRequestIdentity & { kind: 'activate-policy'; targetGameKey: string; targetStrategyKey: string; path: string[] })

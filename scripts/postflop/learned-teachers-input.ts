@@ -15,6 +15,16 @@ const DEFAULT_TEACHERS = [
   '100-single:Kc9h5c:128',
 ];
 
+// Preserve the original six-game artifact recipe and extend the corpus
+// with both deep, wide pot types for the history and range prior.
+export function buildConditionedTeachers() {
+  return buildLearnedTeachers([
+    ...DEFAULT_TEACHERS,
+    '200-threeBet:Qc8d4c:164',
+    '200-single:Ks6s3h:188',
+  ]);
+}
+
 // Use the unchanged cold solver to produce all teacher labels.
 const TEACHER_SCHEDULES: Record<DeepDepth, Record<DeepLine, TrainingSchedule>> = {
   100: { single: 'wide-flop-cycle', threeBet: 'wide-flop-active', fourBet: 'wide-flop-active', fiveBet: 'wide-flop-cycle' },

@@ -561,7 +561,18 @@ key includes the model SHA-256 after the algorithm identifier, followed
 by the iteration count and the same packed digest used by active. A replay
 must match the strategy key. Existing algorithms retain their identities.
 
-The worker accepts `initialization: "learned"` on start and preview for
+The separate `wide-flop-conditioned` schedule uses
+`exact-flop-turn-river-weighted-dcfr-conditioned-v1`. Its [learned
+policy](conditioned-policy.md) uses public betting history and both
+players' realization reaches. The initializer fills both packed tables in
+one pass and reserves strength scratch while both are live. It uses the
+same cycle queue and active-cache rules as the original learned schedule.
+The strategy digest identifies the conditioned model bytes, independently
+of the original learned weights. The two algorithms cannot replay each
+other's strategy identities.
+
+The worker accepts `initialization: "learned"` or
+`initialization: "conditioned"` on start and preview for
 eligible compact flop layouts. Explicit requests use the requested schedule
 or fail preflight. Automatic selection can fall back within the same game
 and memory budget. A failed exact check always requires more refinement.

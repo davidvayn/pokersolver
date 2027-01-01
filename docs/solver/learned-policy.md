@@ -1,10 +1,9 @@
 # Learned action prior with DCFR refinement
 
-Solver and Practice can use the same fitted starting policy for expanded
-flop charts. In the preflop setup, open **Betting tree** and select
-**Force learned warm start** to try it. The option belongs to that chart
-import. Manual range edits, betting edits and subsequent menu expansions
-return to ordinary dispatch. With the option off, automatic dispatch can
+This page describes the original `wide-flop-learned` model. Solver and
+Practice now offer the separate [history and range model](conditioned-policy.md)
+in the betting tree controls. Worker requests with `initialization: "learned"`
+still use this original version for reproduction. Automatic dispatch can
 select the learned schedule for short shove trees (at most half a pot left
 and up to 256 holdings on each side). A memory refusal in automatic mode
 allows a smaller layout on the same game.
@@ -154,9 +153,6 @@ and was still at 54.60% after 12 updates. A large stack allows mistakes
 much larger than the starting pot. The coefficients learned here are
 too coarse to infer close-to-equilibrium strategies on those lines.
 
-Future work should first measure the gap before refinement and after a
-fixed small number of updates on several new boards. A richer policy
-can condition downstream actions on how the preceding actions changed
-both ranges. Test whether it reduces errors on high-value raise and
-shove lines enough to offset the extra inference pass. Keep the
-independent best-response check and report setup and audit times separately.
+The [history and range model](conditioned-policy.md) tests whether
+conditioning later decisions on the preceding actions and both evolving
+ranges closes this gap. It uses the same independent best-response check.
