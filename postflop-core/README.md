@@ -8,10 +8,9 @@ through `river::RiverSolve` and the compatible `RiverSession` web-WASM adapter.
 Every configured future decision belongs to the same game, without neural leaves.
 
 Rules, payoffs and exact best responses have no model, filesystem, network,
-Node or browser dependency. Two optional DCFR initializers embed fitted
-action tables. The [original model](../docs/solver/learned-policy.md) and
-[history and range model](../docs/solver/conditioned-policy.md) each have a
-versioned fitting recipe. `cards` and `evaluator` are the existing native implementations;
+Node or browser dependency. One optional DCFR initializer embeds a fitted
+action table. [Training and measurements](../docs/solver/learned-policy.md)
+describe how to reproduce it. `cards` and `evaluator` are the existing native implementations;
 `preflop-solver` preserves its public module paths through re-exports. Native
 and WebAssembly adapters execute the same validation/replay code.
 

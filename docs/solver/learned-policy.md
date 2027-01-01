@@ -1,12 +1,20 @@
 # Learned action prior with DCFR refinement
 
-This page describes the original `wide-flop-learned` model. Solver and
-Practice now offer the separate [history and range model](conditioned-policy.md)
-in the betting tree controls. Worker requests with `initialization: "learned"`
-still use this original version for reproduction. Automatic dispatch can
-select the learned schedule for short shove trees (at most half a pot left
-and up to 256 holdings on each side). A memory refusal in automatic mode
-allows a smaller layout on the same game.
+Solver and Live Practice choose the training schedule automatically.
+For eligible expanded flop charts with at most half a pot left and up to
+256 holdings on each side, the worker tries the fitted starting policy.
+Other spots use their established schedules. If memory is tight the
+worker can use a smaller layout for the same game. Preview and solve
+use the same selection rules.
+
+## When to replace a schedule
+
+Benchmark candidates against the current automatic choice on the same
+weighted ranges, betting tree and quality target. Include setup, DCFR,
+both best responses and the first view in the browser WASM timing.
+Ship a model only for spots where it reliably reduces time to a qualified
+strategy. Discard slower candidates and keep model selection out of
+Solver and Live Practice.
 
 ## What is learned
 
@@ -153,6 +161,9 @@ and was still at 54.60% after 12 updates. A large stack allows mistakes
 much larger than the starting pot. The coefficients learned here are
 too coarse to infer close-to-equilibrium strategies on those lines.
 
-The [history and range model](conditioned-policy.md) tests whether
-conditioning later decisions on the preceding actions and both evolving
-ranges closes this gap. It uses the same independent best-response check.
+Future work should first measure the gap before refinement and after a
+fixed small number of updates on several new boards. A richer policy
+can condition downstream actions on how the preceding actions changed
+both ranges. Test whether it reduces errors on high-value raise and
+shove lines enough to offset the extra inference pass. Keep the
+independent best-response check and report setup and audit times separately.

@@ -29,8 +29,8 @@ export function StudyPreflop({ study, state, initial, inline, onLoad }: Props) {
       disabled={studyBusy(state)}
       initial={initial}
       build={prepare}
-      onLoad={(result, heroSeat, action, initialization) => {
-        if (state === study.getSnapshot() && study.loadDeepSpot(result, heroSeat, initialization)) onLoad(action);
+      onLoad={(result, heroSeat, action) => {
+        if (state === study.getSnapshot() && study.loadDeepSpot(result, heroSeat)) onLoad(action);
       }}
     />
   );

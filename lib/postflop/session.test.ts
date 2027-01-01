@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PostflopStudy, studyFlopInitialization, studySolvePending, usesExpandedChartTree } from './session';
+import { PostflopStudy, studySolvePending, usesExpandedChartTree } from './session';
 import type { RiverUpdate } from './client';
 import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, expansionShortlist } from './expansion';
 import { buildDeepSetup } from './deep-setup';
@@ -17,36 +17,17 @@ function setup(now: () => number = () => 100) {
   return {study,transport,game,emit,complete,view,state:study.getSnapshot};
 }
 describe('general study session interface',()=>{
-  it.each(['learned', 'conditioned'] as const)('uses the %s start for the imported expanded game until a manual edit', initialization => {
+  it.each(['single', 'fiveBet'] as const)('leaves the schedule to the worker for an expanded %s chart and subsequent edits', line => {
     const f = setup();
-    const spot = buildDeepSetup({ depth: 100, line: 'single', board: 'Ac Jd 7h', expanded: true });
-    expect(f.study.loadDeepSpot(spot, 0, initialization)).toBe(true);
-    f.study.edit({}, 'flop', { targetPotFraction: 0.001 });
-    expect(studyFlopInitialization(f.state())).toBe(initialization);
+    const spot = buildDeepSetup({ depth: 100, line, board: 'Ac Jd 7h', expanded: true });
+    expect(f.study.loadDeepSpot(spot, 0)).toBe(true);
     f.study.solve();
     expect(f.game()).toEqual(spot.game);
-    expect(f.transport.start.mock.calls[0][3]).toBe(initialization);
+    expect(f.transport.start.mock.calls[0]).toHaveLength(3);
     f.study.cancel();
     f.study.edit({ flopIpRaise: '' });
-    expect(studyFlopInitialization(f.state())).toBeUndefined();
     f.study.solve();
-    expect(f.transport.start.mock.calls[1][3]).toBeUndefined();
-  });
-  it('uses ordinary dispatch for compact charts and edited ranges or menus', () => {
-    const f = setup();
-    const input = { depth: 100, line: 'single', board: 'Ac Jd 7h' } as const;
-    expect(f.study.loadDeepSpot(buildDeepSetup(input), 0, 'conditioned')).toBe(true);
-    expect(studyFlopInitialization(f.state())).toBeUndefined();
-
-    expect(f.study.loadDeepSpot(buildDeepSetup({ ...input, expanded: true }), 0, 'conditioned')).toBe(true);
-    f.study.setMenu('wide');
-    expect(studyFlopInitialization(f.state())).toBeUndefined();
-    f.study.setMenu('original');
-    expect(studyFlopInitialization(f.state())).toBe('conditioned');
-    f.study.edit({ ipRange: 'KK' });
-    expect(studyFlopInitialization(f.state())).toBeUndefined();
-    f.study.solve();
-    expect(f.transport.start.mock.calls[0][3]).toBeUndefined();
+    expect(f.transport.start.mock.calls[1]).toHaveLength(3);
   });
   it('submits the exact selected menu and keeps the accuracy target independent',()=>{
     const f=setup();

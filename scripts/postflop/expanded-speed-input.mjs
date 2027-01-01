@@ -5,16 +5,9 @@ import { parseArgs } from 'node:util';
 import { initSync, postflop_request } from '../../lib/postflop/pkg/postflop_core.js';
 
 const { values, positionals } = parseArgs({
-  options: {
-    learned: { type: 'boolean' },
-    conditioned: { type: 'boolean' },
-    repeats: { type: 'string', default: '1' },
-    'timeout-ms': { type: 'string', default: '900000' },
-  },
+  options: { learned: { type: 'boolean' }, repeats: { type: 'string', default: '1' }, 'timeout-ms': { type: 'string', default: '900000' } },
   allowPositionals: true,
 });
-if (values.learned && values.conditioned) throw new Error('Choose either --learned or --conditioned');
-const initialization = values.conditioned ? 'conditioned' : values.learned ? 'learned' : undefined;
 const repeats = Number(values.repeats);
 const timeoutMs = Number(values['timeout-ms']);
 if (!Number.isSafeInteger(repeats) || repeats < 1 || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2 ** 31 - 1) {
@@ -90,5 +83,5 @@ if (workers.length !== 1) throw new Error('Expected one postflop worker in the c
 const solverUrl = `/_next/static/chunks/${workers[0]}`;
 const benchmark = readFileSync(new URL('./expanded-speed.js', import.meta.url), 'utf8');
 process.stdout.write(`${benchmark}\nvoid globalThis.benchmarkExpandedSpeed(${JSON.stringify({
-  solverUrl, sourceReceipt, fixtures, repeats, timeoutMs, initialization,
+  solverUrl, sourceReceipt, fixtures, repeats, timeoutMs, learned: values.learned,
 })});\n`);

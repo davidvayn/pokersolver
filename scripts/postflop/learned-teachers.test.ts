@@ -3,7 +3,7 @@ import { cardRank, cardSuit, cardToStr, RANKS } from '@/lib/cards';
 import { buildDeepSetup } from '@/lib/postflop/deep-setup';
 import { verifyFullRangeSetup } from '@/lib/postflop/full-range-verification';
 import type { DeepDepth, DeepLine } from '@/lib/preflop/deep';
-import { buildConditionedTeachers, buildLearnedTeachers } from './learned-teachers-input';
+import { buildLearnedTeachers } from './learned-teachers-input';
 
 const cases = [
   [100, 'fiveBet', 'wide-flop-cycle'],
@@ -15,13 +15,6 @@ const cases = [
 ] as const satisfies readonly (readonly [DeepDepth, DeepLine, string])[];
 
 describe('learned postflop teacher requests', () => {
-  it('adds both broad 200 BB games without changing the earlier fit or its holdouts', () => {
-    const teachers = buildConditionedTeachers();
-    expect(teachers.slice(0, 6)).toEqual(buildLearnedTeachers());
-    expect(teachers.slice(6)).toEqual(buildLearnedTeachers(['200-threeBet:Qc8d4c:164', '200-single:Ks6s3h:188']));
-    expect(teachers.slice(6).map(t => t.trainingSchedule)).toEqual(['wide-flop-active', 'wide-flop-selective']);
-  });
-
   it('covers the fitting corpus using every exact weight and the expanded menu', () => {
     const teachers = buildLearnedTeachers();
     expect(teachers).toHaveLength(cases.length);

@@ -21,6 +21,7 @@ describe('deep flop betting menu', () => {
     expect(fresh).toContain('4 GB of working memory');
     expect(fresh).toContain('≤0.5% of the starting pot');
     expect(fresh).toContain('full expanded tree for the selected sizes');
+    expect(fresh).not.toMatch(/experimental|learned warm start|history and range model/i);
     expect(renderSetup(inline, compact)).toMatch(/<option value="compact" selected="">Compact/);
     expect(renderSetup(inline, { ...compact, metadata: { ...compact.metadata, expanded: true } }))
       .toMatch(/<option value="adaptive" selected="">Adaptive/);

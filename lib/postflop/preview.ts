@@ -1,7 +1,7 @@
 import { validateSolverPlan, type SolverPlan } from './backend';
 import { createStudyWorker } from './client';
 import { validateActions } from './protocol';
-import type { CoreAction, FlopInitialization, PostflopGameSpec, RiverOptions, RiverResponse } from './types';
+import type { CoreAction, PostflopGameSpec, RiverOptions, RiverResponse } from './types';
 
 export interface PreviewRequest {
   schemaVersion: 1;
@@ -9,7 +9,7 @@ export interface PreviewRequest {
   kind: 'preview';
   game: PostflopGameSpec;
   options: RiverOptions;
-  initialization?: FlopInitialization;
+  initialization?: 'learned';
 }
 
 export type PreviewReply =
@@ -19,7 +19,7 @@ export type PreviewReply =
 export type GamePreview = SolverPlan & { rootActions: CoreAction[] };
 
 /** A single-use worker keeps an edited draft independent of any running study. */
-export async function previewGame(game: PostflopGameSpec, options: RiverOptions, signal: AbortSignal, initialization?: FlopInitialization): Promise<GamePreview> {
+export async function previewGame(game: PostflopGameSpec, options: RiverOptions, signal: AbortSignal): Promise<GamePreview> {
   signal.throwIfAborted();
   const worker = createStudyWorker();
   let cleanup = () => {};
@@ -49,7 +49,7 @@ export async function previewGame(game: PostflopGameSpec, options: RiverOptions,
           resolve({ ...plan, rootActions: data.rootActions });
         } catch (error) { reject(error); }
       };
-      worker.postMessage({ schemaVersion: 1, jobId: 1, kind: 'preview', game, options, ...(initialization && { initialization }) } satisfies PreviewRequest);
+      worker.postMessage({ schemaVersion: 1, jobId: 1, kind: 'preview', game, options } satisfies PreviewRequest);
     });
   } finally {
     cleanup();

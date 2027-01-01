@@ -2,14 +2,14 @@ import { RiverClient, type RiverUpdate } from './client';
 import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, selectExpansion, type ExpansionOpportunity, type ExpansionRecommendation, type ExpansionSize } from './expansion';
 import { RIVER_MENU_REASON, type BettingMenu } from './menus';
 import { addStudySize, configuredStudyGame, initialRiverDraft, streetCards, streetName, StudyInputError, type RiverDraft, type StudyStreet } from './study';
-import type { AdaptiveAudit, ExpandedAudit, FlopInitialization, PostflopGameSpec, RetainedPolicy, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
+import type { AdaptiveAudit, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 import type { LiveFrame, LiveCommand, LiveSeat } from './live-types';
 import { DEFAULT_STUDY_TARGET } from './quality';
 import { hasLegacyDeepSampling, type DeepSetupResult } from './deep-setup-model';
 
 type Transport = Pick<RiverClient, 'start' | 'live' | 'endLive' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
-  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat; initialization?: FlopInitialization; editedBetting?: boolean };
+  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat; editedBetting?: boolean };
   live: LiveFrame | null; livePending: boolean; liveError: string | null;
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
   phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'activating' | 'cancelled' | 'error';
@@ -41,10 +41,6 @@ export function deepStudyBudget(metadata: DeepSetupResult['metadata']): number {
 export function usesExpandedChartTree(state: StudyState): boolean {
   return state.deep?.metadata.expanded === true && !state.deep.editedBetting &&
     state.menu === 'original' && state.appliedExpansions.length === 0;
-}
-
-export function studyFlopInitialization(state: StudyState): FlopInitialization | undefined {
-  return usesExpandedChartTree(state) ? state.deep?.initialization : undefined;
 }
 
 export const studyBusy = (s: StudyState) => s.livePending || s.live !== null || s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating' || s.phase === 'auditing' || s.phase === 'activating';
@@ -100,7 +96,7 @@ export class PostflopStudy {
     };
   }
   /** A chart import starts a new hand, unlike editing the menu of a played line. */
-  loadDeepSpot({ draft, game, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat, initialization?: FlopInitialization) {
+  loadDeepSpot({ draft, game, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat) {
     if (studyBusy(this.state) || hasLegacyDeepSampling(metadata) || 'retainedWeightFraction' in metadata ||
         game.ranges.some((range, seat) => !range.length || range.length !== metadata.availableCombos[seat] ||
           range.length !== metadata.usedCombos[seat])) return false;
@@ -109,7 +105,7 @@ export class PostflopStudy {
       targetPotFraction: Math.min(options.targetPotFraction, DEFAULT_STUDY_TARGET),
       memoryBudgetBytes: deepStudyBudget(metadata),
     }, 'original');
-    this.set({ deep: { metadata, hero, preferredSeat, initialization: metadata.expanded ? initialization : undefined }, path: [], unapplied: [], notice: '' });
+    this.set({ deep: { metadata, hero, preferredSeat }, path: [], unapplied: [], notice: '' });
     return true;
   }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -210,7 +206,7 @@ export class PostflopStudy {
         }
         if (event.kind === 'complete') expectedGameKey = undefined;
         this.update(event, this.activeGame ?? game, trial);
-      }, studyFlopInitialization(this.state));
+      });
       return true;
     } catch (error) {
       this.set({ phase: 'error', snapshot: null, view: null, display: null, ...clearedLive, ...clearedAudit, error: { message: error instanceof Error ? error.message : String(error), field: error instanceof StudyInputError ? error.field : undefined, scope: 'input' }, status: 'Check the game inputs' });

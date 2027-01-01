@@ -47,33 +47,15 @@ interface Receipt {
   rows: Measurement[];
 }
 
-function readReceipt(name: string, date = '2026-12-31'): Receipt {
-  return JSON.parse(gunzipSync(readFileSync(`data/postflop/${name}-${date}.json.gz`)).toString());
+function readReceipt(name: string): Receipt {
+  return JSON.parse(gunzipSync(readFileSync(`data/postflop/${name}-2026-12-31.json.gz`)).toString());
 }
 
-const learned = {
-  series: readReceipt('expanded-learned'),
-  narrow: readReceipt('expanded-learned-narrow'),
-};
-const conditioned = {
-  series: readReceipt('expanded-conditioned', '2027-01-01'),
-  narrow: readReceipt('expanded-conditioned-narrow', '2027-01-01'),
-};
-const controls = ['expanded-active', 'expanded-active-narrow', 'expanded-speed'].map(name => readReceipt(name));
-const variants = [
-  { initialization: 'learned', datasets: learned },
-  { initialization: 'conditioned', datasets: conditioned, previous: learned },
-];
-const layouts = [
-  { key: 'series', name: 'full series', expected: [
-    '100-fiveBet', '100-fourBet', '100-threeBet', '100-single',
-    '200-fiveBet', '200-fourBet', '200-threeBet', '200-single',
-  ], expectedRepeats: 1 },
-  { key: 'narrow', name: 'repeats', expected: ['100-fiveBet', '100-fourBet', '200-fiveBet'], expectedRepeats: 3 },
-] as const;
-const runs = variants.flatMap(({ initialization, datasets, previous }) => layouts.map(layout => ({
-  ...layout, initialization, receipt: datasets[layout.key], series: datasets.series, previous: previous?.[layout.key],
-})));
+const series = readReceipt('expanded-learned');
+const repeats = readReceipt('expanded-learned-narrow');
+const controls = ['expanded-active', 'expanded-active-narrow', 'expanded-speed'].map(readReceipt);
+const schedule = 'wide-flop-learned';
+const algorithm = 'exact-flop-turn-river-weighted-dcfr-learned-v1';
 const standardTarget = 0.005;
 
 function inspect(request: CoreRequest) {
@@ -125,36 +107,37 @@ function verifyQuality(row: Measurement, game: PostflopGameSpec) {
   expect(Math.abs(rootValue - quality.profileValueBb[0])).toBeLessThanOrEqual(1e-8 * (1 + quality.startingPotBb));
 }
 
-describe.each(runs)('browser $initialization expanded-tree speed receipt · $name', ({
-  initialization, receipt, series, previous, expected, expectedRepeats,
-}) => {
-  const schedule = `wide-flop-${initialization}`;
-  const algorithm = `exact-flop-turn-river-weighted-dcfr-${initialization}-v1`;
+describe.each([
+  { name: 'full series', learned: series, expected: [
+    '100-fiveBet', '100-fourBet', '100-threeBet', '100-single',
+    '200-fiveBet', '200-fourBet', '200-threeBet', '200-single',
+  ], expectedRepeats: 1 },
+  { name: 'repeats', learned: repeats, expected: ['100-fiveBet', '100-fourBet', '200-fiveBet'], expectedRepeats: 3 },
+])('browser learned-policy expanded-tree speed receipt · $name', ({ learned, expected, expectedRepeats }) => {
   beforeAll(() => wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }));
 
   it('records a completed threaded Chrome series with a full chart game in each required pot', () => {
-    expect(receipt).toMatchObject({
+    expect(learned).toMatchObject({
       schema: 'postflop-expanded-speed-v1',
       sourceReceipt: 'expanded-full-range-studies-2026-12-31.json.gz',
       pending: false,
       crossOriginIsolated: true,
     });
-    expect(receipt.error).toBeUndefined();
-    if (previous) expect(receipt.fixtures).toEqual(previous.fixtures);
-    expect(receipt.userAgent).toMatch(/Chrome\//);
-    expect(receipt.solverUrl).toMatch(/^\/_next\/static\/chunks\/[^/]+\.js$/);
-    expect(Number.isSafeInteger(receipt.hardwareConcurrency) && receipt.hardwareConcurrency >= 4).toBe(true);
-    expect(receipt.repeats).toBe(expectedRepeats);
-    expect(Number.isSafeInteger(receipt.timeoutMs) && receipt.timeoutMs > 0).toBe(true);
-    const cases = receipt.fixtures.map(({ caseId }) => caseId);
+    expect(learned.error).toBeUndefined();
+    expect(learned.userAgent).toMatch(/Chrome\//);
+    expect(learned.solverUrl).toMatch(/^\/_next\/static\/chunks\/[^/]+\.js$/);
+    expect(Number.isSafeInteger(learned.hardwareConcurrency) && learned.hardwareConcurrency >= 4).toBe(true);
+    expect(learned.repeats).toBe(expectedRepeats);
+    expect(Number.isSafeInteger(learned.timeoutMs) && learned.timeoutMs > 0).toBe(true);
+    const cases = learned.fixtures.map(({ caseId }) => caseId);
     expect(cases).toEqual(expected);
     expect(new Set(cases).size).toBe(cases.length);
-    expect(receipt.rows.map(({ caseId, trial }) => [caseId, trial])).toEqual(
-      Array.from({ length: receipt.repeats }, (_, index) => cases.map(caseId => [caseId, index + 1])).flat(),
+    expect(learned.rows.map(({ caseId, trial }) => [caseId, trial])).toEqual(
+      Array.from({ length: learned.repeats }, (_, index) => cases.map(caseId => [caseId, index + 1])).flat(),
     );
   });
 
-  it.each(receipt.fixtures)('compares the complete weighted $caseId game to its published control', fixture => {
+  it.each(learned.fixtures)('compares the complete weighted $caseId game to its published control', fixture => {
     const { caseId, setup, expectedGameKey } = fixture;
     const control = controls.find(report => report.fixtures.some(item => item.caseId === caseId));
     if (!control) throw new Error(`Missing published control for ${caseId}`);
@@ -183,8 +166,8 @@ describe.each(runs)('browser $initialization expanded-tree speed receipt · $nam
     verifyQuality(baseline, game);
 
     const { nodes, geometryNodes, boardContexts, boardKernels, comboActionCells } = baseline.snapshot;
-    const trials = receipt.rows.filter(row => row.caseId === caseId);
-    expect(trials).toHaveLength(receipt.repeats);
+    const trials = learned.rows.filter(row => row.caseId === caseId);
+    expect(trials).toHaveLength(learned.repeats);
     const first = series.rows.find(row => row.caseId === caseId)!;
     expect(new Set(trials.map(row => row.snapshot.strategyKey))).toEqual(new Set([first.snapshot.strategyKey]));
     for (const row of trials) {
@@ -196,13 +179,6 @@ describe.each(runs)('browser $initialization expanded-tree speed receipt · $nam
         algorithm, gameKey: expectedGameKey, nodes, geometryNodes, boardContexts, boardKernels, comboActionCells,
       });
       expect(snapshot.strategyKey).not.toBe(baseline.snapshot.strategyKey);
-      if (previous) {
-        const previousTrial = previous.rows.find(item => item.caseId === caseId && item.trial === row.trial);
-        if (!previousTrial) throw new Error(`Missing learned result for ${caseId} trial ${row.trial}`);
-        expect(previousTrial.snapshot.gameKey).toBe(snapshot.gameKey);
-        expect(previousTrial.snapshot.strategyKey).not.toBe(snapshot.strategyKey);
-        expect(previousTrial.options).toEqual(options);
-      }
       verifyTimings(row);
       verifyQuality(row, game);
       validateView(view, game, snapshot, []);
@@ -226,7 +202,7 @@ describe.each(runs)('browser $initialization expanded-tree speed receipt · $nam
       const lanes = runtime.computeThreads;
       if (lanes === undefined || lanes === 1) throw new Error(`Missing threaded lanes for ${caseId}`);
       expect(lanes).toBe(baseline.runtime.computeThreads);
-      expect(lanes).toBeLessThanOrEqual(receipt.hardwareConcurrency);
+      expect(lanes).toBeLessThanOrEqual(learned.hardwareConcurrency);
       const replay = decisionReplayLimits({
         game, snapshot, options, retainedMemoryBytes: 0, computeThreads: lanes,
         actor: 0, path: [], comboKey: view.rows[0].comboKey,

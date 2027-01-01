@@ -159,20 +159,6 @@ export function runoutChecks(
 ) {
   // These are empirical first audit times for each version. A miss
   // always schedules another full evaluation.
-  if (schedule === 'wide-flop-conditioned') {
-    // A different prior changes the early trajectory. Limit extrapolation
-    // after a missed check so a noisy opening cannot delay the next audit
-    // for most of another solve. Only the full evaluator can finish a job.
-    const spr = game ? game.stacks[0] / game.potBeforeStreet : 0;
-    const short = plan.maximumPrivateRows <= 256 && spr <= 0.5;
-    const first = !game ? 88 : short ? 24
-      : plan.maximumPrivateRows <= 256 ? (spr >= 1.25 && spr <= 2 ? 92 : 104)
-      : game.betting.includeAllIn ? (spr >= 6 ? 140 : 116)
-      : spr > 20 ? 168 : 108;
-    const next: typeof nextBatchedCheck = (iteration, quality) =>
-      Math.min(nextMediumSeededCheck(iteration, quality), iteration + (short ? 8 : 32));
-    return { first, next };
-  }
   if (schedule === 'wide-flop-learned') {
     // The teacher's quality does not certify the new game. Start checking
     // earlier on short shove trees and always use both full best responses.

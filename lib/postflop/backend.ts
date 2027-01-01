@@ -1,5 +1,5 @@
 import { compactTrainingSchedules, runoutSchedule, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
-import type { FlopInitialization, PostflopGameSpec, RiverOptions, TrainingSchedule } from './types';
+import type { PostflopGameSpec, RiverOptions, TrainingSchedule } from './types';
 
 /** Execution changes only: every backend solves the same exact f64 game. */
 export type ComputeLanes = 0 | 4 | 8 | 10;
@@ -88,7 +88,7 @@ export function chooseWorkerPlan(
   options: RiverOptions,
   sharedMemory: boolean,
   hardwareConcurrency: number,
-  initialization?: FlopInitialization,
+  initialization?: 'learned',
 ): { plan: SolverPlan; schedule?: TrainingSchedule } {
   const serial = planner(0);
   if (serial.memoryBudgetBytes !== options.memoryBudgetBytes) {
@@ -99,10 +99,10 @@ export function chooseWorkerPlan(
   // An explicit request must run this model on the original game. Never
   // report a different schedule as a learned-policy measurement.
   if (initialization !== undefined) {
-    if ((initialization !== 'learned' && initialization !== 'conditioned') || !useCompactFlopSchedule(game, serial, targetPotFraction)) {
+    if (initialization !== 'learned' || !useCompactFlopSchedule(game, serial, targetPotFraction)) {
       throw new Error('Learned initialization requires an eligible compact flop');
     }
-    const schedule = initialization === 'conditioned' ? 'wide-flop-conditioned' : 'wide-flop-learned';
+    const schedule = 'wide-flop-learned';
     const candidates = threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency);
     for (const lanes of candidates) {
       const plan = checkedPlan(serial, planner(lanes, schedule));

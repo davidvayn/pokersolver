@@ -58,7 +58,6 @@ describe('decision check transport', () => {
   it.each([
     ['river', [0, 5, 10, 23, 28], undefined],
     ['learned flop', [0, 5, 10], 'exact-flop-turn-river-weighted-dcfr-learned-v1'],
-    ['conditioned flop', [0, 5, 10], 'exact-flop-turn-river-weighted-dcfr-conditioned-v1'],
   ] as const)('pins %s progress and observations to the original request and releases the completed worker', (_label, board, algorithm) => {
     const f = setup(testGame([...board]), algorithm);
     f.start();
@@ -87,7 +86,6 @@ describe('decision check transport', () => {
     ['cycle', 'selective'],
     ['active', 'cycle'],
     ['learned', 'active'],
-    ['conditioned', 'learned'],
   ])('rejects a %s replay with a %s observation even when strategy and game keys match', (schedule, previous) => {
     const f = setup(testGame([0, 5, 10]), `exact-flop-turn-river-weighted-dcfr-${schedule}-v1`);
     f.start();
@@ -98,8 +96,8 @@ describe('decision check transport', () => {
     expect(f.ports[0].terminate).toHaveBeenCalledOnce();
   });
 
-  it.each(['learned', 'conditioned'])('rejects %s replay when the original checkpoint has a different strategy key', schedule => {
-    const f = setup(testGame([0, 5, 10]), `exact-flop-turn-river-weighted-dcfr-${schedule}-v1`);
+  it('rejects learned replay when the original checkpoint has a different strategy key', () => {
+    const f = setup(testGame([0, 5, 10]), 'exact-flop-turn-river-weighted-dcfr-learned-v1');
     f.start();
     const [first, ...later] = f.observations;
     const strategyKey = 'c'.repeat(64);
@@ -153,7 +151,6 @@ describe('decision check transport', () => {
     ['wide-flop-cycle', 'exact-flop-turn-river-weighted-dcfr-cycle-v1'],
     ['wide-flop-active', 'exact-flop-turn-river-weighted-dcfr-active-v1'],
     ['wide-flop-learned', 'exact-flop-turn-river-weighted-dcfr-learned-v1'],
-    ['wide-flop-conditioned', 'exact-flop-turn-river-weighted-dcfr-conditioned-v1'],
   ])('preflights %s replay with the approved cap and original quality target', (trainingSchedule, algorithm) => {
     const input = wideFlopInput(setup().input, algorithm);
     const planner = { postflop_solver_plan: vi.fn((request: string, _lanes: number) => {

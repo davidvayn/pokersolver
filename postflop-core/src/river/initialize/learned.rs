@@ -8,7 +8,7 @@ const PRICE_BINS: usize = 4;
 const SPR_BINS: usize = 5;
 const EQUITY_BINS: usize = 16;
 const PERCENTILE_BINS: usize = 12;
-pub(super) const ACTION_BINS: usize = 12;
+const ACTION_BINS: usize = 12;
 const STRENGTH_CELLS: usize = EQUITY_BINS * PERCENTILE_BINS * ACTION_BINS;
 const TABLE_CELLS: usize = STREETS * HISTORIES * PRICE_BINS * SPR_BINS * STRENGTH_CELLS;
 const HEADER: &[u8; 4] = b"LP01";
@@ -23,17 +23,17 @@ const CHECK: usize = 2;
 const FIRST_WAGER: usize = 3;
 const SHOVE: usize = ACTION_BINS - 1;
 // Two passive actions, a sixteen-slot size grid and the effective all-in.
-pub(super) const MAX_ACTIONS: usize = 19;
+const MAX_ACTIONS: usize = 19;
 const PRICE_LIMITS: [f64; PRICE_BINS - 1] = [0.16, 0.25, 0.36];
 const SPR_LIMITS: [f64; SPR_BINS - 1] = [0.75, 2.0, 5.0, 12.0];
 const WAGER_LIMITS: [f64; SHOVE - FIRST_WAGER - 1] = [0.25, 0.42, 0.60, 0.85, 1.12, 1.65, 2.50];
 
 pub(super) struct NodeFeatures {
-    pub(super) offset: usize,
-    pub(super) actions: [u8; MAX_ACTIONS],
+    offset: usize,
+    actions: [u8; MAX_ACTIONS],
     #[cfg(all(feature = "fit-policy", not(target_arch = "wasm32")))]
     counts: [u8; ACTION_BINS],
-    pub(super) shares: [f64; ACTION_BINS],
+    shares: [f64; ACTION_BINS],
     uniform: f64,
 }
 
@@ -119,7 +119,7 @@ fn context_offset(street: usize, history: usize, price: usize, spr: usize) -> us
 }
 
 #[inline]
-pub(super) fn strength_offset(equity: f64, percentile: f64) -> usize {
+fn strength_offset(equity: f64, percentile: f64) -> usize {
     let eq = ((equity * EQUITY_BINS as f64) as usize).min(EQUITY_BINS - 1);
     let pct = ((percentile * PERCENTILE_BINS as f64) as usize).min(PERCENTILE_BINS - 1);
     (eq * PERCENTILE_BINS + pct) * ACTION_BINS
