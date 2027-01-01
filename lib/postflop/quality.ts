@@ -135,7 +135,16 @@ export function compactTrainingSchedules(game: PostflopGameSpec): TrainingSchedu
   // updates on cycle and could not use the raised river kernel.
   const useCycle = game.betting.maxRaises === 1
     && (game.betting.includeAllIn || game.stacks[0] <= 20 * game.potBeforeStreet);
-  return useCycle ? ['wide-flop-cycle', 'wide-flop-selective'] : ['wide-flop-selective'];
+  const fallback: TrainingSchedule[] = useCycle
+    ? ['wide-flop-cycle', 'wide-flop-selective'] : ['wide-flop-selective'];
+  // Tiny shove trees often qualify before any block could be reused.
+  // Deep single-raised pots need more updates with stale continuations.
+  // Keep their earlier training policy and only adjust the first full check.
+  if (isRaiseEnabledChartFlop(game) && game.betting.includeAllIn
+    && game.stacks[0] > game.potBeforeStreet / 2) {
+    return ['wide-flop-active', ...fallback];
+  }
+  return fallback;
 }
 
 // Call only after the all-in tables fit at the chosen lane count. Keep
@@ -148,8 +157,25 @@ export function runoutChecks(
 ) {
   // These are empirical first audit times for each version. A miss
   // always schedules another full evaluation.
+  if (schedule === 'wide-flop-active') {
+    // These are only checkpoints. Every result must still pass the full
+    // profile and both best responses, including temporarily deferred lines.
+    // The narrow charts either qualified at 92 or needed a second walk
+    // near 104. Use the latter check for very short or deeper stacks.
+    const first = plan.maximumPrivateRows > 256 ? 124
+      : game && game.stacks[0] < 1.25 * game.potBeforeStreet ? 108
+      : game && game.stacks[0] > 2 * game.potBeforeStreet ? 104 : 92;
+    return { first, next: nextBatchedCheck };
+  }
   if (schedule === 'wide-flop-selective' || schedule === 'wide-flop-cycle') {
     const first = plan.maximumPrivateRows <= 512 ? 88 : plan.maximumPrivateRows <= 1024 ? 98 : 106;
+    // Skip the failed early audit on wide single-raised games. This changes
+    // neither training nor qualification, and shallower games still check early.
+    if (game && targetPotFraction === DEFAULT_STUDY_TARGET && plan.maximumPrivateRows > 512
+      && !game.betting.includeAllIn && isRaiseEnabledChartFlop(game)
+      && game.stacks[0] >= 10 * game.potBeforeStreet) {
+      return { first: game.stacks[0] > 20 * game.potBeforeStreet ? 170 : 110, next: nextBatchedCheck };
+    }
     // With one to two pots behind, both measured narrow raised games
     // missed at 88. Avoid that walk and the subsequent long estimate.
     if (schedule === 'wide-flop-cycle' && game && targetPotFraction === DEFAULT_STUDY_TARGET

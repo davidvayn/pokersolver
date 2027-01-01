@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { chooseWorkerPlan, decodeSolverPlan } from './backend';
+import { decisionReplayLimits } from './decision-worker-core';
 import { buildDeepSetup, type DeepSetupInput } from './deep-setup';
 import { verifyFullRangeSetup } from './full-range-verification';
 import { LiveRanges } from './live-ranges';
@@ -66,6 +67,15 @@ const receipt = readReceipt<{
 
 const shallowControl = readReceipt<typeof receipt>('expanded-speed-25bb-before-2026-12-31');
 
+// The first two runs exercised active on all trees. The final two use
+// production dispatch, including the original policies on wide single raises.
+const activeRuns = [
+  { file: 'trial-', cases: ['100-single', '200-single', '100-threeBet', '100-fourBet'], repeats: 1, experiment: true },
+  { file: 'shallow-', cases: ['200-fiveBet', '200-fourBet'], repeats: 1, experiment: true },
+  { file: '', cases: ['100-single', '200-single', '100-threeBet', '100-fourBet', '200-fourBet', '200-threeBet'], repeats: 1, experiment: false },
+  { file: 'narrow-', cases: ['100-fourBet', '200-fiveBet'], repeats: 3, experiment: false },
+].map(run => ({ ...run, report: readReceipt<typeof receipt>(`expanded-active-${run.file}2026-12-31`) }));
+
 const STANDARD = 0.005;
 const CASES = [
   '100-single', '200-single', '100-threeBet', '200-threeBet', '100-fourBet', '200-fourBet',
@@ -126,6 +136,23 @@ describe('production browser expanded-tree speed receipt', () => {
     expect(new Set(receipt.rows.map(row => `${row.caseId}:${row.trial}`)).size).toBe(receipt.rows.length);
   });
 
+  it.each(activeRuns)('checks the complete browser run for expanded-active-$file', ({ report, cases, repeats }) => {
+    expect(report).toMatchObject({
+      schema: receipt.schema, sourceReceipt: receipt.sourceReceipt, pending: false, crossOriginIsolated: true, repeats,
+    });
+    expect(report.error).toBeUndefined();
+    expect(report.userAgent).toMatch(/Chrome\//);
+    expect(report.solverUrl).toMatch(/^\/_next\/static\/chunks\/[^/]+\.js$/);
+    expect(report.fixtures).toEqual(cases.map(id => receipt.fixtures.find(f => f.caseId === id)));
+    expect(report.rows.map(row => [row.caseId, row.trial])).toEqual(
+      Array.from({ length: repeats }, (_, i) => cases.map(id => [id, i + 1])).flat(),
+    );
+    for (const id of cases) {
+      const keys = report.rows.filter(row => row.caseId === id).map(row => row.snapshot.strategyKey);
+      expect(new Set(keys).size).toBe(1);
+    }
+  });
+
   it.each(receipt.fixtures)('preserves the full conditional game, qualifies and records timings for $caseId', fixture => {
     const { caseId, setup } = fixture;
     const archivedCaseId = sourceCaseId(setup);
@@ -175,7 +202,10 @@ describe('production browser expanded-tree speed receipt', () => {
     expect(trials.map(row => row.trial)).toEqual(trials.map((_, index) => index + 1));
     const control = shallowControl.rows.filter(row => row.caseId === caseId);
     expect(control).toHaveLength(isShallow ? 1 : 0);
-    for (const row of [...trials, ...control]) {
+    // Include every new measurement in the same full-game, probability,
+    // posterior, timing and exact best-response checks as the original runs.
+    const extra = activeRuns.flatMap(run => run.report.rows.filter(row => row.caseId === caseId));
+    for (const row of [...trials, ...control, ...extra]) {
       const { snapshot, options, runtime, view, afterCheck } = row;
       expect(row.error).toBeUndefined();
       expect(row.visible).toBe(true);
@@ -183,9 +213,35 @@ describe('production browser expanded-tree speed receipt', () => {
       expect(options.targetPotFraction).toBe(STANDARD);
       validateSnapshot(snapshot, game, options, true);
       expect(snapshot.gameKey).toBe(root.gameKey);
-      expect(snapshot.algorithm).toBe(control.includes(row)
-        ? 'exact-flop-turn-river-weighted-dcfr-selective-v1'
-        : 'exact-flop-turn-river-weighted-dcfr-cycle-v1');
+      const run = activeRuns.find(candidate => candidate.report.rows.includes(row));
+      if (run) {
+        const { report, experiment } = run;
+        const selected = chooseWorkerPlan((lanes, trainingSchedule) => decodeSolverPlan(
+          wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule }), lanes), lanes,
+        ), game, options, report.crossOriginIsolated, report.hardwareConcurrency);
+        const schedule = experiment ? 'wide-flop-active' : selected.schedule;
+        if (!schedule) throw new Error(`Missing training schedule for ${caseId}`);
+        const plan = experiment ? decodeSolverPlan(wasm.postflop_solver_plan(JSON.stringify({
+          game, options, trainingSchedule: schedule,
+        }), 10), 10) : selected.plan;
+        expect(plan).toMatchObject({ fits: true, gameKey: root.gameKey, workerThreads: runtime.computeThreads });
+        expect(snapshot.estimatedPeakBytes).toBe(plan.estimatedPeakBytes);
+        expect(decisionReplayLimits({
+          game, snapshot, options, retainedMemoryBytes: 0, computeThreads: runtime.computeThreads,
+          actor: 0, path: [], comboKey: view.rows[0].comboKey,
+        }).schedule).toBe(schedule);
+        if (!experiment && setup.line === 'single') {
+          const previous = readReceipt<typeof receipt>('expanded-speed-pair-2026-12-31').rows.find(r => r.caseId === caseId)!;
+          expect(snapshot.strategyKey).toBe(previous.snapshot.strategyKey);
+          expect(snapshot.quality).toEqual(previous.snapshot.quality);
+        } else {
+          expect(schedule).toBe('wide-flop-active');
+        }
+      } else {
+        expect(snapshot.algorithm).toBe(control.includes(row)
+          ? 'exact-flop-turn-river-weighted-dcfr-selective-v1'
+          : 'exact-flop-turn-river-weighted-dcfr-cycle-v1');
+      }
       expect(snapshot.warmStart).toBeUndefined();
       if (!isShallow) {
         const { nodes, comboActionCells, geometryNodes, boardContexts, boardKernels } = source.snapshot;
@@ -294,14 +350,14 @@ describe('production browser expanded-tree speed receipt', () => {
       const { options, runtime, snapshot, view, afterCheck } = row;
       expect(options).toEqual(source.options);
       validateRuntime(runtime);
-      const { plan, schedule } = chooseWorkerPlan(
-        (lanes, trainingSchedule) => decodeSolverPlan(
-          wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule }), lanes), lanes,
-        ),
-        game, options, followup.crossOriginIsolated, followup.hardwareConcurrency,
+      // The historical worker selected this schedule. Preflight it explicitly so
+      // later default changes cannot reinterpret a saved result.
+      const lanes = runtime.computeThreads;
+      if (lanes === undefined || lanes === 1) throw new Error(`Missing threaded lanes for ${caseId}`);
+      const plan = decodeSolverPlan(
+        wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule: expectedSchedule }), lanes), lanes,
       );
       const algorithm = `exact-flop-turn-river-weighted-dcfr-${expectedSchedule.slice('wide-flop-'.length)}-v1`;
-      expect(schedule).toBe(expectedSchedule);
       expect(plan).toMatchObject({ fits: true, gameKey: fixture.expectedGameKey });
       expect(plan.workerThreads).toBeGreaterThan(1);
       expect(runtime.computeThreads).toBe(plan.workerThreads);

@@ -194,6 +194,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
   });
   it.each([
     'wide-flop-compact', 'wide-flop-accelerated', 'wide-flop-priority', 'wide-flop-adaptive', 'wide-flop-selective', 'wide-flop-cycle',
+    'wide-flop-active',
   ] as const)('replays %s in scalar WASM past the old 256-hand cap', trainingSchedule => {
     const game = benchmarkGame('flop-stress-deep-full');
     game.ranges = [game.ranges[0].slice(0, 257), game.ranges[1].slice(-64)];
@@ -242,6 +243,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     ['wide-flop-adaptive', 'exact-flop-turn-river-weighted-dcfr-adaptive-v1'],
     ['wide-flop-selective', 'exact-flop-turn-river-weighted-dcfr-selective-v1'],
     ['wide-flop-cycle', 'exact-flop-turn-river-weighted-dcfr-cycle-v1'],
+    ['wide-flop-active', 'exact-flop-turn-river-weighted-dcfr-active-v1'],
     ['wide-flop-extended', 'exact-flop-turn-river-weighted-dcfr-extended-f64-v1'],
     ['wide-flop-dense', 'exact-flop-turn-river-weighted-dcfr-dense-f64-v1'],
     ['wide-flop-runout', 'exact-flop-turn-river-weighted-dcfr-runout-f64-v1'],
@@ -252,7 +254,7 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
     game.ranges = [exactRange('AsAh:0.7,KsKh:0.3,8c7d:0.4'), exactRange('AsQs:0.4,JhJd:0.8,8h7h:0.3')];
     const compact = schedule === 'wide-flop-compact' || schedule === 'wide-flop-accelerated'
       || schedule === 'wide-flop-priority' || schedule === 'wide-flop-adaptive' || schedule === 'wide-flop-selective'
-      || schedule === 'wide-flop-cycle';
+      || schedule === 'wide-flop-cycle' || schedule === 'wide-flop-active';
     if (compact || schedule === 'wide-flop-batched' || schedule === 'wide-flop-batched-extended' || schedule === 'wide-flop-seeded') {
       game.betting.minBet = 500;
       game.lastFullRaise = game.betting.minBet;
@@ -260,14 +262,28 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
       game.betting.includeAllIn = true;
       game.betting.streets[2].bets = [[{ kind: 'to', chips: 500 }], [{ kind: 'to', chips: 500 }]];
     }
+    if (schedule === 'wide-flop-active') {
+      // Check/check and both bet/call lines must retain betting after the turn.
+      game.stacks = [2000, 2000];
+      const bet = { kind: 'to', chips: 500 } as const;
+      game.betting.streets[0].bets = [[bet], [bet]];
+      game.betting.streets[1].bets = [[], []];
+    }
     const iterations = 128;
     const result = native(game, iterations, true, schedule);
+    if (schedule === 'wide-flop-active') {
+      const { nodes } = result.dump!;
+      expect(nodes.filter(({ state, children }) => state.phase === 'chance' && state.board.length === 3 &&
+        children.some(id => nodes[id].state.phase === 'decision')).length).toBeGreaterThan(1);
+    }
     const oracle = audit(result.dump!);
     const run = (trainingSchedule?: TrainingSchedule) => {
       const session = new wasm.RiverSession(JSON.stringify({game, trainingSchedule}));
       try {
         session.step(1);
-        session.step(63); session.step(64);
+        session.step(63);
+        if (trainingSchedule === 'wide-flop-active') session.checkpoint();
+        session.step(64);
         return JSON.parse(session.check()) as RiverSnapshot;
       } finally { session.free(); }
     };
@@ -307,6 +323,11 @@ describe.runIf(enabled)('complete river frozen-policy audit', () => {
         const selective = run('wide-flop-selective');
         expect(weighted.layout).toBe(selective.layout);
         expect(weighted.strategyKey).not.toBe(selective.strategyKey);
+      }
+      if (schedule === 'wide-flop-active') {
+        const cycle = run('wide-flop-cycle');
+        expect(weighted.layout).toBe(cycle.layout);
+        expect(weighted.strategyKey).not.toBe(cycle.strategyKey);
       }
     } else if (schedule !== 'wide-flop') {
       const previous = run('wide-flop');

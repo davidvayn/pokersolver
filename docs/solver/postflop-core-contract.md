@@ -551,6 +551,36 @@ win/loss and tie counts for all ordered deals with f64 weighting. A
 missing count table falls back to card-by-card f64 evaluation. Any
 subtree with strategic choices retains both complete best responses.
 
+The flop-only `wide-flop-active` schedule has identity
+`exact-flop-turn-river-weighted-dcfr-active-v1`. It extends cycle training
+and backs up the freshly updated opening policy on flop and turn decisions
+using the child values just computed. The recorded contribution still
+uses the policy played on that walk.
+
+For supported flop trees, a job is one complete turn subtree for a given
+flop history and updating player. Both serial and parallel workers assign
+the same indices before sorting. Updates 1–44 refresh every job. On
+updates 45–119, a job may reuse its previous value only if the other
+player's marginal reach on the flop line is at most 1% before dealing
+the turn. Index parity alternates the eligible half. Each entry stores
+a conditional f32 value per hand. The solver recomputes blocker-compatible
+mass from the current opposing range. Missing support for a currently
+reachable hand forces a fresh walk. A job cannot skip consecutive updates.
+Discounting positive regrets uses actual visits. On returning to a deferred
+job, the average discounts across both updates and approximates the
+missing reach using the current reach. Every job runs from update 120 on.
+The plan reserves 5 MiB for persistent caches in addition to the 8 MiB
+queue. A failed preflight can use a smaller training layout.
+
+The cache is never consulted by the frozen evaluator. The full f64 check
+includes all hands, public arrivals and branches, even at an intermediate
+checkpoint. Eligible check/two-bet rivers without raises share terminal
+work across wagers. The verifier still validates each normalized row.
+The active strategy digest commits to little-endian 16-bit average codes
+and the zero-scale flag, with separate packed chunk and root domains.
+Nonzero common scales cancel during normalization. Older schedules retain
+their normalized f64 digests and replay rules.
+
 In the frozen audit a forced chance subtree with no strategic rows
 produces the same profile and best-response values. Compute this
 vector once for that seat. Other subtrees retain the full response
@@ -588,8 +618,9 @@ the solver falls back to per-history dispatch before changing any rows.
 
 All batched schedules use a parallel reduction for the frozen strategy key.
 Each chunk of 4,096 public nodes has a SHA-256 digest covering its domain,
-node and cell boundaries, and normalized f64 probabilities in canonical
-order. The outer SHA-256 includes the game, algorithm and iteration header,
+node and cell boundaries, and policy data in canonical order. Active uses
+the packed representation described above. Earlier versions use normalized
+f64 probabilities. The outer SHA-256 includes the game, algorithm and iteration header,
 the root domain and partition sizes, and chunk digests in node order.
 Workers take the next available chunk and write its result at the original
 index. Changing lane count preserves the key. A missed checkpoint can omit hashing
@@ -615,8 +646,7 @@ their initial intervals of 88/100/108 and 100/108/116 respectively.
 These intervals are empirical. All three schedules use the same rule for
 subsequent checks as accelerated, compact and seeded solves.
 
-The browser normally tries `"wide-flop-cycle"` and then the original
-`"wide-flop-selective"` layout for the
+The worker recognizes the
 [one-raise chart tree](deep-heads-up.md#choosing-the-betting-menu) at a
 target of 0.5% or tighter. This path recognizes a fresh OOP flop with equal
 stacks, a 1 BB minimum bet, 33% among the flop openings, 50% turn and
@@ -627,10 +657,17 @@ This path permits uneven and narrow ranges, up to 1,176 live combos per
 seat, without a minimum stack-to-pot ratio. If serial f64 is over budget,
 the worker can also try serial packed training after the eligible threaded
 plans. Preview and start require an identical game and budget throughout.
-For charts that limit raises to the flop and have more than twenty pots
-behind, the worker keeps the original selective layout. The cycle schedule
-required more updates on the 200 BB single-raised benchmark. The cutoff
-is empirical and leaves the betting menu unchanged.
+With global all-ins and more than half a pot behind, the worker tries
+[active training](dcfr-active-2026-12-31.md) before cycle and selective.
+On active, the first full check is at 124 updates above 256 combos in
+either range. For narrower inputs it is at 108 below 1.25 pots behind,
+104 above two pots, and 92 in between. With explicit flop shoves and raises limited to
+the flop, it keeps cycle up to twenty pots behind and selective above
+that threshold. Active required more updates on the single-raised games.
+At Standard, with more than 512 combinations in the wider range and at
+least ten pots behind, these single-raised games first check at 110 and
+170 updates respectively. The checkpoint changes when the solver tests
+the strategy. A failed test always schedules another exact check.
 On a Standard chart with at most half a pot behind, up to 256 combos per
 seat and up to ten million projected cells, the first exact check is at
 32 updates. After a miss, the measured gap schedules another check no

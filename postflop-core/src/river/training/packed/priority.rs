@@ -1,11 +1,15 @@
 //! One ordered queue across the flop histories. Turn jobs own disjoint policy
 //! subtrees. Eligible all-in jobs own disjoint result rows and do not write
-//! policy. The full walks and public-card reductions are unchanged.
+//! policy. The optional selective schedule reuses turn continuation values
+//! between refreshes. Public-card reductions retain their original order.
+
+mod block;
 
 use super::{
     compact, layout, mask_reach, scratch, ActionReaches, Phase, RiverSolve, Staging, Tables, Walk,
 };
 
+#[cfg(feature = "parallel")]
 use crate::river::runout::FlopRows;
 
 const TURNS: usize = 49;
@@ -13,21 +17,28 @@ const HISTORIES: usize = 3;
 const CAP: usize = TURNS * HISTORIES;
 const HANDS: usize = crate::river::kernel::MAX_FULL_BATCH_HANDS;
 const RUNOUTS: usize = 3;
+#[cfg(feature = "parallel")]
 const RUNOUT_CHUNKS: usize = 4;
 // Check-through, four bet/call lines, and four bet/raise/call lines.
 const FULL_HISTORIES: usize = 9;
 const FULL_RUNOUTS: usize = 11;
 
 pub(super) struct Order {
+    #[cfg(feature = "parallel")]
     gains: Vec<f64>,
+    #[cfg(feature = "parallel")]
     first: usize,
+    block: [block::Seat; 2],
 }
 
 impl Default for Order {
     fn default() -> Self {
         Self {
+            #[cfg(feature = "parallel")]
             gains: vec![0.0; CAP],
+            #[cfg(feature = "parallel")]
             first: 0,
+            block: Default::default(),
         }
     }
 }
@@ -47,9 +58,12 @@ struct Job<'a> {
     opponent: &'a [f64],
     value: &'a mut [f64],
     tables: Tables<'a>,
+    #[cfg(feature = "parallel")]
     gain: Option<&'a mut f64>,
+    block: Option<block::Update<'a>>,
 }
 
+#[cfg(feature = "parallel")]
 struct RunoutJob<'a> {
     rows: FlopRows<'a>,
     opponent: &'a [f64],
@@ -57,17 +71,22 @@ struct RunoutJob<'a> {
     value: &'a mut [f64],
 }
 
+#[cfg(feature = "parallel")]
 enum Work<'job, 'data> {
     Turn(&'job mut Job<'data>),
     Runout(&'job mut RunoutJob<'data>),
 }
 
 const fn dispatch_bytes(histories: usize, runouts: usize) -> usize {
+    #[cfg(feature = "parallel")]
+    let runout_jobs = runouts * RUNOUT_CHUNKS * size_of::<RunoutJob>();
+    #[cfg(not(feature = "parallel"))]
+    let runout_jobs = 0;
     histories * (size_of::<Branch>() + (2 + TURNS) * HANDS * 8)
         + histories * TURNS * size_of::<Job>()
         + CAP * size_of::<f64>()
         + runouts * (size_of::<Branch>() + 2 * HANDS * 8)
-        + runouts * RUNOUT_CHUNKS * size_of::<RunoutJob>()
+        + runout_jobs
         + size_of::<Order>()
         + 4096
 }
@@ -88,17 +107,20 @@ impl Walk<'_> {
         stage: &mut Staging,
         scratch: &mut [scratch::Frame],
         workers: &mut [scratch::ParallelFrame],
-        lanes: &mut [Staging],
+        _lanes: &mut [Staging],
     ) -> Option<Vec<Branch>> {
-        if workers.is_empty() || own.len().max(opponent.len()) > HANDS {
+        if (workers.is_empty() && self.block_iteration.is_none())
+            || own.len().max(opponent.len()) > HANDS
+        {
             return None;
         }
-        let limits = if self.turn_cycle {
+        let (histories, runouts) = if self.turn_cycle {
             (FULL_HISTORIES, FULL_RUNOUTS)
         } else {
             (HISTORIES, RUNOUTS)
         };
-        let (histories, runouts) = limits;
+        let runouts = if workers.is_empty() { 0 } else { runouts };
+        let limits = (histories, runouts);
         // No policy writes before the fallback decision. Keep all histories
         // even when the player's current reach happens to be zero.
         let mut branches = Vec::with_capacity(histories + runouts);
@@ -117,9 +139,21 @@ impl Walk<'_> {
             return None;
         }
         let mut jobs = Vec::with_capacity(histories * TURNS);
+        #[cfg(feature = "parallel")]
         let mut runout_jobs = Vec::with_capacity(runouts * RUNOUT_CHUNKS);
+        #[cfg(feature = "parallel")]
         let mut gains = order.gains.iter_mut();
+        #[cfg(feature = "parallel")]
         let sample = (!self.turn_cycle).then_some(order.first);
+        let epoch = self.block_iteration.map(block::Epoch);
+        let mut block_jobs = epoch.map(|_| {
+            let count = branches
+                .iter()
+                .filter(|b| b.own.is_some())
+                .map(|b| self.nodes[b.id].children.len())
+                .sum();
+            order.block[self.p].jobs(count, own.len()).enumerate()
+        });
         let mut position = 0;
         let mut first = 0;
         let mut regrets = &mut *tables.regrets;
@@ -128,24 +162,31 @@ impl Walk<'_> {
         for branch in &mut branches {
             let node = &self.nodes[branch.id];
             let Some(own_reach) = branch.own.as_deref() else {
-                let rows = self
-                    .runouts
-                    .and_then(|runouts| runouts.flop_rows(branch.id, self.p))
-                    .expect("only cached row-addressable runouts were collected");
-                self.kernel(node)
-                    .masses_into(self.p, &branch.opponent, &mut branch.values);
-                let chunk = own.len().div_ceil(RUNOUT_CHUNKS);
-                for (i, value) in branch.values.chunks_mut(chunk).enumerate() {
-                    runout_jobs.push(RunoutJob {
-                        rows,
-                        opponent: &branch.opponent,
-                        first: i * chunk,
-                        value,
-                    });
+                #[cfg(feature = "parallel")]
+                {
+                    let rows = self
+                        .runouts
+                        .and_then(|runouts| runouts.flop_rows(branch.id, self.p))
+                        .expect("only cached row-addressable runouts were collected");
+                    self.kernel(node)
+                        .masses_into(self.p, &branch.opponent, &mut branch.values);
+                    let chunk = own.len().div_ceil(RUNOUT_CHUNKS);
+                    for (i, value) in branch.values.chunks_mut(chunk).enumerate() {
+                        runout_jobs.push(RunoutJob {
+                            rows,
+                            opponent: &branch.opponent,
+                            first: i * chunk,
+                            value,
+                        });
+                    }
                 }
                 continue;
             };
             let ids = &node.children;
+            // A player's counterfactual regret depends on the other
+            // seat's reach, including when this player could deviate here.
+            // Undo the turn chance divisor only for scheduling the updates.
+            let rare = epoch.is_some() && branch.opponent.iter().sum::<f64>() * 45.0 <= 0.01;
             for ((i, &child), value) in ids
                 .iter()
                 .enumerate()
@@ -169,14 +210,21 @@ impl Walk<'_> {
                     own: own_reach,
                     opponent: &branch.opponent,
                     value,
+                    #[cfg(feature = "parallel")]
                     gain: sample.map(|_| gains.next().expect("bounded job count")),
+                    block: block_jobs.as_mut().map(|jobs| {
+                        let (index, (history, cache)) = jobs.next().expect("bounded block jobs");
+                        block::Update::new(epoch.unwrap(), history, cache, index, rare)
+                    }),
                     tables: Tables {
                         regrets: r,
                         average: a,
                         scales: s,
                         base: n.offset,
                         first: child,
+                        #[cfg(feature = "parallel")]
                         sample,
+                        #[cfg(feature = "parallel")]
                         gain: 0.0,
                     },
                 });
@@ -184,8 +232,10 @@ impl Walk<'_> {
         }
         if self.turn_cycle {
             // Neighboring jobs for the same turn use the same river kernels.
-            jobs.sort_unstable_by_key(|job| (self.nodes[job.child].state.board[3], job.child));
-        } else {
+            jobs.sort_unstable_by_key(|job| (self.nodes[job.child].context, job.child));
+        }
+        #[cfg(feature = "parallel")]
+        if !self.turn_cycle {
             if self.p == 1 {
                 order.first = (order.first + 1) % 16;
             }
@@ -197,65 +247,130 @@ impl Walk<'_> {
                     .then(a.child.cmp(&b.child))
             });
         }
-        let count = workers.len();
-        // Start the original leading wave of turn jobs first. Root payoffs
-        // can then overlap the remaining turn work, in the same worker scope.
-        let leading_count = count.min(jobs.len());
-        let (leading, remaining) = jobs.split_at_mut(leading_count);
-        let queue = std::sync::Mutex::new(
-            leading
-                .iter_mut()
-                .map(Work::Turn)
-                .chain(runout_jobs.iter_mut().map(Work::Runout))
-                .chain(remaining.iter_mut().map(Work::Turn)),
-        );
-        rayon::in_place_scope(|scope| {
-            for (i, (worker, stage)) in workers.iter_mut().zip(lanes).enumerate() {
-                let queue = &queue;
-                let mut run = move || loop {
-                    let job = queue.lock().unwrap().next();
-                    let job = match job {
-                        None => break,
-                        Some(Work::Turn(job)) => job,
-                        Some(Work::Runout(job)) => {
-                            job.rows.price(job.opponent, job.first, job.value);
-                            continue;
-                        }
-                    };
-                    let n = &self.nodes[job.child];
-                    let k = self.kernel(n);
-                    let mine = &mut worker.own[..job.own.len()];
-                    let other = &mut worker.other[..job.opponent.len()];
-                    mask_reach(job.own, &k.valid[self.p], mine);
-                    mask_reach(job.opponent, &k.valid[1 - self.p], other);
-                    self.visit(
-                        job.child,
-                        job.end,
-                        mine,
-                        other,
-                        job.value,
-                        &mut job.tables,
-                        stage,
-                        &mut worker.frames[n.depth..],
-                        &mut [],
-                        &mut [],
-                    );
-                    if let Some(gain) = &mut job.gain {
-                        // Smooth the alternating seats' scheduling estimates.
-                        **gain = 0.75 * **gain + 0.25 * job.tables.gain;
-                    }
-                };
-                if i + 1 == count {
-                    run()
-                } else {
-                    scope.spawn(move |_| run());
-                }
+        if workers.is_empty() {
+            let (root, descendants) = scratch.split_first_mut().unwrap();
+            for job in &mut jobs {
+                let depth = self.nodes[job.child].depth;
+                self.execute_turn(
+                    job,
+                    epoch,
+                    stage,
+                    &mut descendants[depth - 1..],
+                    &mut root.own,
+                    &mut root.other,
+                );
             }
-        });
-        drop(queue);
+        }
+        #[cfg(feature = "parallel")]
+        if !workers.is_empty() {
+            let count = workers.len();
+            // Start a wave of turn jobs before overlapping root payoffs.
+            let leading_count = count.min(jobs.len());
+            let (leading, remaining) = jobs.split_at_mut(leading_count);
+            let queue = std::sync::Mutex::new(
+                leading
+                    .iter_mut()
+                    .map(Work::Turn)
+                    .chain(runout_jobs.iter_mut().map(Work::Runout))
+                    .chain(remaining.iter_mut().map(Work::Turn)),
+            );
+            rayon::in_place_scope(|scope| {
+                for (i, (worker, stage)) in workers.iter_mut().zip(_lanes).enumerate() {
+                    let queue = &queue;
+                    let mut run = move || loop {
+                        let job = queue.lock().unwrap().next();
+                        let job = match job {
+                            None => break,
+                            Some(Work::Turn(job)) => job,
+                            Some(Work::Runout(job)) => {
+                                job.rows.price(job.opponent, job.first, job.value);
+                                continue;
+                            }
+                        };
+                        let depth = self.nodes[job.child].depth;
+                        self.execute_turn(
+                            job,
+                            epoch,
+                            stage,
+                            &mut worker.frames[depth..],
+                            &mut worker.own,
+                            &mut worker.other,
+                        );
+                    };
+                    if i + 1 == count {
+                        run()
+                    } else {
+                        scope.spawn(move |_| run());
+                    }
+                }
+            });
+        }
+        #[cfg(feature = "parallel")]
         drop(runout_jobs);
         drop(jobs);
         Some(branches)
+    }
+
+    fn execute_turn(
+        &self,
+        job: &mut Job,
+        epoch: Option<block::Epoch>,
+        stage: &mut Staging,
+        frames: &mut [scratch::Frame],
+        mine: &mut [f64],
+        other: &mut [f64],
+    ) {
+        let n = &self.nodes[job.child];
+        let kernel = self.kernel(n);
+        let (walk, average_weight) = if let Some(update) = &mut job.block {
+            if !update.refresh && update.replay(kernel, self.p, job.opponent, job.value) {
+                return;
+            }
+            let (discount, weight) = update.discount(epoch.unwrap(), self.discount);
+            (
+                Walk {
+                    discount,
+                    selective_iteration: self.selective_iteration.filter(|&t| t <= block::WARMUP),
+                    ..*self
+                },
+                weight,
+            )
+        } else {
+            (Walk { ..*self }, 1.0)
+        };
+        let mine = &mut mine[..job.own.len()];
+        let other = &mut other[..job.opponent.len()];
+        mask_reach(job.own, &kernel.valid[self.p], mine);
+        mask_reach(job.opponent, &kernel.valid[1 - self.p], other);
+        if average_weight != 1.0 {
+            for reach in mine.iter_mut() {
+                *reach *= average_weight;
+            }
+        }
+        walk.visit(
+            job.child,
+            job.end,
+            mine,
+            other,
+            job.value,
+            &mut job.tables,
+            stage,
+            frames,
+            &mut [],
+            &mut [],
+        );
+        if let Some(update) = &mut job.block {
+            if update.save {
+                let masses = &mut frames[0].masses[..mine.len()];
+                kernel.masses_into(self.p, other, masses);
+                update.record(job.value, masses);
+            }
+        }
+        #[cfg(feature = "parallel")]
+        if let Some(gain) = &mut job.gain {
+            // Smooth the alternating seats' scheduling estimates.
+            **gain = 0.75 * **gain + 0.25 * job.tables.gain;
+        }
     }
 
     fn collect(
@@ -287,7 +402,10 @@ impl Walk<'_> {
                     opponent: opponent.iter().map(|w| w / divisor).collect(),
                     values: vec![0.0; n.children.len() * own.len()],
                 });
-            } else if self.adaptive
+                return true;
+            }
+            #[cfg(feature = "parallel")]
+            if self.adaptive
                 && n.state.board.len() == 3
                 && own.len() >= 256
                 && branches.iter().filter(|b| b.own.is_none()).count() < limits.1

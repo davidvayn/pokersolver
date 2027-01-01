@@ -4,6 +4,7 @@
 mod codec;
 mod compact;
 pub mod expanded;
+mod fast_evaluation;
 mod initialize;
 mod kernel;
 mod layout;
@@ -41,6 +42,7 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
 pub const WARM_ALGORITHM: &str = "exact-flop-turn-river-dcfr-warm-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_ACTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-active-v1";
 pub const WIDE_FLOP_CYCLE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-cycle-v1";
 pub const WIDE_FLOP_SELECTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-selective-v1";
 pub const WIDE_FLOP_ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
@@ -70,6 +72,7 @@ pub enum TrainingSchedule {
     WideFlopAdaptive,
     WideFlopSelective,
     WideFlopCycle,
+    WideFlopActive,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -95,7 +98,8 @@ impl TrainingSchedule {
             | Self::WideFlopPriority
             | Self::WideFlopAdaptive
             | Self::WideFlopSelective
-            | Self::WideFlopCycle => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
+            | Self::WideFlopCycle
+            | Self::WideFlopActive => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -110,13 +114,17 @@ impl TrainingSchedule {
                 | Self::WideFlopAdaptive
                 | Self::WideFlopSelective
                 | Self::WideFlopCycle
+                | Self::WideFlopActive
         )
     }
 
     fn adaptive_openings(self) -> bool {
         matches!(
             self,
-            Self::WideFlopAdaptive | Self::WideFlopSelective | Self::WideFlopCycle
+            Self::WideFlopAdaptive
+                | Self::WideFlopSelective
+                | Self::WideFlopCycle
+                | Self::WideFlopActive
         )
     }
 
@@ -127,6 +135,7 @@ impl TrainingSchedule {
                 | Self::WideFlopAdaptive
                 | Self::WideFlopSelective
                 | Self::WideFlopCycle
+                | Self::WideFlopActive
         )
     }
 
@@ -283,12 +292,7 @@ impl RiverSolve {
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
         if schedule.is_compact() {
-            let estimate = layout::compact_peak(
-                &game,
-                &census,
-                workers,
-                schedule == TrainingSchedule::WideFlopCycle,
-            )?;
+            let estimate = layout::compact_peak(&game, &census, workers, schedule)?;
             return Ok((game, census, estimate));
         }
         let mut estimate = layout::peak(&game, &census, workers)?;
@@ -638,6 +642,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopAdaptive
                     | TrainingSchedule::WideFlopSelective
                     | TrainingSchedule::WideFlopCycle
+                    | TrainingSchedule::WideFlopActive
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -687,7 +692,9 @@ impl RiverSolve {
                         factors,
                         matches!(
                             self.schedule,
-                            TrainingSchedule::WideFlopSelective | TrainingSchedule::WideFlopCycle
+                            TrainingSchedule::WideFlopSelective
+                                | TrainingSchedule::WideFlopCycle
+                                | TrainingSchedule::WideFlopActive
                         )
                         .then_some(self.iterations + 1),
                     );
@@ -771,13 +778,27 @@ impl RiverSolve {
         mut parallel: Option<&mut [scratch::ParallelFrame]>,
     ) {
         let n = &self.nodes[id];
+        if CERTIFYING
+            && n.river_block
+            && matches!(
+                self.schedule,
+                TrainingSchedule::WideFlopActive
+                    | TrainingSchedule::WideFlopCycle
+                    | TrainingSchedule::WideFlopSelective
+            )
+            && self.evaluate_river_block(id, p, opponent, response, value, scratch)
+        {
+            return;
+        }
         if CERTIFYING && n.state.phase == Phase::Chance && n.offset == n.end_offset {
             // On a forced flop runout the cycle layout already holds exact
             // win/loss and (where needed) tie counts for all ordered deals.
             // Reprice them in f64 against this particular opponent reach.
             // There are no choices below this point for either player.
-            let priced = self.schedule == TrainingSchedule::WideFlopCycle
-                && n.state.board.len() == 3
+            let priced = matches!(
+                self.schedule,
+                TrainingSchedule::WideFlopCycle | TrainingSchedule::WideFlopActive
+            ) && n.state.board.len() == 3
                 && self.training_runouts.as_ref().is_some_and(|runouts| {
                     runouts.values_at(id, p, opponent, value, self.kernel(n.context))
                 });
@@ -1102,6 +1123,7 @@ impl RiverSolve {
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
             3 if self.warm_start.is_some() => WARM_ALGORITHM,
+            3 if self.schedule == TrainingSchedule::WideFlopActive => WIDE_FLOP_ACTIVE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopCycle => WIDE_FLOP_CYCLE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopSelective => {
                 WIDE_FLOP_SELECTIVE_ALGORITHM
@@ -1147,7 +1169,12 @@ impl RiverSolve {
             .max()
             .unwrap();
         if self.schedule.is_batched() {
-            residual = policy_hash::verify_parallel(
+            let verify = if self.schedule == TrainingSchedule::WideFlopActive {
+                policy_hash::verify_parallel_packed
+            } else {
+                policy_hash::verify_parallel
+            };
+            residual = verify(
                 &self.nodes,
                 self.averages(),
                 self.game.spec.ranges.each_ref().map(Vec::len),

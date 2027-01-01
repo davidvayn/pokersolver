@@ -86,18 +86,22 @@ even at low stack-to-pot ratios and with uneven ranges. The worker checks the
 compact layout against the selected budget even when the dense layout
 would exceed it. Training keeps 16-bit regrets and average masses with
 separate scales. The original selective schedule prioritizes turn jobs by
-estimates of the gain from deviating on the river. Raised charts first try
-[the cycle schedule](postflop-core-contract.md), which groups up to nine
-strategic flop histories by turn card, with no private-row sampling.
-When raises are limited to the flop and more than 20 pots remain behind,
-the worker keeps the selective schedule. The new schedule needed more
-updates on the [deep single-raised control](dcfr-expanded-2026-12-31.md).
-Eligible cached flop all-ins share the same queue. The original packed
-schedule remains available when the larger queue cannot fit. Every
-iteration computes current payoffs and updates all regrets.
+estimates of the gain from deviating on the river. Raised charts with
+global all-ins and more than half a pot behind first try
+[selective turn updates](dcfr-active-2026-12-31.md). During
+updates 45–119, a low-reach flop line can defer one update for alternating
+turn cards. Every combo remains represented. The final profile and both
+best responses evaluate all legal continuations in f64 without consulting
+the training cache. If the cache exceeds the budget, the worker can use
+[cycle or selective training](postflop-core-contract.md) on the same game.
+Single-raised charts with explicit shove targets keep cycle or selective
+training because turn deferrals slowed convergence on the wide games.
+Cycle and active group up to nine strategic flop histories by turn card.
+Eligible cached flop all-ins share the same queue.
 During updates 2–43 the worker rotates new average contributions among
 three groups of eligible river subtrees. The other two groups retain their accumulated
-mass with its usual discount. The solver resumes full averaging at 44.
+mass with its usual discount. The rotation ends at 44. Active training
+compensates for a deferred contribution on the next refresh.
 The cycle schedule also accelerates rivers with an all-in raise or only a
 shove among legal bets. At deep stacks it scales the initial regrets on
 later streets relative to the starting pot. The schedules retain the

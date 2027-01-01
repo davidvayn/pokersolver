@@ -143,6 +143,11 @@ fn cycle_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
     verify_expanded_policy(CYCLE);
 }
 
+#[test]
+fn active_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
+    verify_expanded_policy("wide-flop-active");
+}
+
 fn verify_expanded_policy(schedule: &str) {
     let game = expanded_game();
     let encoded = request(&game, schedule);

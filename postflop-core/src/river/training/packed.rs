@@ -2,7 +2,6 @@
 //! preorder as dense training. Each chance job owns a disjoint interval of
 //! both tables and the corresponding node scales.
 mod direct;
-#[cfg(feature = "parallel")]
 mod priority;
 use crate::river::TrainingSchedule;
 
@@ -21,10 +20,10 @@ pub(in crate::river) struct PackedTables {
     pub(in crate::river) average: Vec<u16>,
     pub(in crate::river) scales: Vec<[f64; 2]>,
     staging: Vec<Staging>,
+    block: bool,
     turn_cycle: bool,
     accelerated: bool,
     adaptive: bool,
-    #[cfg(feature = "parallel")]
     priority: Option<priority::Order>,
 }
 
@@ -44,17 +43,16 @@ fn finish_training_releases_staging_and_regrets_but_retains_the_average() {
             regrets: vec![0.0; 4],
             average: vec![0.0; 4],
         }],
+        block: false,
         turn_cycle: false,
         accelerated: true,
         adaptive: true,
-        #[cfg(feature = "parallel")]
         priority: Some(priority::Order::default()),
     };
     tables.finish_training();
 
     assert_eq!(tables.regrets.capacity(), 0);
     assert_eq!(tables.staging.capacity(), 0);
-    #[cfg(feature = "parallel")]
     assert!(tables.priority.is_none());
     assert_eq!(tables.average, [11, 12]);
     assert_eq!(tables.scales, [[3.0, 4.0]]);
@@ -102,8 +100,10 @@ impl PackedTables {
                 // while the counterfactual reach falls. For deep games
                 // keep the opening prior anchored to the original pot.
                 // The common factor leaves every initial policy unchanged.
-                if schedule == TrainingSchedule::WideFlopCycle
-                    && node.state.board.len() > 3
+                if matches!(
+                    schedule,
+                    TrainingSchedule::WideFlopCycle | TrainingSchedule::WideFlopActive
+                ) && node.state.board.len() > 3
                     && game.spec.pot_before_street > 0
                     && game.spec.stacks.iter().min().copied().unwrap()
                         >= 10 * game.spec.pot_before_street
@@ -117,10 +117,15 @@ impl PackedTables {
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
             adaptive: schedule.adaptive_openings(),
-            turn_cycle: schedule == TrainingSchedule::WideFlopCycle,
+            block: schedule == TrainingSchedule::WideFlopActive,
+            turn_cycle: matches!(
+                schedule,
+                TrainingSchedule::WideFlopCycle | TrainingSchedule::WideFlopActive
+            ),
             accelerated: schedule != TrainingSchedule::WideFlopCompact,
-            #[cfg(feature = "parallel")]
-            priority: (schedule.prioritizes_rivers() && workers > 0).then(priority::Order::default),
+            priority: (schedule == TrainingSchedule::WideFlopActive
+                || (schedule.prioritizes_rivers() && workers > 0))
+                .then(priority::Order::default),
             regrets,
             scales,
             average: zeros(cells)?,
@@ -138,10 +143,7 @@ impl PackedTables {
     pub(in crate::river) fn finish_training(&mut self) {
         self.regrets = Vec::new();
         self.staging = Vec::new();
-        #[cfg(feature = "parallel")]
-        {
-            self.priority = None;
-        }
+        self.priority = None;
     }
 
     pub(in crate::river) fn train(
@@ -161,6 +163,11 @@ impl PackedTables {
         selective_iteration: Option<u32>,
     ) {
         let walk = Walk {
+            block_iteration: if self.block {
+                selective_iteration
+            } else {
+                None
+            },
             selective_iteration,
             turn_cycle: self.turn_cycle,
             accelerated: self.accelerated,
@@ -172,7 +179,6 @@ impl PackedTables {
             runouts,
             p,
             discount,
-            #[cfg(feature = "parallel")]
             finished: &[],
         };
         let mut tables = Tables {
@@ -187,7 +193,6 @@ impl PackedTables {
             gain: 0.0,
         };
         let (stage, lanes) = self.staging.split_first_mut().unwrap();
-        #[cfg(feature = "parallel")]
         let branches = self.priority.as_mut().and_then(|order| {
             walk.dispatch(
                 order,
@@ -200,7 +205,6 @@ impl PackedTables {
                 lanes,
             )
         });
-        #[cfg(feature = "parallel")]
         let walk = Walk {
             finished: branches.as_deref().unwrap_or_default(),
             ..walk
@@ -233,6 +237,7 @@ struct Tables<'a> {
 }
 
 struct Walk<'a> {
+    block_iteration: Option<u32>,
     selective_iteration: Option<u32>,
     turn_cycle: bool,
     accelerated: bool,
@@ -244,7 +249,6 @@ struct Walk<'a> {
     runouts: Option<&'a Runouts>,
     p: usize,
     discount: Discount,
-    #[cfg(feature = "parallel")]
     finished: &'a [priority::Branch],
 }
 
@@ -342,7 +346,6 @@ impl Walk<'_> {
         }
         let (frame, tail) = scratch.split_first_mut().unwrap();
         if n.state.phase == Phase::Chance {
-            #[cfg(feature = "parallel")]
             if n.state.board.len() == 3 {
                 if let Some(done) = self.finished.iter().find(|b| b.id == id) {
                     if n.offset == n.end_offset {
@@ -493,6 +496,20 @@ impl Walk<'_> {
             &n.regret_weights,
             discount,
         );
+        // The opening row has just been updated. Back up its new expectation
+        // to earlier decisions, reusing the child values already computed.
+        // Average mass above still describes the strategy actually played.
+        if self.block_iteration.is_some()
+            && n.state.board.len() < 5
+            && n.state.street_bets[0] == n.state.street_bets[1]
+        {
+            RiverSolve::normalize(regrets, policy, actions);
+            for (i, v) in value.iter_mut().enumerate() {
+                *v = (0..actions)
+                    .map(|a| children[a * own.len() + i] * policy[i * actions + a])
+                    .sum();
+            }
+        }
         scale[0] = compact::pack_regret(regrets, &mut t.regrets[row.clone()]);
         scale[1] = compact::pack_average(average, &mut t.average[row]);
     }

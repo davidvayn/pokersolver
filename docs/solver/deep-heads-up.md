@@ -93,8 +93,8 @@ Choose a reached combo in Solver or a played decision in Live Review and run **C
 
 ## Adaptive full-range browser WASM measurements
 
-See the [current DCFR results and 25 BB comparison](dcfr-expanded-2026-12-31.md)
-for the same games using the new worker. The measurements below document
+See the [selective turn update benchmarks](dcfr-active-2026-12-31.md)
+and the [previous DCFR results and 25 BB comparison](dcfr-expanded-2026-12-31.md). The measurements below document
 the earlier selective schedule at `9d887e212`.
 
 ### Original expanded games

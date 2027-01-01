@@ -20,6 +20,7 @@
 
 ## Evidence and formats
 
+- [Selective turn updates and full-range browser results](solver/dcfr-active-2026-12-31.md)
 - [Full-range DCFR on expanded trees and a controlled 25 BB comparison](solver/dcfr-expanded-2026-12-31.md)
 - [Parallel payoff evaluation and selective river averaging](solver/dcfr-selective-2026-12-29.md)
 - [Immediate river opening values and full-range convergence](solver/dcfr-adaptive-2026-12-28.md)

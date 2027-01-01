@@ -79,11 +79,14 @@ describe('decision check transport', () => {
     for (const port of f.ports) expect(port.terminate).toHaveBeenCalledOnce();
   });
 
-  it('rejects a selective observation from a cycle replay even with matching strategy and game keys', () => {
-    const f = setup(testGame([0, 5, 10]), 'exact-flop-turn-river-weighted-dcfr-cycle-v1');
+  it.each([
+    ['cycle', 'selective'],
+    ['active', 'cycle'],
+  ])('rejects a %s replay with a %s observation even when strategy and game keys match', (schedule, previous) => {
+    const f = setup(testGame([0, 5, 10]), `exact-flop-turn-river-weighted-dcfr-${schedule}-v1`);
     f.start();
     const [first, second, third] = f.observations;
-    const legacy = { ...second, snapshot: { ...second.snapshot, algorithm: 'exact-flop-turn-river-weighted-dcfr-selective-v1' } };
+    const legacy = { ...second, snapshot: { ...second.snapshot, algorithm: `exact-flop-turn-river-weighted-dcfr-${previous}-v1` } };
     f.send({ kind: 'complete', observations: [first, legacy, third] });
     expect(f.events.at(-1)).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('observation identity') });
     expect(f.ports[0].terminate).toHaveBeenCalledOnce();
@@ -130,9 +133,10 @@ describe('decision check transport', () => {
   it.each([
     ['wide-flop-selective', 'exact-flop-turn-river-weighted-dcfr-selective-v1'],
     ['wide-flop-cycle', 'exact-flop-turn-river-weighted-dcfr-cycle-v1'],
+    ['wide-flop-active', 'exact-flop-turn-river-weighted-dcfr-active-v1'],
   ])('preflights %s replay with the approved cap and original quality target', (trainingSchedule, algorithm) => {
     const input = wideFlopInput(setup().input, algorithm);
-    const planner = { postflop_solver_plan: vi.fn((request: string) => {
+    const planner = { postflop_solver_plan: vi.fn((request: string, _lanes: number) => {
       const { options } = JSON.parse(request);
       const estimatedPeakBytes = input.snapshot.estimatedPeakBytes;
       return JSON.stringify({ ok: true, result: {
@@ -146,6 +150,10 @@ describe('decision check transport', () => {
     const result = prepareDecisionReplay(approved, planner);
     expect(JSON.parse(result.encoded)).toEqual({ game: input.game, trainingSchedule,
       options: { memoryBudgetBytes: 2_600_000_000, targetPotFraction: input.options.targetPotFraction } });
+    expect(result.lanes).toBe(10);
+    expect(planner.postflop_solver_plan).toHaveBeenLastCalledWith(result.encoded, 10);
+    expect(() => prepareDecisionReplay({ ...approved, computeThreads: 8 }, planner))
+      .toThrow('Invalid solving-layout preflight');
     const engine = { RiverSession, postflop_reset_allocation_peak: vi.fn(),
       postflop_allocation_stats: () => JSON.stringify({ enabled: true, peakBytes: 2_600_000_001 }) };
     expect(() => replayDecision(approved, result, engine, new WebAssembly.Memory({ initial: 1 }), vi.fn()))

@@ -59,7 +59,7 @@ describe('full-range flop sizing', () => {
   it.each([
     [100, 'single', 'wide-flop-cycle'],
     [200, 'single', 'wide-flop-selective'],
-    [200, 'threeBet', 'wide-flop-cycle'],
+    [200, 'threeBet', 'wide-flop-active'],
   ] as const)('uses the measured schedule at %i BB in a %s game', (depth, line, expected) => {
     const { game, metadata } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
     const options = { targetPotFraction: 0.005, memoryBudgetBytes: deepStudyBudget(metadata) };
@@ -68,6 +68,23 @@ describe('full-range flop sizing', () => {
     game, options, true, 10);
     expect(schedule).toBe(expected);
     expect(plan.fits).toBe(true);
+  });
+
+  it('falls back to the same cycle game if the active cache exceeds the budget', () => {
+    const { game, metadata } = buildDeepSetup({ depth: 100, line: 'fourBet', board: 'Ac Jd 7h', expanded: true });
+    const options = { targetPotFraction: 0.005, memoryBudgetBytes: deepStudyBudget(metadata) };
+    const serial = (trainingSchedule: 'wide-flop-active' | 'wide-flop-cycle') =>
+      decodeSolverPlan(wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule }), 0), 0);
+    const cycle = serial('wide-flop-cycle');
+    const active = serial('wide-flop-active');
+    expect(active.gameKey).toBe(cycle.gameKey);
+    expect(active.estimatedPeakBytes).toBeGreaterThan(cycle.estimatedPeakBytes);
+    options.memoryBudgetBytes = cycle.estimatedPeakBytes;
+    const selected = chooseWorkerPlan((lanes, trainingSchedule) =>
+      decodeSolverPlan(wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule }), lanes), lanes),
+    game, options, false, 1);
+    expect(selected.schedule).toBe('wide-flop-cycle');
+    expect(selected.plan).toMatchObject({ gameKey: cycle.gameKey, fits: true, workerThreads: 0 });
   });
 
   it.each(deepSpots)('keeps every exact combo and the three original bet sizes in the $depth BB $line game', ({ depth, line }) => {

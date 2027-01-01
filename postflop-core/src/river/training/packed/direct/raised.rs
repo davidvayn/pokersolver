@@ -400,6 +400,7 @@ mod tests {
                 gain: 0.0,
             };
             let walk = Walk {
+                block_iteration: None,
                 selective_iteration: None,
                 accelerated: true,
                 adaptive: false,
@@ -415,7 +416,6 @@ mod tests {
                     negative: 0.8,
                     average: 0.9,
                 },
-                #[cfg(feature = "parallel")]
                 finished: &[],
             };
             let mut expected = vec![0.0; own.len()];

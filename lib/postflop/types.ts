@@ -54,7 +54,7 @@ export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: nu
 export type TrainingSchedule = 'classic' | 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense'
   | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended' | 'wide-flop-seeded'
   | 'wide-flop-compact' | 'wide-flop-accelerated' | 'wide-flop-priority' | 'wide-flop-adaptive' | 'wide-flop-selective'
-  | 'wide-flop-cycle';
+  | 'wide-flop-cycle' | 'wide-flop-active';
 export interface AdaptiveAudit {
   screenedCandidates: number;
   legalCandidates: number;

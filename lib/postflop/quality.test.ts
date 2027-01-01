@@ -263,6 +263,26 @@ describe('interactive solve quality', () => {
       expect(runoutChecks({ ...plan, maximumPrivateRows: 257 }, DEFAULT_STUDY_TARGET, 'wide-flop-cycle', game).first).toBe(88);
     },
   );
+  it.each([
+    [100, 'fourBet', 144, 92], [100, 'threeBet', 324, 124],
+    [200, 'fiveBet', 120, 108], [200, 'fourBet', 156, 104],
+  ] as const)('paces complete active checks for %i BB %s', (depth, line, maximumPrivateRows, first) => {
+    const { game } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
+    const plan = { maximumPrivateRows, comboActionCellsUpperBound: 300_000_000 };
+    const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-active', game);
+    expect(checks.first).toBe(first);
+    expect(checks.next(first, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(first + 4);
+  });
+  it.each([
+    [100, 'wide-flop-cycle', 110], [200, 'wide-flop-selective', 170],
+  ] as const)('avoids an early failed check on the wide %i BB single-raised game', (depth, schedule, first) => {
+    const { game } = buildDeepSetup({ depth, line: 'single', board: 'Ac Jd 7h', expanded: true });
+    const plan = { maximumPrivateRows: 948, comboActionCellsUpperBound: 658_058_997 };
+    const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, schedule, game);
+    expect(checks.first).toBe(first);
+    expect(checks.next(first, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(first + 4);
+    expect(runoutChecks(plan, 0.001, schedule, game).first).toBe(98);
+  });
   it('keeps the ordinary check for a wider 25 BB single-raised pot', () => {
     const input = { depth: 100, line: 'single', board: 'Ac Jd 7h' } as const;
     const { game: root } = buildDeepSetup(input);

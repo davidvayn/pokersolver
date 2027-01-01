@@ -8,6 +8,7 @@ pub(super) const COMPACT_STAGING_CELLS_PER_HAND: usize = 32;
 const ADAPTER_ALLOWANCE_BYTES: u64 = 64 * 1024 * 1024;
 pub(super) const COMPACT_CHANCE_JOBS_BYTES: u64 = 2 * 1024 * 1024;
 pub(super) const CYCLE_CHANCE_JOBS_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const BLOCK_CACHE_BYTES: u64 = 5 * 1024 * 1024;
 const FLOP_RIVER_KERNELS: u64 = 49 * 48 / 2;
 
 pub(super) fn workers() -> usize {
@@ -47,7 +48,7 @@ pub(super) fn compact_peak(
     game: &ValidatedGame,
     census: &MemoryPlan,
     workers: usize,
-    cycle: bool,
+    schedule: super::TrainingSchedule,
 ) -> Result<u64, CoreError> {
     let projected = (|| {
         let widths = game.spec.ranges.each_ref().map(Vec::len);
@@ -88,12 +89,17 @@ pub(super) fn compact_peak(
         // The strength seed is dropped before allocating the average table.
         // Training jobs and frozen-policy validation likewise never overlap.
         let initializing = initialize::compact_scratch_bytes(game, row_cells, workers);
-        let jobs = if cycle && workers > 0 {
+        let active = schedule == super::TrainingSchedule::WideFlopActive;
+        let jobs = if active || (schedule == super::TrainingSchedule::WideFlopCycle && workers > 0)
+        {
             CYCLE_CHANCE_JOBS_BYTES
         } else {
             COMPACT_CHANCE_JOBS_BYTES
         };
-        let solving = table.checked_add(jobs.max(hash))?;
+        // Values survive checkpoints while the shorter lived queue and the
+        // frozen policy hash never occupy the same phase.
+        let extra = if active { BLOCK_CACHE_BYTES } else { 0 };
+        let solving = table.checked_add(jobs.max(hash))?.checked_add(extra)?;
         [
             common_bytes(game, census, workers)?,
             table,
