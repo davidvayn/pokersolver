@@ -524,9 +524,9 @@ timing and large-tree memory are still blockers to universal qualification.
 
 ### Interactive speed/quality follow-up, 2026-12-08
 
-With the user's approval for modest strategy-error trade-offs, new interactive
-studies default to **Quick study, 2% starting-pot NashConv**. Balanced (1%) and
-the original Standard (0.5%), plus tighter settings, remain explicit choices.
+The December 8 measurements used **Quick study, 2% starting-pot NashConv**.
+[Full-range studies](deep-heads-up.md) subsequently restored the Standard
+default (0.5%). Custom games retain Quick and Balanced (1%) as options.
 The core/audit default and frozen benchmark acceptance target are unchanged.
 Overruns never silently relax the selected tolerance. All cards, exact ranges,
 actions, f64 arithmetic and both full information-set responses are retained.

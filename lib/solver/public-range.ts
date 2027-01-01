@@ -64,7 +64,7 @@ export function publicRangeNode(value: unknown, state: HandState, legal: LegalAc
     const mass = combos.reduce((sum, c) => sum + c.weight, 0);
     const combos_data: ComboStrategy[] = combos.map((combo) => {
       const actions = legal.map((action, i) => ({ action: action.label, freq: combo.probabilities[columns[i]], ev: combo.actionValuesBb?.[columns[i]] ?? null }));
-      return { card0: combo.cards[0], card1: combo.cards[1], weight: combo.weight / maximumWeight,
+      return { card0: combo.cards[0], card1: combo.cards[1], weight: combo.weight / maximumWeight, posteriorWeight: combo.weight,
         actions, ev: combo.actionValuesBb ? actions.reduce((sum, a) => sum + a.freq * (a.ev as number), 0) : null, equity: null };
     });
     const actions = legal.map((action, i) => ({ action: action.label,
@@ -72,7 +72,7 @@ export function publicRangeNode(value: unknown, state: HandState, legal: LegalAc
       ev: combos.every((c) => c.actionValuesBb) ? combos.reduce((sum, c) => sum + c.weight * c.actionValuesBb![columns[i]], 0) / mass : null }));
     const ev = combos_data.every((c) => c.ev !== null)
       ? combos_data.reduce((sum, c, i) => sum + combos[i].weight * (c.ev as number), 0) / mass : null;
-    return { class: label, combos: combos_data.length, actions, combos_data, ev };
+    return { class: label, combos: combos_data.length, posteriorWeight: mass, actions, combos_data, ev };
   });
   return { title: `${state.toAct === 'button-small-blind' ? 'IP · BTN/SB' : 'OOP · BB'} — ${state.street}`, actions: legal.map((action) => action.label), rows };
 }

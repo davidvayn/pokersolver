@@ -153,7 +153,7 @@ describe('general study session interface',()=>{
     f.complete();
     expect(f.study.audit(true)).toBe(false);
 
-    f.study.edit(fastFlopExample(), 'flop');
+    f.study.edit(fastFlopExample(), 'flop', { targetPotFraction: 0.02 });
     f.study.solve();
     f.complete();
     expect(f.study.audit(true)).toBe(false);
@@ -460,26 +460,28 @@ describe('qualified decision replays and new preflop roots', () => {
     const draft = fastFlopExample();
     const result = {
       draft, game: riverGame(draft), hero: { seat: 0 as const, comboKey: 42 },
-      metadata: { depth: 200 as const, line: 'single' as const, support: 32 as const, seed: 3, board: draft.board,
-        potBb: 6, stackBb: 13, usedCombos: [3,3], availableCombos: [4,5], retainedWeightFraction: [.5,.6] },
+      metadata: { depth: 200 as const, line: 'single' as const, board: draft.board,
+        potBb: 6, stackBb: 13, usedCombos: [3,3], availableCombos: [3,3] },
     } satisfies import('./deep-setup').DeepSetupResult;
     f.study.solve(); f.complete(); f.study.act('check');
     expect(f.study.loadDeepSpot(result)).toBe(false);
     f.view(['check']);
+    expect(f.study.loadDeepSpot({ ...result, metadata: { ...result.metadata, availableCombos: [4,5] } })).toBe(false);
     expect(f.study.loadDeepSpot(result)).toBe(true);
     expect(f.state()).toMatchObject({ path: [], unapplied: [], street: 'flop', menu: 'original',
-      options: { memoryBudgetBytes: 1024 ** 3, targetPotFraction: .005 },
+      options: { memoryBudgetBytes: 2 * 1024 ** 3, targetPotFraction: .005 },
       deep: { hero: result.hero, metadata: result.metadata } });
     f.study.solve(); f.complete();
     expect(f.game()).toEqual(result.game);
     expect(f.transport.view).toHaveBeenCalledTimes(1);
     f.study.edit({ ipBet: '10%' }, 'flop', { targetPotFraction: .001 });
     expect(f.state().deep?.hero).toEqual(result.hero);
-    f.study.loadDeepSpot({ ...result, metadata: { ...result.metadata, support: 128 } });
+    f.study.loadDeepSpot(result);
     expect(f.state().options).toEqual({ targetPotFraction: .001, memoryBudgetBytes: 2 * 1024 ** 3 });
-    f.study.loadDeepSpot({ ...result, metadata: { ...result.metadata, support: 'full' } });
-    expect(f.state().options).toEqual({ targetPotFraction: .001, memoryBudgetBytes: 2 * 1024 ** 3 });
-    f.study.edit({ ipRange: 'KK' });
+    f.study.edit({}, 'flop', { targetPotFraction: .02 });
+    expect(f.state().options.targetPotFraction).toBe(.005);
+    f.study.edit({ ipRange: 'KK' }, 'flop', { targetPotFraction: .02 });
+    expect(f.state().options.targetPotFraction).toBe(.02);
     expect(f.state().deep).toBeUndefined();
   });
 });

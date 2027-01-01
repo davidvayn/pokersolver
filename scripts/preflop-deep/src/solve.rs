@@ -31,7 +31,6 @@ pub type Rows = [[[f64; 3]; CLASSES]; NODES];
 pub struct PublicNode {
     pub investments: [f64; 2],
     pub raise_to: Option<f64>,
-    pub river_bet: Option<f64>,
 }
 
 pub fn tree(depth: f64) -> [PublicNode; NODES] {
@@ -48,17 +47,9 @@ pub fn tree(depth: f64) -> [PublicNode; NODES] {
     std::array::from_fn(|n| {
         let actor = ACTORS[n];
         let matched = investments[1 - actor];
-        let remaining = depth - matched;
-        let pot = matched * 2.0;
-        let river_bet = if n == 0 {
-            None
-        } else {
-            Some(remaining.min(pot * (0.5 + 1.5 * remaining / (remaining + 8.0 * pot))))
-        };
         let node = PublicNode {
             investments,
             raise_to: raises[n],
-            river_bet,
         };
         if let Some(raise) = raises[n] {
             assert!(raise <= depth && raise - matched >= last_raise);
@@ -80,10 +71,9 @@ impl<'a> Game<'a> {
         let nodes = tree(depth);
         let call_payoffs = std::array::from_fn(|n| {
             std::array::from_fn(|p| {
-                let Some(bet) = nodes[n].river_bet else {
+                if n == 0 {
                     return Vec::new();
-                };
-                let matched = nodes[n].investments[1 - ACTORS[n]];
+                }
                 (0..CLASSES * CLASSES)
                     .map(|at| {
                         let original = if p == 0 {
@@ -91,7 +81,7 @@ impl<'a> Game<'a> {
                         } else {
                             at % CLASSES * CLASSES + at / CLASSES
                         };
-                        let payoff = hands.joint[original] * runouts.payoff(original, matched, bet);
+                        let payoff = hands.joint[original] * runouts.payoff(original, n, depth);
                         if p == 0 {
                             payoff
                         } else {
@@ -376,12 +366,8 @@ mod tests {
         } else {
             node.investments[actor]
         };
-        if let Some(bet) = node.river_bet {
-            let button_ev = runouts.payoff(
-                hands[0] * CLASSES + hands[1],
-                node.investments[1 - actor],
-                bet,
-            );
+        if n != 0 {
+            let button_ev = runouts.payoff(hands[0] * CLASSES + hands[1], n, 100.0);
             values[CALL] = if player == 0 { button_ev } else { -button_ev };
         }
         if node.raise_to.is_some() {
@@ -398,7 +384,7 @@ mod tests {
     #[test]
     fn action_losses_match_blocker_weighted_fixed_strategy_rollouts() {
         let hands = Hands::new();
-        let runouts = Runouts::new(&hands, 32, 42, 1);
+        let runouts = Runouts::for_test(&hands);
         let game = Game::new(100.0, &hands, &runouts);
         let mut strategy = uniform_rows();
         for (n, node) in strategy.iter_mut().enumerate() {

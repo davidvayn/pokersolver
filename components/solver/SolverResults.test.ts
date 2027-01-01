@@ -1,7 +1,9 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ComboInspector } from '@/components/solver/ComboInspector';
 import { StrategyView } from '@/components/solver/SolverResults';
+import { comboKey, parseBoard, parseCard } from '@/lib/cards';
 import { riverStrategy } from '@/lib/postflop/study';
 import { testGame, testSnapshot, testOptions, testView } from '@/lib/postflop/test-support';
 import type { NodeStrategy } from '@/lib/solver/strategy';
@@ -100,6 +102,56 @@ describe('StrategyView hand inspection', () => {
     expect(html).toContain('Bet 33% 40%');
     expect(html).toContain('Bet 75% &lt;0.1%');
     expect(html).toContain('hand-class EV 1.24bb');
+  });
+
+  it('uses board-unblocked range weight for fill and chooses the hand with the most reach', () => {
+    const board = parseBoard('Ac Jd 7h 5s 4d');
+    const view = testView(testGame(board));
+    const row = view.rows[0];
+    view.rows = [
+      { ...row, comboKey: comboKey(parseCard('As'), parseCard('2s')), posteriorWeight: 0.000003 },
+      { ...row, comboKey: comboKey(parseCard('Ks'), parseCard('Kh')), posteriorWeight: 0.5 },
+      { ...row, comboKey: comboKey(parseCard('Kc'), parseCard('Kd')), posteriorWeight: 0.499997 },
+    ];
+    const node = riverStrategy(view);
+    const html = renderToStaticMarkup(React.createElement(StrategyView, { node, board }));
+
+    expect(html).toContain('aria-pressed="true" aria-label="KK - Check 100%');
+    const rareCell = html.match(/<button[^>]*aria-label="A2s - [^"]*"[^>]*>.*?<\/button>/)?.[0];
+    expect(rareCell).toContain('Check 100%');
+    expect(rareCell).toContain('range weight 2.00e-4%, 3.00e-4% of range');
+    expect(Number(rareCell?.match(/style="width:([^%]+)%/)?.[1])).toBeCloseTo(0.0002, 12);
+
+    const rareRow = node.rows.find((candidate) => candidate.class === 'A2s');
+    const comboHtml = renderToStaticMarkup(React.createElement(ComboInspector, {
+      label: 'A2s', row: rareRow, board, colors: { Check: 'blue' },
+    }));
+    expect(comboHtml).toContain('Check 100%');
+    expect(comboHtml).toContain('relative weight 6.00e-4%, 3.00e-4% of range');
+    expect(comboHtml).toContain('1 blocked');
+    expect(comboHtml).toContain('Blocked by board');
+    expect(Number(comboHtml.match(/style="width:([^%]+)%/)?.[1])).toBeCloseTo(0.0006, 12);
+  });
+
+  it('hatches only range weight assigned to hidden sizes in the compact view', () => {
+    const actions = [
+      { action: 'Check', freq: 0.3, ev: null },
+      { action: 'Bet to 1bb', freq: 0.2, ev: null },
+      { action: 'Bet to 2bb', freq: 0.5, ev: null },
+    ];
+    const node: NodeStrategy = {
+      title: 'OOP', actions: actions.map(({ action }) => action),
+      rows: [{ class: 'AA', combos: 0.5, posteriorWeight: 0.1, actions,
+        combos_data: [{ card0: parseCard('As'), card1: parseCard('Ah'), weight: 0.5,
+          posteriorWeight: 0.1, actions, ev: null, equity: null }],
+      }],
+    };
+    const html = renderToStaticMarkup(React.createElement(StrategyView, {
+      node, board: parseBoard('Ac Ad 7h'), compactActions: true,
+    }));
+    expect(html).toContain('Check 30%, Bet 2 50%, Other sizes 20%, range weight 50%, 10% of range');
+    expect(html).toContain('width:10%;background:var(--solver-hidden-size-fill)');
+    expect(html).toContain('width:25%;background:#f59e0b');
   });
 
   it('renders ComboInspector with individual suited combinations and board blockers', async () => {

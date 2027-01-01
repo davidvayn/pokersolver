@@ -17,8 +17,22 @@ describe('Decision check display', () => {
       renderToStaticMarkup(React.createElement(SolverComboDecisionCheck, { source, view, comboKey: view.rows[0].comboKey, ...props }));
     expect(render()).toContain('Decision check · As Ah');
     expect(render()).toContain('Check decision convergence');
+    expect(render()).not.toContain('Allow 4 GB');
     expect(render({ comboKey: comboKey(parseCard('Ks'), parseCard('Kh')) })).toBe('');
     expect(render({ view: { ...view, strategyKey: 'e'.repeat(64) } })).toBe('');
+  });
+
+  it('asks for replay-only memory approval when the wide flop will exceed the study budget', () => {
+    const game = testGame([0, 5, 10]);
+    game.ranges[1] = Array.from({ length: 512 }, (_, comboKey) => ({ comboKey, weight: 1 }));
+    const view = testView(game);
+    const options = { ...testOptions, memoryBudgetBytes: 2 * 1024 ** 3 };
+    const snapshot = { ...testSnapshot(game, options), estimatedPeakBytes: 1_500_000_000 };
+    const source = { game, snapshot, options, retainedMemoryBytes: 1_400_000_000 };
+    const html = renderToStaticMarkup(React.createElement(SolverComboDecisionCheck, { source, view, comboKey: view.rows[0].comboKey }));
+    expect(html).toContain('Allow 4 GB and check convergence');
+    expect(html).toContain('combined working memory on your device for the replay and the frozen study');
+    expect(html).toContain('up to five minutes');
   });
 
   it('shows action changes, the played-action gap and insufficient evidence', () => {

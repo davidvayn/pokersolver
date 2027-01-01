@@ -69,6 +69,58 @@ struct Group {
     tie_end: u16,
 }
 
+struct RiverRanks<'a> {
+    board: &'a [u8; 5],
+    flush: Option<(u8, u32)>,
+    scores: [[u32; 4]; 13 * 14 / 2],
+}
+
+impl<'a> RiverRanks<'a> {
+    fn new(board: &'a [u8; 5]) -> Self {
+        let mut suits = [0u32; 4];
+        for &card in board {
+            suits[(card & 3) as usize] += 1;
+        }
+        // With two private cards, only a suit already present at least
+        // three times on the board can change the hand rank.
+        let flush = suits
+            .into_iter()
+            .enumerate()
+            .find(|&(_, count)| count >= 3)
+            .map(|(suit, count)| (suit as u8, 5 - count));
+        Self {
+            board,
+            flush,
+            scores: [[0; 4]; 13 * 14 / 2],
+        }
+    }
+
+    fn score(&mut self, combo: Combo) -> u32 {
+        let high = (combo.high >> 2) as usize;
+        let low = (combo.low >> 2) as usize;
+        let mut flush = self.flush.map_or(0, |(suit, needed)| {
+            let membership =
+                u8::from(combo.high & 3 == suit) | (u8::from(combo.low & 3 == suit) << 1);
+            if membership.count_ones() >= needed {
+                membership as usize
+            } else {
+                0
+            }
+        });
+        // For a pocket pair a matching suit contributes the same rank
+        // whichever card has it. Other hands need both membership flags.
+        if high == low && flush == 2 {
+            flush = 1;
+        }
+        let cell = &mut self.scores[high * (high + 1) / 2 + low][flush];
+        if *cell == 0 {
+            let [a, b, c, d, e] = *self.board;
+            *cell = evaluator::evaluate(&[a, b, c, d, e, combo.high, combo.low]) + 1;
+        }
+        *cell - 1
+    }
+}
+
 // With at most two opposing holdings per card, a card marginal is
 // at most one addition. Precompute the indices and rank boundaries once
 // per board. The sentinel selects a trailing zero in the local reach array.
@@ -240,6 +292,33 @@ impl Deref for Hands {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cached_river_ranks_match_independent_evaluation_for_every_legal_combo() {
+        for board in [
+            [0, 5, 10, 15, 20],
+            [0, 4, 8, 17, 22],
+            [0, 4, 8, 12, 21],
+            [0, 4, 8, 12, 16],
+            [0, 1, 4, 5, 8],
+        ] {
+            let mut cached = RiverRanks::new(&board);
+            let [a, b, c, d, e] = board;
+            for combo in all_combos() {
+                let [high, low] = combo.cards();
+                if !board.contains(&high) && !board.contains(&low) {
+                    assert_eq!(
+                        cached.score(combo),
+                        evaluator::evaluate(&[a, b, c, d, e, high, low]),
+                        "board={board:?} combo={combo:?}"
+                    );
+                }
+            }
+            let evaluations = cached.scores.iter().flatten().filter(|&&s| s != 0).count();
+            assert!(evaluations <= 244, "board={board:?} scores={evaluations}");
+        }
+    }
+
     #[test]
     fn combined_fold_and_call_match_separate_terminal_values() {
         for (n, m) in [(17, 13), (64, 63), (128, 128), (129, 130), (256, 256)] {
@@ -946,25 +1025,40 @@ impl Hands {
         self.valid[p][row].then_some(self.ranks[p][row])
     }
 
+    pub(super) fn rank_groups(
+        &self,
+        p: usize,
+    ) -> impl Iterator<Item = (u32, impl Iterator<Item = usize> + '_)> + '_ {
+        let mut start = 0;
+        self.groups[p].iter().map(move |group| {
+            let end = usize::from(group.own_end);
+            let rows = &self.sorted[p][start..end];
+            start = end;
+            (
+                self.ranks[p][rows[0].id()],
+                rows.iter().copied().map(Ranked::id),
+            )
+        })
+    }
+
     pub fn new(support: Arc<Support>, board: &[u8]) -> Self {
         let combos = &support.combos;
+        let board_mask = board.iter().fold(0, |mask, &card| mask | (1u64 << card));
         let valid: [Box<[bool]>; 2] = std::array::from_fn(|p| {
-            combos[p]
+            support.masks[p]
                 .iter()
-                .map(|c| !board.contains(&c.high) && !board.contains(&c.low))
+                .map(|mask| mask & board_mask == 0)
                 .collect()
         });
-        let river = <&[u8; 5]>::try_from(board).ok();
+        let mut river = <&[u8; 5]>::try_from(board).ok().map(RiverRanks::new);
         let ranks: [Box<[u32]>; 2] = std::array::from_fn(|p| {
+            let Some(river) = &mut river else {
+                return vec![0; combos[p].len()].into_boxed_slice();
+            };
             combos[p]
                 .iter()
-                .enumerate()
-                .map(|(i, combo)| {
-                    let Some(&[a, b, c, d, e]) = river.filter(|_| valid[p][i]) else {
-                        return 0;
-                    };
-                    evaluator::evaluate(&[a, b, c, d, e, combo.high, combo.low])
-                })
+                .zip(&valid[p])
+                .map(|(&combo, &valid)| if valid { river.score(combo) } else { 0 })
                 .collect()
         });
         let sorted: [Box<[Ranked]>; 2] = std::array::from_fn(|p| {
@@ -1006,7 +1100,7 @@ impl Hands {
             narrow: [None, None],
             indexed: [None, None],
             support,
-            board_mask: board.iter().fold(0, |mask, &card| mask | (1u64 << card)),
+            board_mask,
             valid,
             ranks,
             sorted,

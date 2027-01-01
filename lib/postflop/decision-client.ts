@@ -22,7 +22,6 @@ interface ActiveCheck {
   update: (event: DecisionCheckUpdate) => void;
 }
 
-const TIME_LIMIT_MS = 30_000;
 let nextJobId = 1;
 
 function createDecisionWorker() {
@@ -103,7 +102,8 @@ export class DecisionCheckClient {
       };
       worker.onerror = event => unavailable(event.message || 'The decision check worker failed.');
       worker.onmessageerror = () => unavailable('The decision check worker reply could not be read.');
-      check.timer = setTimeout(() => unavailable('The decision check reached its 30-second replay limit.'), TIME_LIMIT_MS);
+      const deadline = limits.extended ? { ms: 300_000, label: '5-minute' } : { ms: 30_000, label: '30-second' };
+      check.timer = setTimeout(() => unavailable(`The decision check reached its ${deadline.label} replay limit.`), deadline.ms);
       worker.postMessage({ schemaVersion: 1, jobId, input } satisfies DecisionReplayRequest);
     } catch (error) {
       unavailable(error instanceof Error ? error.message : String(error));

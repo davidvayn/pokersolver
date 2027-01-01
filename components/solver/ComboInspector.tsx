@@ -11,10 +11,12 @@ import {
 } from '@/lib/combo-breakdown';
 import { comboKey, type Card } from '@/lib/cards';
 import type { ClassRow } from '@/lib/solver/strategy';
+import { formatRangePercent } from '@/lib/solver/strategy-display';
 
 export interface ComboInspectorProps {
   label: string;
   row?: ClassRow;
+  rangeWeight?: number;
   board?: Card[];
   colors: Record<string, string>;
   showMetrics?: boolean;
@@ -37,21 +39,13 @@ function formatPercent(fraction: number): string {
 function ComboCard({
   rank,
   suit,
-  inactive,
 }: {
   rank: string;
   suit: number;
-  inactive: boolean;
 }) {
-  const activeSuitColors = [
-    'text-emerald-950',
-    'text-blue-950',
-    'text-red-950',
-    'text-zinc-950',
-  ];
   return (
     <span
-      className={`inline-flex items-center gap-0.5 font-semibold ${inactive ? SUIT_COLORS[suit].text : activeSuitColors[suit]}`}
+      className={`inline-flex items-center gap-0.5 font-semibold [-webkit-text-stroke:2px_rgb(var(--surface-2))] [paint-order:stroke_fill] ${SUIT_COLORS[suit].text}`}
     >
       {rank}
       <span>{SUIT_SYMBOLS[suit]}</span>
@@ -62,6 +56,7 @@ function ComboCard({
 export function ComboInspector({
   label,
   row,
+  rangeWeight,
   board = [],
   colors,
   showMetrics = false,
@@ -99,11 +94,20 @@ export function ComboInspector({
           <span className="text-muted">{breakdown.friendlyName}</span>
           {deselected && <span className="text-xs font-normal text-muted">Last viewed</span>}
         </h2>
-        <span className="text-xs text-muted">
-          {breakdown.activeCombos.toFixed(1)} / {breakdown.totalCombos} combos
-          {breakdown.blockedCombos > 0 &&
-            ` · ${breakdown.blockedCombos} blocked`}
-        </span>
+        <div className="flex flex-wrap gap-x-3 text-xs text-muted">
+          <span>
+            {breakdown.activeCombos.toFixed(1)} / {breakdown.totalCombos} combos
+            {breakdown.blockedCombos > 0 && ` · ${breakdown.blockedCombos} blocked`}
+          </span>
+          {rangeWeight !== undefined && (
+            <span title="Average weight across unblocked combos. The heaviest combo at this decision has weight 100%.">
+              Range weight {formatRangePercent(rangeWeight)}
+            </span>
+          )}
+          {row?.posteriorWeight != null && (
+            <span>{formatRangePercent(row.posteriorWeight)} of range</span>
+          )}
+        </div>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-x-2 py-1">
         <div
@@ -178,29 +182,38 @@ function ComboSquare({
       ? 'Not in range'
       : null;
   const ev = combo.ev === null ? 'unavailable' : `${combo.ev >= 0 ? '+' : ''}${combo.ev.toFixed(2)}bb`;
+  const hiddenFrequency = combo.hiddenActionFrequency ?? 0;
   // The fallback is a class average, not a suit-specific solve. Do not present
   // its placeholder equity as a measured combo result.
   const metrics = combo.hasData
-    ? `EV ${ev}, equity ${combo.equity === null ? 'unavailable' : formatPercent(combo.equity)}, relative weight ${formatPercent(combo.weight)}`
+    ? `EV ${ev}, equity ${combo.equity === null ? 'unavailable' : formatPercent(combo.equity)}, relative weight ${formatRangePercent(combo.weight)}`
     : 'Class average';
-  const description = `${combo.card0Rank} of ${SUIT_NAMES[combo.card0Suit]}, ${combo.card1Rank} of ${SUIT_NAMES[combo.card1Suit]}: ${status ?? `${combo.actions.map((a) => `${a.action} ${formatPercent(a.freq)}`).join(', ')}; ${metrics}`}`;
+  const details = combo.actions.map((action) => `${action.action} ${formatPercent(action.freq)}`);
+  if (hiddenFrequency > 0) details.push(`Other sizes ${formatPercent(hiddenFrequency)}`);
+  details.push(metrics);
+  if (combo.posteriorWeight != null) details.push(`${formatRangePercent(combo.posteriorWeight)} of range`);
+  const description = `${combo.card0Rank} of ${SUIT_NAMES[combo.card0Suit]}, ${combo.card1Rank} of ${SUIT_NAMES[combo.card1Suit]}: ${status ?? details.join(', ')}`;
   const squareClass = 'relative flex aspect-square min-w-0 w-full flex-col bg-surface-2 text-left focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
   const content = <>
       {!inactive && (
         <span
-          className="pointer-events-none absolute inset-0 flex"
+          className="pointer-events-none absolute inset-0 flex overflow-hidden"
           aria-hidden="true"
         >
-          {combo.actions.map((action) => (
+          {combo.actions.filter((action) => action.freq > 0).map((action) => (
             <span
               key={action.action}
+              className="shrink-0"
               style={{
-                width: `${action.freq * 100}%`,
+                width: `${combo.weight * action.freq * 100}%`,
                 background: colors[action.action],
               }}
             />
           ))}
+          {hiddenFrequency > 0 && (
+            <span className="solver-hidden-size-swatch shrink-0" style={{ width: `${combo.weight * hiddenFrequency * 100}%` }} />
+          )}
         </span>
       )}
       <span className="relative flex flex-1 flex-col p-1.5 sm:p-2">
@@ -208,18 +221,16 @@ function ComboSquare({
           <ComboCard
             rank={combo.card0Rank}
             suit={combo.card0Suit}
-            inactive={inactive}
           />
           <ComboCard
             rank={combo.card1Rank}
             suit={combo.card1Suit}
-            inactive={inactive}
           />
         </span>
         {status ? (
           <span className="mt-auto text-[11px] text-muted">{status}</span>
         ) : (
-          <span className="mt-auto py-0.5 text-[11px] font-medium leading-snug text-black/90 sm:text-sm">
+          <span className="mt-auto rounded-sm bg-surface-2/85 px-0.5 py-0.5 text-[11px] font-medium leading-snug text-fg sm:text-sm">
             {combo.actions.map((action) => (
               <span key={action.action} className="flex justify-between gap-1">
                 <span className="truncate">
@@ -230,14 +241,19 @@ function ComboSquare({
                 </span>
               </span>
             ))}
+            {combo.posteriorWeight != null && (
+              <span className="block text-[10px] tabular-nums">
+                {formatRangePercent(combo.posteriorWeight)} of range
+              </span>
+            )}
             {showMetrics && (
-              <span className="mt-1 block border-t border-black/20 pt-1 text-black/70">
+              <span className="mt-1 block border-t border-border pt-1 text-muted">
                 {combo.hasData ? (
                   <>
                     <span className="block">EV {ev}</span>
                     <span>
                       EQ {combo.equity === null ? '—' : formatPercent(combo.equity).replace('%', '')} · Wt{' '}
-                      {formatPercent(combo.weight).replace('%', '')}
+                      {formatRangePercent(combo.weight).replace('%', '')}
                     </span>
                   </>
                 ) : (

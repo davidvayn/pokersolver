@@ -15,6 +15,19 @@ describe('starting ranges', () => {
     expect(html).toContain('AA - 1.5 of 3 weighted combos');
     expect(html).toContain('AKs - 0.4 of 3 weighted combos');
     expect(html).toContain('1 combo · 0.4 weighted');
+    expect(html).toContain('width:50%;background:rgb(var(--accent) / 0.45)');
+  });
+  it('distinguishes small positive input weights from absent combos', () => {
+    const game = riverGame({
+      ...initialRiverDraft,
+      board: parseBoard('Ac Jd 7h 4s 2c'),
+      oopRange: 'AA',
+      ipRange: 'AdKd:0.00000001,AcKc:0.8',
+    });
+    const html = renderToStaticMarkup(React.createElement(RangePreview, { game }));
+    expect(html).toContain('AKs - 1e-8 of 3 weighted combos');
+    expect(html).toContain('AQs - 0 of 3 weighted combos');
+    expect(html).toContain('1 combo · 1e-8 weighted');
   });
   it('lets Solver start from the preflop toolbar in a single action', () => {
     const html = renderToStaticMarkup(React.createElement(DeepSetup, {
@@ -22,5 +35,6 @@ describe('starting ranges', () => {
     }));
     for (const name of ['Starting flop', 'Opponent range', 'Solve flop', 'Solve and play', 'Load ranges']) expect(html).toContain(name);
     expect(html).not.toContain('Load deep flop');
+    expect(html).not.toMatch(/sampling seed|combo support per seat/i);
   });
 });

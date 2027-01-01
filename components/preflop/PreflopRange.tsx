@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   HandMatrix,
   type StrategySegment,
@@ -139,6 +139,20 @@ export function PreflopRange({
     setHovered('AKs');
   }, [resetKey]);
 
+  // Scale only the matrix fill. Frequencies in the details and accessible
+  // descriptions remain conditional on reaching this preflop decision.
+  const matrixStrategy = useMemo(() => {
+    if (!reach) return strategy;
+    const result: Record<string, StrategySegment[]> = {};
+    for (const [hand, segments] of Object.entries(strategy)) {
+      const weight = reach[hand];
+      if (weight > 0) result[hand] = segments.map(segment => ({
+        ...segment, fraction: weight * segment.fraction,
+      }));
+    }
+    return result;
+  }, [strategy, reach]);
+
   function mixFor(hand: string) {
     const segments = strategy[hand] ?? [];
     return reach ? segments : referenceMix(segments);
@@ -179,12 +193,15 @@ export function PreflopRange({
             <HandMatrix
               squareCells
               mode="display"
-              strategy={strategy}
+              weightedStrategy={!!reach}
+              strategy={matrixStrategy}
               selectedLabel={pinned ?? undefined}
               onCellPreview={setHovered}
-              cellDescription={(hand) =>
-                reach && !reach[hand] ? NO_REACH : mixDescription(mixFor(hand))
-              }
+              cellDescription={(hand) => {
+                if (!reach) return mixDescription(mixFor(hand));
+                if (!reach[hand]) return NO_REACH;
+                return `${mixDescription(mixFor(hand))}, range weight ${probability(reach[hand])}`;
+              }}
               onCellClick={(hand) =>
                 setPinned((current) => (current === hand ? null : hand))
               }

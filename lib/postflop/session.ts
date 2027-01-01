@@ -5,7 +5,7 @@ import { addStudySize, configuredStudyGame, initialRiverDraft, streetCards, stre
 import type { AdaptiveAudit, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 import type { LiveFrame, LiveCommand, LiveSeat } from './live-types';
 import { DEFAULT_STUDY_TARGET } from './quality';
-import type { DeepSetupResult } from './deep-setup';
+import { hasLegacyDeepSampling, type DeepSetupResult } from './deep-setup-model';
 
 type Transport = Pick<RiverClient, 'start' | 'live' | 'endLive' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
@@ -85,12 +85,14 @@ export class PostflopStudy {
     };
   }
   /** A chart import starts a new hand, unlike editing the menu of a played line. */
-  loadDeepSpot({ draft, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat) {
-    if (studyBusy(this.state)) return false;
+  loadDeepSpot({ draft, game, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat) {
+    if (studyBusy(this.state) || hasLegacyDeepSampling(metadata) || 'retainedWeightFraction' in metadata ||
+        game.ranges.some((range, seat) => !range.length || range.length !== metadata.availableCombos[seat] ||
+          range.length !== metadata.usedCombos[seat])) return false;
     const { options } = this.state;
     this.edit(draft, 'flop', {
-      targetPotFraction: Math.min(options.targetPotFraction, 0.005),
-      memoryBudgetBytes: Math.max(options.memoryBudgetBytes, (metadata.support === 'full' || metadata.support >= 128 ? 2 : 1) * 1024 ** 3),
+      targetPotFraction: Math.min(options.targetPotFraction, DEFAULT_STUDY_TARGET),
+      memoryBudgetBytes: Math.max(options.memoryBudgetBytes, 2 * 1024 ** 3),
     }, 'original');
     this.set({ deep: { metadata, hero, preferredSeat }, path: [], unapplied: [], notice: '' });
     return true;
@@ -131,8 +133,10 @@ export class PostflopStudy {
       (['board', 'oopRange', 'ipRange', 'pot', 'oopStack', 'ipStack'] as const)
         .some(key => draft[key] !== this.state.draft[key]);
     if (changedGame) this.comparisonAudit = null;
-    this.invalidate({ draft, street, menu, menuNotice, options: { ...this.state.options, ...options },
-      deep: changedRangeSource ? undefined : this.state.deep,
+    const deep = changedRangeSource ? undefined : this.state.deep;
+    const nextOptions = { ...this.state.options, ...options };
+    if (deep) nextOptions.targetPotFraction = Math.min(nextOptions.targetPotFraction, DEFAULT_STUDY_TARGET);
+    this.invalidate({ draft, street, menu, menuNotice, options: nextOptions, deep,
       appliedExpansions: changedGame ? [] : this.state.appliedExpansions,
       expansionBatchSizes: changedGame ? [] : this.state.expansionBatchSizes,
       adaptiveExpansionBatch: changedGame ? null : this.state.adaptiveExpansionBatch,

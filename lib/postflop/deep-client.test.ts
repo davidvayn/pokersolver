@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { comboKey, parseBoard } from '@/lib/cards';
 import { buildDeepSetupAsync } from './deep-client';
-import type { DeepSetupInput } from './deep-setup-model';
+import { buildDeepSetup } from './deep-setup';
+import { exactDeepRangeText, type DeepSetupInput } from './deep-setup-model';
 
-const input = { depth: 100, line: 'single', board: 'Ah7d2s', seed: 9, support: 32 } as const;
+const input = { depth: 100, line: 'single', board: 'Ah7d2s' } as const;
 const board = parseBoard(input.board);
-const result = { metadata: { ...input, board }, draft: { board, oopRange: '77', ipRange: '88' }, game: { board } };
+const result = buildDeepSetup(input);
 const manual = { depth: 100, decision: 'vsOpen', action: 'call', taken: 70, opportunities: 100 } as const;
 const preset = { profile: 'loosePassive' } as const;
 
@@ -24,12 +25,19 @@ function withAdjustment(evidence: NonNullable<DeepSetupInput['opponent']>['evide
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('preflop range preparation worker', () => {
-  it('delivers the selected study and releases the disposable worker', async () => {
+  it('delivers the full weighted study and releases the disposable worker', async () => {
     const { worker, pending } = setup();
     expect(worker.postMessage).toHaveBeenCalledWith(input);
     worker.onmessage({ data: { ok: true, result } });
     await expect(pending).resolves.toEqual(result);
     expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+  it('rejects stale sampled requests before creating a worker', async () => {
+    const worker = vi.fn();
+    vi.stubGlobal('Worker', worker);
+    const obsolete = { ...input, support: 128, seed: 9 };
+    await expect(buildDeepSetupAsync(obsolete, new AbortController().signal)).rejects.toThrow(/Refresh the preflop setup/);
+    expect(worker).not.toHaveBeenCalled();
   });
   it('drops an abandoned selection even if a valid reply arrives', async () => {
     const { controller, worker, pending } = setup();
@@ -45,7 +53,9 @@ describe('preflop range preparation worker', () => {
     { ok: true, result: { ...result, metadata: { ...result.metadata, line: 'threeBet' } } },
     { ok: true, result: { ...result, metadata: { ...result.metadata, board: [...board].reverse() } } },
     { ok: true, result: { ...result, draft: { ...result.draft, board: [...board].reverse() } } },
-    { ok: true, result: { ...result, game: { board: [...board].reverse() } } },
+    { ok: true, result: { ...result, game: { ...result.game, board: [...board].reverse() } } },
+    { ok: true, result: { ...result, metadata: { ...result.metadata, support: 32, seed: 9 } } },
+    { ok: true, result: { ...result, metadata: { ...result.metadata, usedCombos: [32, 32] } } },
     { ok: true, result: withAdjustment(manual) },
     { ok: true, result: { ...result, hero: { seat: 0, comboKey: 0 } } },
   ])('rejects failed or inconsistent replies', async data => {
@@ -54,9 +64,33 @@ describe('preflop range preparation worker', () => {
     await expect(pending).rejects.toThrow();
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
+  it('rejects a sample even when the draft and used count describe it exactly', async () => {
+    const [oop, ip] = result.game.ranges;
+    const subset = oop.slice(1);
+    const sampled = {
+      ...result,
+      draft: { ...result.draft, oopRange: exactDeepRangeText(new Map(subset.map(({ comboKey, weight }) => [comboKey, weight]))) },
+      game: { ...result.game, ranges: [subset, ip] },
+      metadata: { ...result.metadata, usedCombos: [subset.length, ip.length] },
+    };
+    const { worker, pending } = setup();
+    worker.onmessage({ data: { ok: true, result: sampled } });
+    await expect(pending).rejects.toThrow(/did not match/);
+  });
+  it('rejects modified weights and duplicate combo keys', async () => {
+    const [oop, ip] = result.game.ranges;
+    const [first, second, ...rest] = oop;
+    for (const changed of [[{ ...first, weight: first.weight / 2 }, second, ...rest], [first, first, ...rest]]) {
+      const badRange = { ...result, game: { ...result.game, ranges: [changed, ip] } };
+      const { worker, pending } = setup();
+      worker.onmessage({ data: { ok: true, result: badRange } });
+      await expect(pending).rejects.toThrow(/did not match/);
+    }
+  });
   it.each([manual, preset])('accepts matching opponent read %#', async evidence => {
-    const { worker, pending } = setup({ ...input, opponent: { seat: 0, evidence } });
-    const adjusted = withAdjustment(evidence);
+    const request = { ...input, opponent: { seat: 0, evidence } } as const;
+    const { worker, pending } = setup(request);
+    const adjusted = buildDeepSetup(request);
     worker.onmessage({ data: { ok: true, result: adjusted } });
     await expect(pending).resolves.toEqual(adjusted);
   });
@@ -80,10 +114,17 @@ describe('preflop range preparation worker', () => {
     const seat = 1;
     const [a, b] = parseBoard(cards);
     const key = comboKey(a, b);
-    const { worker, pending } = setup({ ...input, hero: { seat, cards } });
+    const request: DeepSetupInput = { ...input, hero: { seat, cards } };
+    const { worker, pending } = setup(request);
     const hero = variant === 'missing hero' ? undefined : { seat: variant === 'other seat' ? 0 : seat, comboKey: variant === 'other combo' ? key - 1 : key };
-    const ranges = [[], [{ comboKey: key, weight: variant === 'missing combo' ? 0 : 1 }]];
-    const selected = { ...result, hero, game: { board, ranges } };
+    const [oop, ip] = result.game.ranges;
+    const remaining = ip.filter(row => row.comboKey !== key);
+    const selected = variant === 'missing combo' ? {
+      ...result, hero,
+      draft: { ...result.draft, ipRange: exactDeepRangeText(new Map(remaining.map(({ comboKey, weight }) => [comboKey, weight]))) },
+      metadata: { ...result.metadata, usedCombos: [oop.length, remaining.length], availableCombos: [oop.length, remaining.length] },
+      game: { ...result.game, ranges: [oop, remaining] },
+    } : { ...result, hero };
     worker.onmessage({ data: { ok: true, result: selected } });
     if (variant === 'exact') await expect(pending).resolves.toEqual(selected);
     else await expect(pending).rejects.toThrow(/did not match/);

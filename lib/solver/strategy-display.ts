@@ -1,5 +1,16 @@
 import type { NodeStrategy } from './strategy';
 
+const rangePercent = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  maximumSignificantDigits: 4,
+});
+
+export function formatRangePercent(fraction: number): string {
+  if (fraction > 0 && fraction < 0.00001) return `${(fraction * 100).toExponential(2)}%`;
+  if (fraction > 0.99995 && fraction < 1) return '>99.99%';
+  return rangePercent.format(fraction);
+}
+
 export function solverActionLabel(label: string): string {
   return label
     .replace(/\bto\s+/g, '')
@@ -22,13 +33,18 @@ export function compactStrategy(node: NodeStrategy): NodeStrategy {
   const shown = new Set(
     node.actions.filter((label) => !sizes.includes(label) || label === largest)
   );
-  const displayActions = (actions: NodeStrategy['rows'][number]['actions']) =>
-    actions
+  const displayActions = (actions: NodeStrategy['rows'][number]['actions']) => ({
+    actions: actions
       .filter((action) => shown.has(action.action))
       .map((action) => ({
         ...action,
         action: solverActionLabel(action.action),
-      }));
+      })),
+    hiddenActionFrequency: actions.reduce(
+      (sum, action) => sum + (shown.has(action.action) ? 0 : action.freq),
+      0
+    ),
+  });
   return {
     ...node,
     actions: node.actions
@@ -36,10 +52,10 @@ export function compactStrategy(node: NodeStrategy): NodeStrategy {
       .map(solverActionLabel),
     rows: node.rows.map((row) => ({
       ...row,
-      actions: displayActions(row.actions),
+      ...displayActions(row.actions),
       combos_data: row.combos_data?.map((combo) => ({
         ...combo,
-        actions: displayActions(combo.actions),
+        ...displayActions(combo.actions),
       })),
     })),
   };

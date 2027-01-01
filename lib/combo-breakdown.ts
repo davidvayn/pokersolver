@@ -86,7 +86,9 @@ export interface FormattedCombo {
   isBlocked: boolean;
   blockedCards: Card[];
   weight: number;
+  posteriorWeight?: number | null;
   actions: ActionStrategy[];
+  hiddenActionFrequency?: number;
   ev: number | null;
   equity: number | null;
   hasData: boolean;
@@ -210,7 +212,10 @@ export function buildHandClassBreakdown(
       isBlocked,
       blockedCards,
       weight,
+      posteriorWeight: isBlocked ? undefined : matched?.posteriorWeight,
       actions,
+      hiddenActionFrequency: matched?.hiddenActionFrequency ??
+        (row?.combos_data === undefined ? row?.hiddenActionFrequency : undefined),
       ev,
       equity,
       hasData,

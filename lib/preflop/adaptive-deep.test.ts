@@ -54,9 +54,9 @@ describe('opponent preflop range adjustment', () => {
   });
 
   it('uses the one-sided Wilson bound and caps the increase at 10 points', () => {
-    const moderate = adaptedDeepFlop(100, 'single', 1, observed(100, 'single', 1, 80, 100));
+    const moderate = adaptedDeepFlop(100, 'single', 1, observed(100, 'single', 1, 92, 100));
     expect(moderate.adjustment.status).toBe('wider');
-    expect(moderate.adjustment.evidenceLowerBound).toBeCloseTo(0.726696, 6);
+    expect(moderate.adjustment.evidenceLowerBound).toBeCloseTo(0.86353523, 8);
     expect(moderate.adjustment.appliedRate).toBeCloseTo(moderate.adjustment.evidenceLowerBound!, 12);
 
     const strong = adaptedDeepFlop(100, 'single', 1, observed(100, 'single', 1, 100, 100));

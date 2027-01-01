@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DecisionCheckClient } from './decision-client';
 import type { DecisionCheckInput, DecisionCheckUpdate } from './decision-client';
-import { decisionReplayLimits } from './decision-worker-core';
+import { decisionReplayLimits, prepareDecisionReplay, replayDecision } from './decision-worker-core';
 import type { DecisionReplayRequest } from './decision-worker-core';
+import { RiverSession } from './pkg/postflop_core.js';
 import { testGame, testOptions, testSnapshot, testView } from './test-support';
 
 function makePort() {
@@ -45,6 +46,15 @@ function setup() {
   return { client, input, start, send, events, ports, observations, maximumIterations };
 }
 
+function wideFlopInput(input: DecisionCheckInput): DecisionCheckInput {
+  const game = testGame([0, 5, 10]);
+  game.ranges[1] = Array.from({ length: 512 }, (_, comboKey) => ({ comboKey, weight: 1 }));
+  const options = { ...input.options, memoryBudgetBytes: 2 * 1024 ** 3 };
+  const snapshot = { ...testSnapshot(game, options), algorithm: 'exact-flop-turn-river-weighted-dcfr-selective-v1',
+    estimatedPeakBytes: 1_500_000_000 };
+  return { ...input, game, options, snapshot, retainedMemoryBytes: 1_400_000_000, baselineView: undefined, computeThreads: 10 };
+}
+
 describe('decision check transport', () => {
   it('pins progress and observations to the original request and releases the completed worker', () => {
     const f = setup();
@@ -84,5 +94,52 @@ describe('decision check transport', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('gives the explicitly approved wide flop replay five minutes and releases it on cancel or expiry', () => {
+    vi.useFakeTimers();
+    try {
+      const f = setup();
+      const input = { ...wideFlopInput(f.input), allowExtendedMemory: true as const };
+      f.start(input);
+      expect(f.ports[0].postMessage.mock.calls[0][0].input).toMatchObject({
+        allowExtendedMemory: true, options: { memoryBudgetBytes: 2 * 1024 ** 3 },
+      });
+      vi.advanceTimersByTime(30_000);
+      expect(f.events.at(-1)).toEqual({ kind: 'starting' });
+      f.client.cancel();
+      expect(f.ports[0].terminate).toHaveBeenCalledOnce();
+      f.start(input);
+      vi.advanceTimersByTime(300_000);
+      expect(f.events.at(-1)).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('5-minute') });
+      expect(f.ports[1].terminate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preflights the approved combined cap with the retained study and original quality target', () => {
+    const input = wideFlopInput(setup().input);
+    const planner = { postflop_solver_plan: vi.fn((request: string) => {
+      const { options } = JSON.parse(request);
+      const estimatedPeakBytes = input.snapshot.estimatedPeakBytes;
+      return JSON.stringify({ ok: true, result: {
+        schemaVersion: 1, gameKey: input.snapshot.gameKey, memoryBudgetBytes: options.memoryBudgetBytes,
+        estimatedPeakBytes, fits: estimatedPeakBytes <= options.memoryBudgetBytes, workerThreads: 10,
+        comboActionCellsUpperBound: 20_000_000, publicNodesUpperBound: 10_000, maximumPrivateRows: 512,
+      } });
+    }) };
+    expect(() => prepareDecisionReplay(input, planner)).toThrow('insufficient memory');
+    const approved = { ...input, allowExtendedMemory: true as const };
+    const result = prepareDecisionReplay(approved, planner);
+    expect(JSON.parse(result.encoded)).toEqual({ game: input.game, trainingSchedule: 'wide-flop-selective',
+      options: { memoryBudgetBytes: 2_600_000_000, targetPotFraction: input.options.targetPotFraction } });
+    const engine = { RiverSession, postflop_reset_allocation_peak: vi.fn(),
+      postflop_allocation_stats: () => JSON.stringify({ enabled: true, peakBytes: 2_600_000_001 }) };
+    expect(() => replayDecision(approved, result, engine, new WebAssembly.Memory({ initial: 1 }), vi.fn()))
+      .toThrow('reached its working memory limit');
+    expect(() => prepareDecisionReplay({ ...approved, retainedMemoryBytes: 2_500_000_001 }, planner))
+      .toThrow('insufficient memory');
+    expect(() => decisionReplayLimits({ ...setup().input, allowExtendedMemory: true })).toThrow('extended memory approval');
   });
 });

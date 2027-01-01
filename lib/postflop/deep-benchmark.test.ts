@@ -1,11 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { assessDecisionCheck, type DecisionCheckRequest } from './decision-check';
 import { decisionReplayLimits, type DecisionReplayInput, type DecisionReplayObservation } from './decision-worker-core';
-import { buildDeepSetup, type DeepSetupInput, type DeepSetupMetadata } from './deep-setup';
+import type { DeepSetupInput, DeepSetupMetadata } from './deep-setup';
+import * as wasm from './pkg/postflop_core.js';
 import { validatePinnedSnapshot, validateRuntime, validateSnapshot, validateView } from './protocol';
-import type { RiverOptions, RiverRuntime, RiverSnapshot } from './types';
+import type { CoreReply, PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot } from './types';
+
+// Frozen v1 request payloads preserve replay coverage after removal of the sampler.
+const archive: { setup: DeepSetupInput; metadata: DeepSetupMetadata; game: PostflopGameSpec }[] =
+  JSON.parse(gunzipSync(readFileSync('data/postflop/deep-inputs-v1.json.gz')).toString());
+function archivedInput(setup: DeepSetupInput) {
+  const archived = archive.find(row => JSON.stringify(row.setup) === JSON.stringify(setup));
+  if (!archived) throw new Error('Missing historical game');
+  return archived;
+}
 
 interface Replay {
   elapsedMs: number;
@@ -55,8 +65,9 @@ function verifyCheck(input: DecisionReplayInput, check: Replay) {
   return assessDecisionCheck({ comboKey, actor, path }, check.observations);
 }
 
-describe('deep HU production browser measurements', () => {
-  it('rebuilds every weighted game and checks qualified views, replay budgets and identity', () => {
+describe('archived v1 deep HU production browser measurements', () => {
+  beforeAll(() => wasm.initSync({ module: readFileSync('lib/postflop/pkg/postflop_core_bg.wasm') }));
+  it('checks each frozen game against its core identity, qualified views and replay budgets', () => {
     expect(report).toMatchObject({ schema: 'deep-hu-browser-v1', pending: false, crossOriginIsolated: true });
     expect(report.error).toBeUndefined();
     const trials = new Map<string, Set<number>>();
@@ -71,8 +82,12 @@ describe('deep HU production browser measurements', () => {
       expect(ids.has(row.trial)).toBe(false);
       ids.add(row.trial);
       trials.set(key, ids);
-      const { game, metadata } = buildDeepSetup(row.setup);
+      const { game, metadata } = archivedInput(row.setup);
       expect(row.metadata).toEqual(metadata);
+      if (row.trial === 1) {
+        const inspected = JSON.parse(wasm.postflop_request(JSON.stringify({ schemaVersion: 1, op: 'inspect', game }))) as CoreReply;
+        expect(inspected).toMatchObject({ ok: true, result: { gameKey: row.snapshot.gameKey } });
+      }
       validateRuntime(row.runtime);
       expect(row.runtime.computeThreads).toBeGreaterThan(1);
       const { runtime, request, options, snapshot } = row;
@@ -101,8 +116,8 @@ describe('deep HU production browser measurements', () => {
     expect(wide.metadata.adjustment).toMatchObject({ status: 'wider', evidence: { taken: 80, opportunities: 200 } });
     expect(wide.snapshot.gameKey).not.toBe(baseline.snapshot.gameKey);
     expect(wide.snapshot.gameKey).toBe(lag.snapshot.gameKey);
-    const before = buildDeepSetup(baseline.setup).game.ranges;
-    const after = buildDeepSetup(wide.setup).game.ranges;
+    const before = archivedInput(baseline.setup).game.ranges;
+    const after = archivedInput(wide.setup).game.ranges;
     expect(after[0]).not.toEqual(before[0]);
     expect(after[1]).toEqual(before[1]);
   });

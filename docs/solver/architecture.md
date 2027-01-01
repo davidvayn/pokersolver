@@ -12,11 +12,11 @@ buffered policy hashing and bounded shared-memory chance-branch execution. It
 changes neither the configured game nor the requested NashConv target. The
 original M6 evidence remains historical, not silently overwritten.
 
-Interactive studies now offer explicit speed/accuracy tolerances: Quick study
-starts at **2% of starting pot**, Balanced at 1%, and Standard retains 0.5%.
-The core/audit default and frozen benchmark stay at 0.5%; historical gates are
-not relaxed or relabeled. Every served result still passes its displayed target
-using full profile/best-response evaluation of its actual frozen f64 policy.
+Interactive studies start at **Standard, 0.5% of the starting pot**. Imports
+from the weighted charts allow Standard or stricter. Custom studies can also
+use Quick (2%) or Balanced (1%). Historical receipts keep their original
+tolerances. Every served result passes its displayed target using complete
+profile and best-response evaluations of the frozen policy in f64.
 The tolerance can change the training schedule, memory layout and stopping time.
 Ranges, cards, actions and rules stay fixed. Every selected layout must fit
 the explicit budget. No tolerance guarantees a ten-second solve.
@@ -190,7 +190,13 @@ not activate a general 100bb full-hand model.
 ## Live postflop hands
 
 [Deep heads-up setups](deep-heads-up.md) provide 100 and 200 BB weighted
-starting ranges for the postflop worker. A separate local worker can process
+starting ranges for the postflop worker. Both seats keep every positive-weight
+combination after board removal. The range editor groups complete classes
+only when every surviving weight agrees. River evaluation can reuse a score
+for equal ranks and identical flush possibilities, and it computes compact
+all-in outcomes once per strength group against opposing holdings. Private
+blockers, reach and strategy rows remain combo-specific.
+A separate local worker can process
 public action histories for one opponent. The general Solver and Live Practice
 can also replay a frozen policy to measure one decision across qualified
 checkpoints. The 20 BB native runtime and accepted studies retain their own

@@ -11,8 +11,12 @@ export interface ActionStrategy {
 export interface ComboStrategy {
   card0: number;
   card1: number;
+  /** Relative weight, scaled so the heaviest combo at this decision has weight 1. */
   weight: number;
+  /** Share of the actor's range at this decision. Null at zero reach. */
+  posteriorWeight?: number | null;
   actions: ActionStrategy[];
+  hiddenActionFrequency?: number;
   ev: number | null;
   equity: number | null;
 }
@@ -20,7 +24,9 @@ export interface ComboStrategy {
 export interface ClassRow {
   class: string;
   combos: number;
+  posteriorWeight?: number | null;
   actions: ActionStrategy[];
+  hiddenActionFrequency?: number;
   combos_data?: ComboStrategy[];
   ev?: number | null;
 }

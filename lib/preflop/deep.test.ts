@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
+import depth100 from '@/data/preflop/deep-100.json';
+import depth200 from '@/data/preflop/deep-200.json';
 import { comboKey, comboLabelToCombos, handClassLabel } from '@/lib/cards';
-import { DEEP_DECISIONS, deepFlop, deepPreflop } from './deep';
+import { DEEP_DECISIONS, deepFlop, deepPolicy, deepPreflop, deepPreflopModel } from './deep';
 import type { DeepAction, DeepDecision, DeepDepth, DeepLine } from './deep';
 
 const LABELS = Array.from({ length: 169 }, (_, i) => handClassLabel(Math.floor(i / 13), i % 13));
 const DEPTHS = [100, 200] as const;
+const ARTIFACTS = { 100: depth100, 200: depth200 };
+const ORDERED_DEALS = 1326 * 1225;
+
+function disjointDealCounts(): Uint8Array[] {
+  const hands = LABELS.flatMap((label, index) => comboLabelToCombos(label).map(cards => ({ cards, index })));
+  const counts = LABELS.map(() => new Uint8Array(LABELS.length));
+  for (const { cards: [a, b], index } of hands) {
+    for (const { cards: [c, d], index: other } of hands) {
+      if (a !== c && a !== d && b !== c && b !== d) counts[index][other]++;
+    }
+  }
+  return counts;
+}
 
 function frequency(depth: DeepDepth, decision: DeepDecision, action: DeepAction, label: string): number {
   const chart = deepPreflop(depth, decision);
@@ -13,6 +28,7 @@ function frequency(depth: DeepDepth, decision: DeepDecision, action: DeepAction,
 
 describe('deep heads-up preflop strategy', () => {
   it.each(DEPTHS)('covers all decisions and all 169 hand classes at %i BB', depth => {
+    const { exportMinimumPositiveProbability } = deepPreflopModel(depth);
     const sizes = [2.5, 10, 25, 60, depth, undefined];
     for (const [i, decision] of DEEP_DECISIONS.entries()) {
       const chart = deepPreflop(depth, decision);
@@ -23,12 +39,41 @@ describe('deep heads-up preflop strategy', () => {
       for (const label of LABELS) {
         const row = chart.frequencies[label];
         expect(row.every(value => Number.isFinite(value) && value >= 0 && value <= 1)).toBe(true);
+        expect(row.every(value => value === 0 || value >= exportMinimumPositiveProbability)).toBe(true);
         expect(row).toHaveLength(chart.actions.length);
         expect(row.reduce((total, value) => total + value, 0)).toBeCloseTo(1, 8);
         expect(chart.reach[label]).toBeGreaterThanOrEqual(0);
         expect(chart.reach[label]).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  it.each(DEPTHS)('uses the learned continuation and improves on the archived chart on the same %i BB holdout', depth => {
+    const { model } = ARTIFACTS[depth];
+    expect(deepPreflopModel(depth)).toMatchObject({
+      continuationId: 'street-bucket-mccfr-v2',
+      holdoutNashConvBbPerHand: model.holdoutNashConvBbPerHand,
+      exportMinimumPositiveProbability: 0.00001,
+    });
+    expect(model).toMatchObject({
+      rakeBb: 0,
+      boardsPerSample: 32768,
+      iterations: 2400,
+      pilotContinuationDealsPerLine: 750000,
+      continuationDealsPerLine: 3000000,
+      compatibleDealsPerClassPairPerSample: 2048,
+      publicBoardSamplesDisjointUpToSuitAndFlopPermutation: true,
+      baseline: { artifact: `data/preflop/archive/deep-${depth}-v1.json` },
+    });
+    expect(new Set([model.continuationTrainingSeed, model.trainingSeed, model.holdoutSeed]).size).toBe(3);
+    expect(model.inSampleNashConvBbPerHand).toBeGreaterThanOrEqual(0);
+    expect(model.inSampleNashConvBbPerHand).toBeLessThan(0.0001);
+    expect(model.holdoutNashConvBbPerHand).toBeGreaterThanOrEqual(0);
+    expect(model.holdoutNashConvBbPerHand).toBeLessThan(0.01);
+    expect(model.holdoutNashConvBbPerHand).toBeLessThan(model.baseline.holdoutNashConvBbPerHandUnderNewModel);
+    expect(model.exportMaximumRemovedProbabilityPerHandClass).toBeLessThan(
+      2 * model.exportMinimumPositiveProbability,
+    );
   });
 
   it('uses depth-specific strategy rows', () => {
@@ -71,26 +116,51 @@ describe('deep heads-up preflop strategy', () => {
     }
   });
 
-  it('conditions the chart aggregate on exact disjoint deals and the earlier actions', () => {
-    const chart = deepPreflop(200, 'vsFourBet');
-    const combos = LABELS.flatMap(label => comboLabelToCombos(label).map(cards => ({ cards, label })));
-    const opponent = combos.map(({ cards, label }) => ({
-      cards,
-      weight: frequency(200, 'open', 'raise', label) * frequency(200, 'vsThreeBet', 'raise', label),
-    }));
-    let mass = 0;
-    const actionMass = [0, 0, 0];
-    for (const { cards: [a, b], label } of combos) {
-      const bbWeight = frequency(200, 'vsOpen', 'raise', label);
-      for (const { cards: [c, d], weight } of opponent) {
-        if (a === c || a === d || b === c || b === d) continue;
-        const dealWeight = bbWeight * weight;
-        mass += dealWeight;
-        for (let i = 0; i < actionMass.length; i++) actionMass[i] += dealWeight * chart.frequencies[label][i];
+  it('recomputes every exported reach, class mass and action aggregate from exact disjoint deals', () => {
+    const counts = disjointDealCounts();
+    expect(counts.reduce((total, row) => total + row.reduce((sum, count) => sum + count, 0), 0)).toBe(ORDERED_DEALS);
+
+    for (const depth of DEPTHS) {
+      const { model, nodes } = ARTIFACTS[depth];
+      const reach = [LABELS.map(() => 1), LABELS.map(() => 1)];
+      for (const [n, decision] of DEEP_DECISIONS.entries()) {
+        const context = `${depth} BB ${decision}`;
+        const { chart, dealMass, actionLossBb } = deepPolicy(depth, decision);
+        const receipt = model.coverage[decision];
+        const exported = nodes[decision].frequencies;
+        const actor = n % 2;
+        const actingReach = reach[actor];
+        const otherReach = reach[1 - actor];
+        const rows = LABELS.map(label => exported[label as keyof typeof exported]);
+        const classMass = counts.map((row, i) =>
+          actingReach[i] * row.reduce((mass, count, j) => mass + count * otherReach[j], 0),
+        );
+        const mass = classMass.reduce((total, weight) => total + weight, 0);
+        expect(mass, context).toBeGreaterThan(0);
+        expect(receipt.reach, context).toBeCloseTo(mass / ORDERED_DEALS, 12);
+        expect(receipt.mixedClasses, context).toBe(rows.filter((row, i) =>
+          actingReach[i] >= 0.01 && row.filter(value => value >= 0.01).length >= 2,
+        ).length);
+
+        for (const [i, label] of LABELS.entries()) {
+          expect(chart.frequencies[label], context).toEqual(rows[i]);
+          expect(chart.reach[label], context).toBeCloseTo(actingReach[i], 12);
+          expect(dealMass[label], context).toBeCloseTo(classMass[i] / mass, 12);
+          const losses = actionLossBb?.[label];
+          expect(losses, context).toHaveLength(rows[i].length);
+          expect(losses!.every(loss => Number.isFinite(loss) && loss >= 0), context).toBe(true);
+          expect(Math.min(...losses!), context).toBe(0);
+        }
+        for (const [i, value] of chart.summary.entries()) {
+          const rate = rows.reduce((total, row, j) => total + row[i] * classMass[j], 0) / mass;
+          expect(value, context).toBeCloseTo(rate, 12);
+          expect(receipt.conditionalActionFrequencies[i], context).toBeCloseTo(rate, 12);
+        }
+
+        const raise = chart.actions.indexOf('raise');
+        if (raise >= 0) reach[actor] = actingReach.map((value, i) => value * rows[i][raise]);
       }
     }
-    expect(mass).toBeGreaterThan(0);
-    actionMass.forEach((value, i) => expect(chart.summary[i]).toBeCloseTo(value / mass, 8));
   });
 
   it('rejects unsupported depths, decisions and flop lines', () => {

@@ -8,6 +8,7 @@ import { Select } from '@/components/ui/Select';
 import {
   DEEP_DECISIONS,
   deepPreflop,
+  deepPreflopModel,
   type DeepAction,
   type DeepDecision,
   type DeepDepth,
@@ -81,6 +82,7 @@ export function DeepPreflopWorkspace() {
   const [depth, setDepth] = useState<DeepDepth>(100);
   const [decision, setDecision] = useState<DeepDecision>('open');
   const node = deepPreflop(depth, decision);
+  const model = deepPreflopModel(depth);
   const { label, practice } = DECISION_DETAILS[decision];
   const history = DEEP_DECISIONS.slice(0, DEEP_DECISIONS.indexOf(decision)).map(
     (earlier) => `${deepPreflop(depth, earlier).raiseToBb} bb ${DECISION_DETAILS[earlier].raiseLabel}`
@@ -137,7 +139,7 @@ export function DeepPreflopWorkspace() {
           />
         </div>
         <p className="text-sm leading-5 text-muted lg:pb-1" data-preflop-rules>
-          Approximate rake-free strategy with fixed raise sizes and a simplified river continuation.
+          Approximate rake-free strategy with fixed preflop raise sizes and a learned three-street continuation.
         </p>
       </section>
       <PreflopRange
@@ -162,12 +164,13 @@ export function DeepPreflopWorkspace() {
             <ChevronDown className="h-4 w-4" aria-hidden="true" />
           </summary>
           <div>
-            <p>Heads-up preflop model · hu-deep-preflop-v1</p>
             <ul>
-              <li>Each stack depth was trained separately using regret minimization and one raise size per decision.</li>
-              <li>Training checks through the flop and turn, then uses a fixed one-round river betting policy.</li>
+              <li>The button can open to 2.5 bb or fold. Further raises go to 10 bb, 25 bb, 60 bb and all-in. Each stack depth is trained separately.</li>
+              <li>Each pot type has a learned flop, turn and river strategy. It groups hands by blocker-aware strength, plus draws on the flop and turn. Each street has one geometric bet and one raise size, capped by the stack.</li>
+              <li>Continuation training mixes 25% of the archived charts’ ranges with 75% from the first retraining pass. Only the offline trainer uses 5% uniform exploration. Solver and Practice use every unblocked combo with positive chart weight. Final preflop training keeps those postflop strategies fixed. All-in calls go to showdown.</li>
+              <li>Holdout NashConv sums both seats’ best preflop response gains in this model. At {depth} bb it is {model.holdoutNashConvBbPerHand.toFixed(6)} bb per hand.</li>
               <li>Overall percentages are weighted by the hands that reach this decision, including card removal.</li>
-              <li>The published policy rounds action frequencies below 0.001% to zero. Uncolored hands have zero weight after this seat’s earlier actions.</li>
+              <li>The published policy rounds action frequencies below {100 * model.exportMinimumPositiveProbability}% to zero. Cell fill shows how often this seat reaches the decision with that hand. Colors split the fill by action.</li>
             </ul>
           </div>
         </details>

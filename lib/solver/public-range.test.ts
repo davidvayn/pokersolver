@@ -15,6 +15,8 @@ describe('shared public range strategy', () => {
   it('aligns actual action identities, weights class mixes and preserves individual action EVs', () => {
     const node = publicRangeNode(fixture(), state, legal);
     expect(node.rows[0].class).toBe('AKs');
+    expect(node.rows[0].posteriorWeight).toBe(1);
+    expect(node.rows[0].combos_data!.map((combo) => combo.posteriorWeight)).toEqual([.25, .75]);
     expect(node.rows[0].actions[0].freq).toBeCloseTo(.5);
     expect(node.rows[0].actions[1].freq).toBeCloseTo(.5);
     expect(node.rows[0].combos_data![0].actions.map((a) => a.ev)).toEqual([-1, 2]);

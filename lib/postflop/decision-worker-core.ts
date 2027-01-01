@@ -2,6 +2,7 @@ import { decodeSolverPlan } from './backend';
 import type { ComputeLanes } from './backend';
 import { DECISION_MIN_CHECKPOINTS, validateDecisionCheckRequest } from './decision-check';
 import type { DecisionCheckRequest } from './decision-check';
+import { cardsForCombo } from './live-ranges';
 import { requireData, validateCheckpoint, validatePinnedSnapshot, validateSnapshot, validateView } from './protocol';
 import type { PostflopGameSpec, RiverOptions, RiverRuntime, RiverSnapshot, RiverView, TrainingSchedule } from './types';
 
@@ -11,6 +12,7 @@ export interface DecisionReplayInput extends DecisionCheckRequest {
   options: RiverOptions;
   retainedMemoryBytes: number;
   computeThreads?: RiverRuntime['computeThreads'];
+  allowExtendedMemory?: true;
 }
 
 export interface DecisionReplayObservation {
@@ -34,6 +36,7 @@ export type DecisionReplayResponse = ReplayIdentity & (
 const MAX_ITERATIONS = 4096;
 const LATER_CHECKS = 4;
 const MIN_MEMORY_BYTES = 16 * 1024 * 1024;
+const MAX_COMBINED_MEMORY_BYTES = 4_000_000_000;
 const FLOP_ALGORITHM = 'exact-flop-turn-river';
 const SCHEDULES: ReadonlyMap<string, TrainingSchedule> = new Map([
   ['exact-river-dcfr-1.5-0-2-f64-v1', 'classic'],
@@ -56,17 +59,25 @@ const SCHEDULES: ReadonlyMap<string, TrainingSchedule> = new Map([
 type SolveEngine = Pick<typeof import('./pkg/postflop_core.js'), 'RiverSession' | 'postflop_allocation_stats' | 'postflop_reset_allocation_peak'>;
 type PlanEngine = Pick<typeof import('./pkg/postflop_core.js'), 'postflop_solver_plan'>;
 
+export function usesExtendedDecisionReplay({ board, ranges }: PostflopGameSpec): boolean {
+  return board.length === 3 && ranges.some(range => range.filter(({ comboKey, weight }) =>
+    weight > 0 && cardsForCombo(comboKey).every(card => !board.includes(card))).length > 256);
+}
+
 export function decisionReplayLimits(input: DecisionReplayInput) {
-  const { game, snapshot, options, retainedMemoryBytes, computeThreads } = input;
+  const { game, snapshot, options, retainedMemoryBytes, computeThreads, allowExtendedMemory } = input;
   validateDecisionCheckRequest(input);
   requireData(Number.isSafeInteger(options.memoryBudgetBytes) && options.memoryBudgetBytes >= MIN_MEMORY_BYTES &&
-    options.memoryBudgetBytes <= 4_000_000_000 && Number.isSafeInteger(retainedMemoryBytes) && retainedMemoryBytes >= 0,
+    options.memoryBudgetBytes <= MAX_COMBINED_MEMORY_BYTES && Number.isSafeInteger(retainedMemoryBytes) && retainedMemoryBytes >= 0,
     'decision check memory budget');
   validateSnapshot(snapshot, game, options, true);
   requireData(computeThreads === undefined || [1, 4, 8, 10].includes(computeThreads), 'decision check compute lanes');
   const schedule = SCHEDULES.get(snapshot.algorithm);
   if (!schedule || snapshot.warmStart) throw new Error('This frozen training schedule cannot be replayed here.');
-  const memoryBudgetBytes = options.memoryBudgetBytes - retainedMemoryBytes;
+  const extended = usesExtendedDecisionReplay(game);
+  requireData(allowExtendedMemory === undefined || allowExtendedMemory === true && extended, 'decision check extended memory approval');
+  const combinedBudgetBytes = allowExtendedMemory ? MAX_COMBINED_MEMORY_BYTES : options.memoryBudgetBytes;
+  const memoryBudgetBytes = combinedBudgetBytes - retainedMemoryBytes;
   if (memoryBudgetBytes < MIN_MEMORY_BYTES) throw new Error('The frozen study leaves insufficient memory for a replay.');
 
   const interval = Math.max(4, Math.min(32, Math.ceil(snapshot.iterations / 4)));
@@ -75,7 +86,7 @@ export function decisionReplayLimits(input: DecisionReplayInput) {
     throw new Error('The frozen study exceeds the decision check’s replay update limit.');
   }
   const lanes: ComputeLanes = computeThreads === undefined || computeThreads === 1 ? 0 : computeThreads;
-  return { schedule, options: { ...options, memoryBudgetBytes }, lanes, interval, maximumIterations };
+  return { schedule, options: { ...options, memoryBudgetBytes }, lanes, interval, maximumIterations, extended };
 }
 
 export function prepareDecisionReplay(input: DecisionReplayInput, planner: PlanEngine) {

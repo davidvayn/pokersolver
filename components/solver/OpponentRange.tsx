@@ -124,7 +124,7 @@ export function OpponentRange({ form, change, control, field, inline, ...context
   }
   return (
     <div className={inline ? 'contents' : 'grid min-w-0 gap-1.5 text-xs text-muted'}>
-      <label className={field}>
+      <label className={inline ? `${field} col-span-2 lg:col-span-1` : field}>
         Opponent range
         <select
           className={control}

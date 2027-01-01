@@ -4,9 +4,9 @@ import { useCallback, useRef, useState } from 'react';
 import { handClassLabel } from '@/lib/cards';
 
 export interface StrategySegment {
-  /** CSS color, e.g. 'rgb(var(--raise))' */
+  /** CSS background, e.g. 'rgb(var(--raise))' */
   color: string;
-  /** fraction 0..1 of the cell height this action occupies */
+  /** Fraction of the cell width (square layout) or height this segment occupies. */
   fraction: number;
   label?: string;
 }
@@ -18,6 +18,8 @@ export interface HandMatrixProps {
   onWeightsChange?: (next: Record<string, number>) => void;
   /** display mode: stacked strategy segments per hand-class label */
   strategy?: Record<string, StrategySegment[]>;
+  /** Use high-contrast labels over both partial fills and empty background. */
+  weightedStrategy?: boolean;
   /** optional per-cell numeric annotation shown small (e.g. EV or frequency) */
   annotation?: (label: string) => string | undefined;
   /** optional accessible/hover detail that is not rendered inside the cell */
@@ -38,6 +40,7 @@ export function HandMatrix({
   weights = {},
   onWeightsChange,
   strategy = {},
+  weightedStrategy = false,
   annotation,
   cellDescription,
   onCellClick,
@@ -132,10 +135,12 @@ export function HandMatrix({
                 ) : segs && segs.length ? (
                   <span
                     className={`pointer-events-none absolute inset-0 flex ${squareCells ? '' : 'flex-col-reverse'}`}
+                    aria-hidden="true"
                   >
                     {segs.map((s, i) => (
                       <span
                         key={i}
+                        className="shrink-0"
                         style={{
                           [squareCells ? 'width' : 'height']:
                             `${s.fraction * 100}%`,
@@ -149,24 +154,26 @@ export function HandMatrix({
                 <span
                   className={
                     'pointer-events-none relative z-10 ' +
-                    (mode === 'display' && segs?.length
-                      ? squareCells
-                        ? 'font-semibold text-black/90'
-                        : 'bg-black/70 px-0.5 py-px text-white'
-                      : w > 0.4
-                        ? 'text-white/95'
-                        : 'text-fg/80')
+                    (mode === 'display' && weightedStrategy && segs?.length
+                      ? 'font-semibold text-fg [-webkit-text-stroke:2px_rgb(var(--surface-2))] [paint-order:stroke_fill]'
+                      : mode === 'display' && segs?.length
+                        ? squareCells
+                          ? 'font-semibold text-black/90'
+                          : 'bg-black/70 px-0.5 py-px text-white'
+                        : w > 0.4
+                          ? 'text-white/95'
+                          : 'text-fg/80')
                   }
                   style={
                     squareCells
-                      ? { fontSize: 'clamp(11px, 3cqw, 18px)' }
+                      ? { fontSize: weightedStrategy ? 'clamp(9px, 3.2cqw, 18px)' : 'clamp(11px, 3cqw, 18px)' }
                       : undefined
                   }
                 >
                   {label}
                 </span>
                 {annotationText && (
-                  <span className="pointer-events-none absolute bottom-[1px] right-[2px] z-10 text-[7px] text-white/80 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
+                  <span className={`pointer-events-none absolute bottom-[1px] right-[2px] z-10 text-[7px] ${weightedStrategy ? 'rounded-sm bg-surface-2/85 px-0.5 text-fg' : 'text-white/80 drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]'}`}>
                     {annotationText}
                   </span>
                 )}

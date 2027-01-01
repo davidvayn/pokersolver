@@ -24,8 +24,10 @@ describe('PreflopRange', () => {
       })
     );
 
-    expect(html).toContain('aria-label="AA - Fold 100%"');
-    expect(html).toContain('aria-label="AKs - Fold 25%, Raise to 25 bb 75%"');
+    expect(html).toContain('aria-label="AA - Fold 100%, range weight 100%"');
+    expect(html).toContain('aria-label="AKs - Fold 25%, Raise to 25 bb 75%, range weight 30%"');
+    expect(html).toContain('width:7.5%');
+    expect(html).toContain(`width:${0.3 * 0.75 * 100}%`);
     expect(html).toContain(
       'aria-label="72o - This hand is outside the range after earlier actions."'
     );

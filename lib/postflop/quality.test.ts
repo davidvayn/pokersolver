@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import { DEEP_QUALITY_PRESETS, DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import { benchmarkGame } from './fixtures';
 import { PostflopStudy } from './session';
 import type { PostflopGameSpec } from './types';
@@ -191,12 +191,13 @@ describe('interactive solve quality', () => {
     expect(next(0.020785)).toBe(216);
     expect(next(1)).toBe(224);
   });
-  it('starts a new study at an explicitly selectable quick tolerance', () => {
+  it('defaults to Standard and reserves looser targets for custom studies', () => {
     const transport = {start() {}, live() {}, endLive() {}, view() {}, audit() {}, activatePolicy() {}, cancelAudit() { return false; }, cancel() {}, dispose() {}};
     const study = new PostflopStudy(transport);
     expect(study.getSnapshot().options.targetPotFraction).toBe(DEFAULT_STUDY_TARGET);
-    expect(DEFAULT_STUDY_TARGET).toBe(0.02);
-    expect(STUDY_QUALITY_PRESETS.some(p => Number(p.value) === 0.005)).toBe(true);
+    expect(DEFAULT_STUDY_TARGET).toBe(0.005);
+    expect(DEEP_QUALITY_PRESETS.map(p => Number(p.value))).toEqual([0.005, 0.001, 0.0001]);
+    expect(STUDY_QUALITY_PRESETS.some(p => Number(p.value) === 0.02)).toBe(true);
     study.edit({}, 'turn', {targetPotFraction: 0.001});
     study.setStreet('flop');
     expect(study.getSnapshot().options.targetPotFraction).toBe(0.001);

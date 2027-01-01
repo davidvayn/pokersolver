@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { cardToStr } from '@/lib/cards';
 import { DECISION_EV_TOLERANCE_BB, DECISION_FREQUENCY_TOLERANCE, type DecisionCheck as CheckResult, type DecisionCheckReason } from '@/lib/postflop/decision-check';
 import { DecisionCheckClient, type DecisionCheckInput, type DecisionCheckUpdate } from '@/lib/postflop/decision-client';
+import { usesExtendedDecisionReplay } from '@/lib/postflop/decision-worker-core';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import { actionLabel } from '@/lib/postflop/study';
 import type { CoreAction, RiverView } from '@/lib/postflop/types';
@@ -142,6 +143,8 @@ function DecisionCheckPanel({ source, path, actor, comboKey, actions, chosenActi
   const [event, setEvent] = useState<DecisionCheckUpdate | null>(null);
   const client = useRef<DecisionCheckClient | null>(null);
   const active = useRef<symbol | null>(null);
+  const extended = usesExtendedDecisionReplay(source.game);
+  const needsApproval = extended && source.retainedMemoryBytes + source.snapshot.estimatedPeakBytes > source.options.memoryBudgetBytes;
   useEffect(() => () => {
     active.current = null;
     client.current?.cancel();
@@ -154,7 +157,7 @@ function DecisionCheckPanel({ source, path, actor, comboKey, actions, chosenActi
     active.current = request;
     setEvent({ kind: 'starting' });
     try {
-      client.current.start({ ...source, path, actor, comboKey, baselineView }, update => {
+      client.current.start({ ...source, path, actor, comboKey, baselineView, allowExtendedMemory: needsApproval ? true : undefined }, update => {
         if (active.current !== request) return;
         if (update.kind !== 'starting' && update.kind !== 'progress') active.current = null;
         setEvent(update);
@@ -182,9 +185,13 @@ function DecisionCheckPanel({ source, path, actor, comboKey, actions, chosenActi
 
   return <section data-decision-check aria-labelledby={titleId} className="mt-3 space-y-2 border-t border-border pt-3 text-xs">
     <h3 id={titleId} className="text-sm font-semibold">Decision check · {cardsForCombo(comboKey).map(cardToStr).join(' ')}</h3>
-    <p id={descriptionId} className="text-muted">Compare this combo’s action EVs and frequencies with additional solver updates. The check runs on your device within the study’s memory budget.</p>
+    <p id={descriptionId} className="text-muted">Compare this combo’s action EVs and frequencies with additional solver updates.
+      {!needsApproval && ' The check runs on your device within the study’s memory budget.'}
+      {extended && ' This check can take up to five minutes.'}
+      {needsApproval && ' Approve up to 4 GB of combined working memory on your device for the replay and the frozen study.'}
+    </p>
     <button type="button" className={button} onClick={pending ? cancel : start} aria-describedby={descriptionId}>
-      {pending ? 'Cancel decision check' : event ? 'Rerun decision check' : 'Check decision convergence'}
+      {pending ? 'Cancel decision check' : needsApproval ? 'Allow 4 GB and check convergence' : event ? 'Rerun decision check' : 'Check decision convergence'}
     </button>
     <p role="status" aria-atomic="true" className={status ? 'break-words font-medium' : 'sr-only'}>{status}</p>
     {event?.kind === 'complete' && <DecisionCheckResults result={event.result} labels={labels} chosenActionId={chosenActionId} />}

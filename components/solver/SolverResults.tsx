@@ -2,15 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  HandMatrix,
-  StrategySegment,
-} from '@/components/hand-matrix/HandMatrix';
+import { HandMatrix, type StrategySegment } from '@/components/hand-matrix/HandMatrix';
 import { ComboInspector } from '@/components/solver/ComboInspector';
 import { SolverComboDecisionCheck, type DecisionCheckSource } from '@/components/solver/DecisionCheck';
-import { handClassLabel, type Card } from '@/lib/cards';
+import { comboLabelToCombos, handClassLabel, type Card } from '@/lib/cards';
 import type { RiverView } from '@/lib/postflop/types';
-import { compactStrategy } from '@/lib/solver/strategy-display';
+import { compactStrategy, formatRangePercent } from '@/lib/solver/strategy-display';
 import type {
   ActionStrategy,
   ClassRow,
@@ -20,6 +17,11 @@ import type {
 // Deterministic colors per action label, anchored to poker conventions.
 const BET_RAMP = ['#f59e0b', '#f97316', '#dc2626'];
 const RAISE_RAMP = ['#a855f7', '#7c3aed'];
+const EMPTY_BOARD: Card[] = [];
+const MATRIX_CLASSES = Array.from({ length: 169 }, (_, index) => {
+  const label = handClassLabel(Math.floor(index / 13), index % 13);
+  return { label, combos: comboLabelToCombos(label) };
+});
 
 export function colorForActions(labels: string[]): Record<string, string> {
   const map: Record<string, string> = {};
@@ -41,18 +43,26 @@ export function colorForActions(labels: string[]): Record<string, string> {
 
 function toStrategy(
   node: NodeStrategy,
-  colors: Record<string, string>
+  colors: Record<string, string>,
+  classWeights: Map<string, number>
 ): Record<string, StrategySegment[]> {
   const out: Record<string, StrategySegment[]> = {};
   for (const row of node.rows) {
-    const segs: StrategySegment[] = [];
-    for (const a of row.actions) {
-      if (a.freq > 0.005)
-        segs.push({
-          color: colors[a.action],
-          fraction: a.freq,
-          label: a.action,
-        });
+    const weight = classWeights.get(row.class) ?? 1;
+    if (weight === 0) continue;
+    const segs = row.actions
+      .filter((action) => action.freq > 0)
+      .map((action) => ({
+        color: colors[action.action],
+        fraction: weight * action.freq,
+        label: action.action,
+      }));
+    if (row.hiddenActionFrequency) {
+      segs.push({
+        color: 'var(--solver-hidden-size-fill)',
+        fraction: weight * row.hiddenActionFrequency,
+        label: 'Other sizes',
+      });
     }
     if (segs.length) out[row.class] = segs;
   }
@@ -73,12 +83,14 @@ function formatProbability(fraction: number): string {
     : `${rounded.toFixed(1)}%`;
 }
 
-function handDescription(row: ClassRow): string {
-  const actions = row.actions
-    .map((action) => `${action.action} ${formatProbability(action.freq)}`)
-    .join(', ');
+function handDescription(row: ClassRow, weight?: number): string {
+  const details = row.actions.map((action) => `${action.action} ${formatProbability(action.freq)}`);
+  if (row.hiddenActionFrequency) details.push(`Other sizes ${formatProbability(row.hiddenActionFrequency)}`);
   const ev = row.ev === undefined ? row.actions[0]?.ev : row.ev;
-  return `${actions}${ev == null ? '' : `, hand-class EV ${ev.toFixed(2)}bb`}`;
+  if (ev != null) details.push(`hand-class EV ${ev.toFixed(2)}bb`);
+  if (weight !== undefined) details.push(`range weight ${formatRangePercent(weight)}`);
+  if (row.posteriorWeight != null) details.push(`${formatRangePercent(row.posteriorWeight)} of range`);
+  return details.join(', ');
 }
 
 function HandMixReadout({
@@ -141,7 +153,7 @@ function HandMixReadout({
 
 export function StrategyView({
   node: sourceNode,
-  board,
+  board = EMPTY_BOARD,
   framed = true,
   compact = false,
   matrixClassName = '',
@@ -185,30 +197,54 @@ export function StrategyView({
   const [showMetrics, setShowMetrics] = useState(false);
   const [comboSelection, setComboSelection] = useState<{ view: RiverView; hand: string; key: number } | null>(null);
   const colors = useMemo(() => colorForActions(node.actions), [node.actions]);
-  const strategy = useMemo(() => toStrategy(node, colors), [node, colors]);
   const rowsByClass = useMemo(
     () => new Map(node.rows.map((row) => [row.class, row])),
     [node.rows]
   );
-  const firstHand = useMemo(() => {
-    for (let row = 0; row < 13; row++) {
-      for (let column = 0; column < 13; column++) {
-        const label = handClassLabel(row, column);
-        if (rowsByClass.has(label)) return label;
+  const boardSet = useMemo(() => new Set(board), [board]);
+  const availableCombos = useMemo(() => new Map(MATRIX_CLASSES.map(({ label, combos }) => [
+    label, combos.filter(([a, b]) => !boardSet.has(a) && !boardSet.has(b)).length,
+  ])), [boardSet]);
+  const classWeights = useMemo(() => {
+    const weights = new Map<string, number>();
+    for (const row of node.rows) {
+      if (!row.combos_data) continue;
+      const available = availableCombos.get(row.class);
+      const mass = row.combos_data.reduce(
+        (sum, combo) => boardSet.has(combo.card0) || boardSet.has(combo.card1)
+          ? sum
+          : sum + combo.weight,
+        0
+      );
+      weights.set(row.class, available ? mass / available : 0);
+    }
+    return weights;
+  }, [node.rows, boardSet, availableCombos]);
+  const strategy = useMemo(() => toStrategy(node, colors, classWeights), [node, colors, classWeights]);
+  const defaultHand = useMemo(() => {
+    let bestHand: string | undefined;
+    let bestMass = -1;
+    for (const { label } of MATRIX_CLASSES) {
+      const row = rowsByClass.get(label);
+      if (!row) continue;
+      const mass = row.posteriorWeight ?? row.combos;
+      if (mass > bestMass) {
+        bestHand = label;
+        bestMass = mass;
       }
     }
-    return undefined;
+    return bestHand;
   }, [rowsByClass]);
   const activeHand = pending
     ? undefined
-    : (selectedHand ?? previewHand ?? (completed ? undefined : firstHand));
+    : (selectedHand ?? previewHand ?? (completed ? undefined : defaultHand));
   const rememberedHand = lastInspectedHand.current;
   const inspectedHand =
     activeHand ??
     (!pending && completed
       ? rememberedHand && rowsByClass.has(rememberedHand)
         ? rememberedHand
-        : firstHand
+        : defaultHand
       : undefined);
   const selectedRow = activeHand ? rowsByClass.get(activeHand) : undefined;
   const inspectedRow = inspectedHand ? rowsByClass.get(inspectedHand) : undefined;
@@ -371,6 +407,7 @@ export function StrategyView({
             <HandMatrix
               mode="display"
               strategy={pending ? {} : strategy}
+              weightedStrategy={!pending && classWeights.size > 0}
               annotation={!pending && metricsActive ? annotation : undefined}
               selectedLabel={activeHand}
               selectionOutline={!compactActions}
@@ -380,7 +417,10 @@ export function StrategyView({
                   ? undefined
                   : (label) => {
                       const row = rowsByClass.get(label);
-                      return row ? handDescription(row) : 'Not in solved range';
+                      if (row) return handDescription(row, classWeights.get(label));
+                      return availableCombos.get(label)
+                        ? 'Not in solved range'
+                        : 'Blocked by board';
                     }
               }
               onCellPreview={
@@ -427,7 +467,7 @@ export function StrategyView({
                 {hiddenSizes && !pending && (
                   <p
                     className="inline-flex items-center gap-1.5 text-xs text-muted"
-                    title="Original policy frequencies. Hatched space represents the smaller trained sizes hidden from this four-action view."
+                    title="Hatching marks the part of the range assigned to hidden sizes."
                   >
                     <span
                       className="solver-hidden-size-swatch h-3 w-3 shrink-0"
@@ -445,6 +485,7 @@ export function StrategyView({
             key={inspectedHand}
             label={inspectedHand}
             row={inspectedRow}
+            rangeWeight={classWeights.get(inspectedHand)}
             board={board}
             colors={colors}
             showMetrics={metricsActive}

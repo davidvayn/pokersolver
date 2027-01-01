@@ -8,7 +8,7 @@ import { opponentForm, opponentInput, type OpponentForm } from './OpponentRange'
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
 
 const context = { depth: 200, line: 'threeBet', seat: 0 } as const;
-const spot = { depth: 200, line: 'threeBet', support: 32, seed: 1, board: 'Ac Jd 7h' } as const;
+const spot = { depth: 200, line: 'threeBet', board: 'Ac Jd 7h' } as const;
 const evidence = { depth: 200, decision: 'vsOpen', action: 'raise', taken: 80, opportunities: 200 } as const;
 
 describe('opponent controls in the shared deep flop setup', () => {

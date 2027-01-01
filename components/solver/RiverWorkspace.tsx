@@ -15,7 +15,7 @@ import { Select } from '@/components/ui/Select';
 import { BETTING_MENUS, prepareBettingMenu, RIVER_MENU_REASON, type BettingMenu } from '@/lib/postflop/menus';
 import { previewGame } from '@/lib/postflop/preview';
 import { PostflopStudy, studyBusy, studySolvePending } from '@/lib/postflop/session';
-import { STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
+import { DEEP_QUALITY_PRESETS, STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
 import { actionLabel, configuredStudyGame, fastFlopExample, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
 import type { CoreSize, PostflopGameSpec, RiverOptions } from '@/lib/postflop/types';
 
@@ -270,10 +270,10 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
         </div>
         <div id="study-limits" hidden={panel !== 'limits'} className="space-y-2 border-y border-border py-2">
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select label="Solve quality · NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={STUDY_QUALITY_PRESETS} />
+            <Select label="Solve quality · NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={state.deep ? DEEP_QUALITY_PRESETS : STUDY_QUALITY_PRESETS} />
             <Select label="Explicit working-memory budget" value={String(state.options.memoryBudgetBytes)} onChange={value => study.edit({}, street, { memoryBudgetBytes: Number(value) })} options={[{ value: '268435456', label: '256 MiB' }, { value: '536870912', label: '512 MiB (default)' }, { value: '1073741824', label: '1 GiB' }, { value: '2147483648', label: '2 GiB · above the 2GB soft goal' }]} />
           </div>
-          <p className="text-xs text-muted">Quick stops at 2% NashConv and Standard at 0.5%. The selected target applies to the effective game below. All legal future cards are included.</p>
+          <p className="text-xs text-muted">The target applies to both ranges and all legal future cards in the configured betting tree.</p>
         </div>
         <div id="study-details" hidden={panel !== 'details'} className="space-y-2 border-y border-border py-2">
           <p className="text-xs text-muted">Exact cards · complete configured game through river · rake-free · browser-local</p>

@@ -23,6 +23,7 @@
   --check: 96 165 250;
   --allin: 147 51 234;
   --allin-fg: 255 255 255;
+  --solver-hidden-size-fill: repeating-linear-gradient(135deg, transparent 0 3px, rgb(var(--fg) / 0.16) 3px 4px), rgb(var(--fold));
 }
 
 /* Dense postflop workspace selected from the solver UI exploration. */
@@ -214,11 +215,8 @@ main:has([data-solver-workspace]) {
   max-width: 620px;
 }
 
-.solver-study-workspace [data-solver-matrix-frame] button:has(> span.absolute.flex),
-.solver-study-workspace [data-solver-combo-row]:not(.opacity-60),
 .solver-hidden-size-swatch {
-  background-color: rgb(var(--fold));
-  background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(var(--fg) / 0.16) 3px 4px);
+  background: var(--solver-hidden-size-fill);
 }
 
 .solver-study-workspace [data-solver-combo-row] .sm\:text-sm {

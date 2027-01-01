@@ -35,8 +35,19 @@ interface PolicyNode {
   readonly actionLossBb: Frequencies | undefined;
 }
 
+interface DeepPreflopModel {
+  readonly continuationId: 'street-bucket-mccfr-v2';
+  readonly holdoutNashConvBbPerHand: number;
+  readonly exportMinimumPositiveProbability: number;
+}
+
+interface DeepPreflopPolicy {
+  readonly model: DeepPreflopModel;
+  readonly nodes: ReadonlyMap<DeepDecision, PolicyNode>;
+}
+
 const ARTIFACTS: Record<DeepDepth, unknown> = { 100: depth100, 200: depth200 };
-const POLICIES = new Map<DeepDepth, ReadonlyMap<DeepDecision, PolicyNode>>();
+const POLICIES = new Map<DeepDepth, DeepPreflopPolicy>();
 
 const RAISE = Object.freeze(['fold', 'call', 'raise'] as const);
 const MODEL = {
@@ -126,7 +137,7 @@ function checkedLosses(value: unknown, actionCount: number, location: string): F
   return Object.freeze(losses);
 }
 
-function policy(depth: DeepDepth): ReadonlyMap<DeepDecision, PolicyNode> {
+function policy(depth: DeepDepth): DeepPreflopPolicy {
   if (depth !== 100 && depth !== 200) throw new Error(`Unsupported deep preflop depth ${depth}`);
   const cached = POLICIES.get(depth);
   if (cached) return cached;
@@ -136,6 +147,15 @@ function policy(depth: DeepDepth): ReadonlyMap<DeepDecision, PolicyNode> {
       !isRecord(artifact.nodes) || Object.keys(artifact.nodes).length !== DEEP_DECISIONS.length) {
     throw new Error(`Invalid ${depth} BB preflop strategy`);
   }
+  if (!isRecord(artifact.model) || artifact.model.continuationId !== 'street-bucket-mccfr-v2') {
+    throw new Error(`Unsupported ${depth} BB preflop continuation model`);
+  }
+  const { continuationId, holdoutNashConvBbPerHand, exportMinimumPositiveProbability } = artifact.model;
+  if (typeof holdoutNashConvBbPerHand !== 'number' || !Number.isFinite(holdoutNashConvBbPerHand) ||
+      holdoutNashConvBbPerHand < 0 || !isProbability(exportMinimumPositiveProbability)) {
+    throw new Error(`Invalid ${depth} BB preflop validation metrics`);
+  }
+  const model = Object.freeze({ continuationId, holdoutNashConvBbPerHand, exportMinimumPositiveProbability });
 
   const nodes = new Map<DeepDecision, PolicyNode>();
   const reaches: [ClassWeights, ClassWeights] = [FULL_REACH, FULL_REACH];
@@ -158,6 +178,7 @@ function policy(depth: DeepDepth): ReadonlyMap<DeepDecision, PolicyNode> {
     for (const { label } of CLASSES) {
       const row = rawFrequencies[label];
       if (!Array.isArray(row) || row.length !== actions.length || !row.every(isProbability) ||
+          row.some(value => value > 0 && value < model.exportMinimumPositiveProbability) ||
           Math.abs(row.reduce((sum, value) => sum + value, 0) - 1) > 1e-8) {
         throw new Error(`Invalid ${location} probabilities for ${label}`);
       }
@@ -179,8 +200,13 @@ function policy(depth: DeepDepth): ReadonlyMap<DeepDecision, PolicyNode> {
     }
   }
 
-  POLICIES.set(depth, nodes);
-  return nodes;
+  const parsed = { model, nodes };
+  POLICIES.set(depth, parsed);
+  return parsed;
+}
+
+export function deepPreflopModel(depth: DeepDepth): DeepPreflopModel {
+  return policy(depth).model;
 }
 
 export function deepPreflop(depth: DeepDepth, decision: DeepDecision): DeepPreflopDecision {
@@ -188,7 +214,7 @@ export function deepPreflop(depth: DeepDepth, decision: DeepDecision): DeepPrefl
 }
 
 function policyNode(depth: DeepDepth, decision: DeepDecision): PolicyNode {
-  const node = policy(depth).get(decision);
+  const node = policy(depth).nodes.get(decision);
   if (!node) throw new Error(`Unsupported deep preflop decision ${decision}`);
   return node;
 }
@@ -205,7 +231,7 @@ export function deepFlop(depth: DeepDepth, line: DeepLine): { ranges: [Range, Ra
   if (typeof line !== 'string' || !Object.hasOwn(LINE_CALLS, line)) {
     throw new Error(`Unsupported deep preflop line ${line}`);
   }
-  const { chart, opponentReach, facingBb } = policy(depth).get(LINE_CALLS[line])!;
+  const { chart, opponentReach, facingBb } = policy(depth).nodes.get(LINE_CALLS[line])!;
   const call = chart.actions.indexOf('call');
   if (!(chart.summary[call] > 0)) throw new Error(`No compatible hands reach the ${depth} BB ${line} flop`);
 

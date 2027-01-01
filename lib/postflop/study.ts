@@ -182,23 +182,23 @@ export function actionLabel(action: CoreAction, units = 1000, state?: Pick<CoreS
 export function riverStrategy(view: RiverView): NodeStrategy {
   const labels = view.actions.map(a => actionLabel(a, 1000, view.state));
   const groups = new Map<string, ComboStrategy[]>();
-  // The shared inspector expects relative range weights, not a probability over
-  // the entire range (a full-support combo is ordinarily less than 0.1%).
   const scale = Math.max(0, ...view.rows.map(r => r.posteriorWeight));
   for (const row of view.rows) {
     const hi = Math.floor((1 + Math.sqrt(1 + 8 * row.comboKey)) / 2), lo = row.comboKey - hi * (hi - 1) / 2;
     if (comboKey(hi, lo) !== row.comboKey) throw new Error('Invalid frozen combo identity');
     const a = cardToStr(hi)[0], b = cardToStr(lo)[0]; const label = a === b ? a + b : a + b + ((hi & 3) === (lo & 3) ? 's' : 'o');
     const combo: ComboStrategy = { card0: hi, card1: lo, weight: scale > 0 ? row.posteriorWeight / scale : 0,
+      posteriorWeight: view.zeroReach ? null : row.posteriorWeight,
       actions: labels.map((action, i) => ({ action, freq: row.probabilities[i], ev: row.actionEvBb[i] })), ev: row.policyEvBb, equity: null };
     groups.set(label, [...(groups.get(label) ?? []), combo]);
   }
   const rows: ClassRow[] = [...groups].map(([label, combos]) => {
     const mass = combos.reduce((s, c) => s + c.weight, 0);
+    const posteriorWeight = view.zeroReach ? null : combos.reduce((s, c) => s + (c.posteriorWeight ?? 0), 0);
     // Zero-reach rows retain the frozen frequencies, with an explicit equal-row
     // display aggregation; no nonexistent posterior or EV is invented.
     const weights = combos.map(c => mass > 0 ? c.weight / mass : 1 / combos.length);
-    return { class: label, combos: mass, combos_data: combos,
+    return { class: label, combos: mass, posteriorWeight, combos_data: combos,
       actions: labels.map((action, i) => ({ action, freq: combos.reduce((s, c, j) => s + c.actions[i].freq * weights[j], 0),
         ev: combos.every(c => c.actions[i].ev !== null) ? combos.reduce((s, c, j) => s + c.actions[i].ev! * weights[j], 0) : null })),
       ev: combos.every(c => c.ev !== null) ? combos.reduce((s, c, j) => s + c.ev! * weights[j], 0) : null };

@@ -1,11 +1,8 @@
 /** Generate the repeatable browser command for the current production build.
  * Run the output with the isolated benchmark browser on that build's origin.
- * Only the game parameters, frozen river root and trial count are reused.
  */
 import { readFileSync, readdirSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 
-const report = JSON.parse(gunzipSync(readFileSync('data/postflop/deep-studies-2026-12-31.json.gz')));
 const chunks = '.next/static/chunks';
 const scripts = readdirSync(chunks).filter(file => file.endsWith('.js'));
 function worker(marker) {
@@ -17,10 +14,11 @@ function worker(marker) {
 const options = {
   setupUrl: worker('The exact combo has no weight'),
   solverUrl: worker('Expanded audit failed'),
-  decisionUrl: worker('a replay of this game'),
-  setups: report.rows.filter(row => row.trial === 1).map(row => row.setup),
-  repeats: Math.max(...report.rows.map(row => row.trial)),
-  river: report.river.input,
+  setups: [
+    ...['single', 'threeBet', 'fourBet', 'fiveBet'].flatMap(line =>
+      [100, 200].map(depth => ({ depth, line, board: 'Ac Jd 7h' }))),
+    { depth: 200, line: 'threeBet', board: 'Ac Jd 7h', opponent: { seat: 0, evidence: { profile: 'lag' } } },
+  ],
 };
 const benchmark = readFileSync('scripts/postflop/deep-benchmark.js', 'utf8');
 process.stdout.write(`${benchmark}\nvoid globalThis.benchmarkDeepStudies(${JSON.stringify(options)});\n`);

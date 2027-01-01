@@ -15,7 +15,7 @@ import {
   LIVE_PRACTICE_MEMORY_BYTES,
   LIVE_PRACTICE_TARGET,
 } from '@/lib/postflop/live-examples';
-import { STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
+import { DEEP_QUALITY_PRESETS, STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
 import { PostflopStudy, studySolvePending } from '@/lib/postflop/session';
 import { streetCards, type RiverDraft } from '@/lib/postflop/study';
 
@@ -158,10 +158,12 @@ export function LivePractice({ initial }: { initial?: Pick<DeepSetupInput, 'dept
             <div><dt className="text-muted">OOP stack</dt><dd className="font-semibold">{draft.oopStack || '—'} BB</dd></div>
             <div><dt className="text-muted">IP stack</dt><dd className="font-semibold">{draft.ipStack || '—'} BB</dd></div>
           </dl>
-          <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-xs">
-            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">OOP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.oopRange || '—'}</dd></div>
-            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">IP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.ipRange || '—'}</dd></div>
-          </dl>
+          {!state.deep && (
+            <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-xs">
+              <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">OOP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.oopRange || '—'}</dd></div>
+              <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">IP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.ipRange || '—'}</dd></div>
+            </dl>
+          )}
         </section>
       </div>
       <div className="rounded-lg border border-border bg-surface px-4 py-2">
@@ -211,7 +213,7 @@ export function LivePractice({ initial }: { initial?: Pick<DeepSetupInput, 'dept
         <Select
           className="w-full sm:max-w-xs"
           label="Solve quality · NashConv target"
-          options={STUDY_QUALITY_PRESETS}
+          options={state.deep ? DEEP_QUALITY_PRESETS : STUDY_QUALITY_PRESETS}
           disabled={busy}
           value={String(options.targetPotFraction)}
           onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })}

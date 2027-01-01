@@ -16,7 +16,18 @@ describe('river editor input preservation', () => {
   it('preserves tiny positive combo support and only rescales display weights',()=>{
     const game=testGame(),view=testView(game);view.rows[0].posteriorWeight=0.000001;
     const node=riverStrategy(view),row=node.rows[0];expect(row.combos_data![0].weight).toBe(1);expect(row.actions[0].freq).toBe(1);expect(row.ev).toBe(5);
+    expect(row.posteriorWeight).toBe(0.000001);
+    expect(row.combos_data![0].posteriorWeight).toBe(0.000001);
     row.combos_data![0].weight=1e-8;expect(buildHandClassBreakdown(row.class,row,view.state.board).activeCombos).toBe(1);
+  });
+  it('retains the frozen mix without inventing a range share on zero-reach lines', () => {
+    const view = testView();
+    view.zeroReach = true;
+    view.rows[0].posteriorWeight = 0;
+    const row = riverStrategy(view).rows[0];
+    expect(row.posteriorWeight).toBeNull();
+    expect(row.combos_data![0]).toMatchObject({ posteriorWeight: null, weight: 0 });
+    expect(row.actions[0].freq).toBe(1);
   });
   it('preserves exact/suit weights and rejects silent parser repairs', () => {
     expect(exactRange('AsKh:0.5')).toHaveLength(1); expect(exactRange('random')).toHaveLength(1326);

@@ -2,8 +2,8 @@ import type { SolverPlan } from './backend';
 import type { PostflopGameSpec, RiverSnapshot, TrainingSchedule } from './types';
 
 /** A stopping tolerance, never a different betting tree or continuation model.
- * The core/audit default stays at 0.5%; only a new interactive study starts fast. */
-export const DEFAULT_STUDY_TARGET = 0.02;
+ * Chart imports keep the Standard ceiling even when changing study settings. */
+export const DEFAULT_STUDY_TARGET = 0.005;
 export const STUDY_QUALITY_PRESETS = [
   { value: '0.02', label: 'Quick study · 2% of starting pot' },
   { value: '0.01', label: 'Balanced · 1% of starting pot' },
@@ -11,6 +11,7 @@ export const STUDY_QUALITY_PRESETS = [
   { value: '0.001', label: 'Detailed · 0.1% of starting pot' },
   { value: '0.0001', label: 'Fine · 0.01% of starting pot' },
 ];
+export const DEEP_QUALITY_PRESETS = STUDY_QUALITY_PRESETS.filter(preset => Number(preset.value) <= DEFAULT_STUDY_TARGET);
 const LARGE_FLOP_CELLS = 10_000_000;
 const MEDIUM_FLOP_CELLS = 8_000_000;
 

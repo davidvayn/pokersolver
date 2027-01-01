@@ -1,20 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { cardToStr, parseBoard } from '@/lib/cards';
+import { cardToStr, comboKey, parseBoard, parseCard, parseRange, type Range } from '@/lib/cards';
+import { adaptedDeepFlop } from '@/lib/preflop/adaptive-deep';
 import { deepFlop } from '@/lib/preflop/deep';
-import { observedAction } from './deep-setup-model';
-import { buildDeepSetup, type DeepSetupInput } from './deep-setup';
+import { exactDeepRangeText, observedAction } from './deep-setup-model';
+import { buildDeepSetup, type DeepSetupInput, type DeepSetupResult } from './deep-setup';
 import { cardsForCombo, LiveRanges } from './live-ranges';
-import { riverGame } from './study';
+import { exactRange, riverGame } from './study';
 
-const input = { depth: 100, line: 'single', board: 'Ac Jd 7h', support: 32, seed: 1 } satisfies DeepSetupInput;
+const input = { depth: 100, line: 'single', board: 'Ac Jd 7h' } satisfies DeepSetupInput;
+
+function exactUnblocked(range: Range, board: number[]) {
+  return [...range]
+    .filter(([key, weight]) => weight > 0 && cardsForCombo(key).every(card => !board.includes(card)))
+    .sort(([a], [b]) => a - b)
+    .map(([comboKey, weight]) => ({ comboKey, weight }));
+}
+
+function sortedRanges(game: DeepSetupResult['game']) {
+  return game.ranges.map(range => [...range].sort((a, b) => a.comboKey - b.comboKey));
+}
 
 describe('deep heads-up flop setup', () => {
   it.each([
     { depth: 100, line: 'single', pot: 5, stack: 97.5 },
     { depth: 100, line: 'threeBet', pot: 20, stack: 90 },
+    { depth: 100, line: 'fourBet', pot: 50, stack: 75 },
+    { depth: 100, line: 'fiveBet', pot: 120, stack: 40 },
+    { depth: 200, line: 'single', pot: 5, stack: 197.5 },
+    { depth: 200, line: 'threeBet', pot: 20, stack: 190 },
     { depth: 200, line: 'fourBet', pot: 50, stack: 175 },
     { depth: 200, line: 'fiveBet', pot: 120, stack: 140 },
-  ] as const)('models the $depth BB $line entry with its actual pot and stack behind', ({ depth, line, pot, stack }) => {
+  ] as const)('preserves the weighted ranges, pot and stack for $depth BB $line', ({ depth, line, pot, stack }) => {
     const { draft, game, metadata } = buildDeepSetup({ ...input, depth, line });
     expect(game).toEqual(riverGame(draft));
     expect(game).toMatchObject({
@@ -27,58 +43,55 @@ describe('deep heads-up flop setup', () => {
       return { bets: [[size], [size]], raises: [[], []] };
     }));
     expect(metadata).toMatchObject({ depth, line, potBb: pot, stackBb: stack });
+
+    const expected = deepFlop(depth, line).ranges.map(range => exactUnblocked(range, game.board));
+    expect(sortedRanges(game)).toEqual(expected);
+    const counts = expected.map(range => range.length);
+    expect(metadata.availableCombos).toEqual(counts);
+    expect(metadata.usedCombos).toEqual(counts);
   });
 
-  it('keeps the exact board-legal weighted ranges in full support', () => {
+  it('keeps the exact board-legal weights when the flop changes', () => {
     const { ranges } = deepFlop(input.depth, input.line);
-    const { game, metadata } = buildDeepSetup({ ...input, support: 'full' });
-    for (const [seat, range] of ranges.entries()) {
-      const expected = [...range]
-        .filter(([key, weight]) => weight > 0 && cardsForCombo(key).every(card => !game.board.includes(card)))
-        .sort(([a], [b]) => a - b)
-        .map(([comboKey, weight]) => ({ comboKey, weight }));
-      expect(game.ranges[seat]).toEqual(expected);
-      expect(metadata.availableCombos[seat]).toBe(expected.length);
-      expect(metadata.usedCombos[seat]).toBe(expected.length);
-      expect(metadata.retainedWeightFraction[seat]).toBeCloseTo(1);
-    }
+    const { game } = buildDeepSetup({ ...input, board: 'As Ah 2s' });
+    expect(sortedRanges(game)).toEqual(ranges.map(range => exactUnblocked(range, game.board)));
+    expect(game.ranges[1].length).toBeGreaterThan(256);
   });
 
-  it('produces reproducible weighted samples and reports the original selected weight', () => {
-    const { ranges } = deepFlop(input.depth, input.line);
-    const selected = buildDeepSetup(input);
-    const { game, metadata } = selected;
-    expect(buildDeepSetup(input)).toEqual(selected);
-    expect(buildDeepSetup({ ...input, seed: 19 }).game.ranges).not.toEqual(game.ranges);
-    for (const [seat, range] of ranges.entries()) {
-      const sampled = game.ranges[seat];
-      const available = [...range].filter(([key, weight]) => weight > 0 && cardsForCombo(key).every(card => !game.board.includes(card)));
-      const total = available.reduce((sum, [, weight]) => sum + weight, 0);
-      const retained = sampled.reduce((sum, row) => sum + range.get(row.comboKey)!, 0);
-      expect(sampled).toHaveLength(Math.min(input.support, available.length));
-      expect(metadata.usedCombos[seat]).toBe(sampled.length);
-      expect(metadata.retainedWeightFraction[seat]).toBeCloseTo(retained / total);
-      expect(sampled.every(({ weight }) => weight > 0 && weight <= 1)).toBe(true);
-    }
+  it('compresses only complete classes with identical weights', () => {
+    const weights = parseRange('AKs:0.31,QQ:0.5,JTo:0.7,99:0.3,65s:0.25,As2d:5e-31');
+    weights.delete(comboKey(parseCard('9d'), parseCard('9c')));
+    weights.set(comboKey(parseCard('6h'), parseCard('5h')), 0.25000000000000006);
+
+    const text = exactDeepRangeText(weights);
+    const labels = text.split(',').map(token => token.split(':')[0]);
+    expect(labels).toEqual(expect.arrayContaining(['AKs', 'QQ', 'JTo', '9h9c', '6h5h']));
+    expect(labels).not.toContain('99');
+    expect(labels).not.toContain('65s');
+    expect(new Map(exactRange(text).map(({ comboKey, weight }) => [comboKey, weight]))).toEqual(weights);
+    expect(exactDeepRangeText(new Map([...weights].reverse()))).toBe(text);
   });
 
-  it.each([0, 1] as const)('keeps a requested seat %s combo omitted by the unconditioned sample', seat => {
-    const { game } = buildDeepSetup({ ...input, support: 'full' });
-    const unconditioned = new Set(buildDeepSetup(input).game.ranges[seat].map(row => row.comboKey));
+  it.each([0, 1] as const)('pins the exact combo for seat %s while preserving both full ranges', seat => {
+    const { game } = buildDeepSetup(input);
     const fullRanges = new LiveRanges(game);
-    const { comboKey } = game.ranges[seat].find(row => !unconditioned.has(row.comboKey) && fullRanges.opponentRange(seat, row.comboKey).length > 0)!;
+    const { comboKey } = game.ranges[seat].find(row => row.weight < 1 && fullRanges.opponentRange(seat, row.comboKey).length > 0)!;
     const cards = cardsForCombo(comboKey).map(cardToStr).join(' ');
-    const selected = buildDeepSetup({ ...input, hero: { seat, cards } });
-    expect(selected.hero).toEqual({ seat, comboKey });
-    expect(selected.game.ranges[seat].some(row => row.comboKey === comboKey)).toBe(true);
-    expect(new LiveRanges(selected.game).opponentRange(seat, comboKey).length).toBeGreaterThan(0);
+    const pinned = buildDeepSetup({ ...input, hero: { seat, cards } });
+    expect(pinned.hero).toEqual({ seat, comboKey });
+    expect(pinned.game).toEqual(game);
+    expect(new LiveRanges(pinned.game).opponentRange(seat, comboKey).length).toBeGreaterThan(0);
   });
 
-  it('describes invalid flop, exact combo and seed inputs', () => {
+  it('describes invalid flop and exact combo inputs', () => {
     expect(() => buildDeepSetup({ ...input, board: 'Ac Ac 7h' })).toThrow(/3 distinct cards/);
     expect(() => buildDeepSetup({ ...input, hero: { seat: 0, cards: 'Ac Ks' } })).toThrow(/flop blocks/);
     expect(() => buildDeepSetup({ ...input, hero: { seat: 0, cards: 'Ks Ks' } })).toThrow(/2 distinct cards/);
-    expect(() => buildDeepSetup({ ...input, seed: 2 ** 32 })).toThrow(/whole-number seed/);
+  });
+
+  it.each([{ support: 32, seed: 1 }, { support: 'full' }, { seed: 1 }])('rejects legacy range sampling fields (%j)', sampling => {
+    const request = { ...input, ...sampling };
+    expect(() => buildDeepSetup(request)).toThrow(/Refresh the preflop setup/);
   });
 
   it('preserves the exact baseline game when the observed action has insufficient evidence', () => {
@@ -92,23 +105,27 @@ describe('deep heads-up flop setup', () => {
   });
 
   it('applies strong evidence only to the selected opponent seat', () => {
-    const full = { ...input, support: 'full' } as const;
     const seat = 0;
-    expect(observedAction(full.line, seat)).toMatchObject({ decision: 'vsOpen', action: 'call' });
-    const evidence = { depth: full.depth, decision: 'vsOpen', action: 'call', taken: 1000, opportunities: 1000 } as const;
-    const baseline = buildDeepSetup(full);
-    const adjusted = buildDeepSetup({ ...full, opponent: { seat, evidence } });
+    expect(observedAction(input.line, seat)).toMatchObject({ decision: 'vsOpen', action: 'call' });
+    const evidence = { depth: input.depth, decision: 'vsOpen', action: 'call', taken: 1000, opportunities: 1000 } as const;
+    const baseline = buildDeepSetup(input);
+    const adjusted = buildDeepSetup({ ...input, opponent: { seat, evidence } });
     expect(adjusted.metadata.adjustment).toMatchObject({ seat, evidence, status: 'wider' });
-    expect(adjusted.game).toEqual({ ...baseline.game, ranges: [adjusted.game.ranges[seat], baseline.game.ranges[1]] });
+    const expected = adaptedDeepFlop(input.depth, input.line, seat, evidence).ranges.map(range => exactUnblocked(range, adjusted.game.board));
+    expect(sortedRanges(adjusted.game)).toEqual(expected);
+    expect(adjusted.metadata.usedCombos).toEqual(expected.map(range => range.length));
+    expect(adjusted.metadata.availableCombos).toEqual(adjusted.metadata.usedCombos);
     expect(adjusted.game.ranges[seat]).not.toEqual(baseline.game.ranges[seat]);
+    expect(adjusted.game.ranges[1]).toEqual(baseline.game.ranges[1]);
   });
 
   it('records an assumed opponent preset separately from measured evidence', () => {
     const evidence = { profile: 'loosePassive' } as const;
-    const baseline = buildDeepSetup({ ...input, support: 'full' });
-    const adjusted = buildDeepSetup({ ...input, support: 'full', opponent: { seat: 0, evidence } });
+    const baseline = buildDeepSetup(input);
+    const adjusted = buildDeepSetup({ ...input, opponent: { seat: 0, evidence } });
     expect(adjusted.metadata.adjustment).toMatchObject({ seat: 0, evidence, status: 'wider', evidenceLowerBound: null });
-    expect(adjusted.game.ranges[0]).not.toEqual(baseline.game.ranges[0]);
+    const expected = adaptedDeepFlop(input.depth, input.line, 0, evidence).ranges.map(range => exactUnblocked(range, adjusted.game.board));
+    expect(sortedRanges(adjusted.game)).toEqual(expected);
     expect(adjusted.game.ranges[1]).toEqual(baseline.game.ranges[1]);
   });
 

@@ -229,7 +229,7 @@ impl Compact {
         let count = |turn, slot: &mut Option<Counts<i8>>| {
             if river_masks[turn] != 0 && (requested[turn] || requested[FLOP_SLOT]) {
                 let mut counts = Counts::empty(pair_count, ties);
-                count_turn(&mut counts, &river_ids[turn], hands, widths);
+                count_turn(&mut counts, &river_ids[turn], hands, widths[1]);
                 *slot = Some(counts);
             }
         };
@@ -410,34 +410,138 @@ fn complete_runout(
     true
 }
 
-fn count_turn(
-    counts: &mut Counts<i8>,
-    rivers: &[u16; FLOP_SLOT],
-    hands: &[Hands],
-    [width0, width1]: [usize; 2],
-) {
+fn count_turn(counts: &mut Counts<i8>, rivers: &[u16; FLOP_SLOT], hands: &[Hands], width: usize) {
     let mut ranks = [0; COMPACT_WIDTH];
-    let ranks = &mut ranks[..width1];
+    let mut net_delta = [0i8; COMPACT_WIDTH];
+    let mut tie_delta = [0i8; COMPACT_WIDTH];
+    let ranks = &mut ranks[..width];
+    let net_delta = &mut net_delta[..width];
+    let tie_delta = &mut tie_delta[..width];
+    let track_ties = !counts.ties.is_empty();
     for &kernel in rivers.iter().filter(|&&id| id != NO_RIVER) {
         let board = &hands[kernel as usize];
         for (j, rank) in ranks.iter_mut().enumerate() {
             *rank = board.rank_if_valid(1, j).map_or(0, |rank| rank + 1);
         }
-        for i in 0..width0 {
-            let Some(rank) = board.rank_if_valid(0, i) else {
-                continue;
-            };
+        // Equal strengths have the same outcome against every opponent rank
+        // on this board. Apply the outcome to each concrete row so deck
+        // removal here and the private blockers in finish stay combo-specific.
+        for (rank, own) in board.rank_groups(0) {
             let a = rank + 1;
-            let row = i * width1..(i + 1) * width1;
-            if !counts.ties.is_empty() {
-                let ties = &mut counts.ties[row.clone()];
-                for ((net, ties), &b) in counts.net[0][row].iter_mut().zip(ties).zip(ranks.iter()) {
-                    *net += (i8::from(a > b) - i8::from(a < b)) * i8::from(b != 0);
-                    *ties += i8::from(a == b);
+            for (delta, &b) in net_delta.iter_mut().zip(ranks.iter()) {
+                *delta = (i8::from(a > b) - i8::from(a < b)) * i8::from(b != 0);
+            }
+            if track_ties {
+                for (delta, &b) in tie_delta.iter_mut().zip(ranks.iter()) {
+                    *delta = i8::from(a == b);
                 }
-            } else {
-                for (net, &b) in counts.net[0][row].iter_mut().zip(ranks.iter()) {
-                    *net += (i8::from(a > b) - i8::from(a < b)) * i8::from(b != 0);
+            }
+            for i in own {
+                let row = i * width..(i + 1) * width;
+                for (net, &delta) in counts.net[0][row.clone()].iter_mut().zip(net_delta.iter()) {
+                    *net += delta;
+                }
+                if track_ties {
+                    for (ties, &delta) in counts.ties[row].iter_mut().zip(tie_delta.iter()) {
+                        *ties += delta;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{cards::all_combos, game::ComboWeight, river::kernel::Support, GameSpec};
+    use std::{cmp::Ordering, sync::Arc};
+
+    #[test]
+    fn grouped_runouts_match_each_full_support_pair_with_fewer_rank_comparisons() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../data/postflop/reference-v1.json"))
+                .unwrap();
+        let mut game: GameSpec =
+            serde_json::from_value(data["fixtures"][0]["game"].clone()).unwrap();
+        game.board = vec![0, 4, 10];
+        game.ranges = std::array::from_fn(|p| {
+            all_combos()
+                .into_iter()
+                .map(|combo| ComboWeight {
+                    combo_key: combo.key() as u16,
+                    weight: (1 + (combo.key() + p * 11) % 23) as f64,
+                })
+                .collect()
+        });
+        let support = Arc::new(Support::new(&game.validate().unwrap()));
+        let hands: Vec<_> = [12, 15, 20, 48]
+            .into_iter()
+            .map(|river| Hands::new(support.clone(), &[0, 4, 10, 8, river]))
+            .collect();
+        let width = support.combos[0].len();
+        assert_eq!(width, COMPACT_WIDTH);
+        let mut rivers = [NO_RIVER; FLOP_SLOT];
+        for (i, card) in [12, 15, 20, 48].into_iter().enumerate() {
+            rivers[card] = i as u16;
+        }
+        let groups = hands
+            .iter()
+            .map(|board| board.rank_groups(0).count())
+            .sum::<usize>();
+        let own_rows = hands
+            .iter()
+            .map(|board| board.valid[0].iter().filter(|&&b| b).count())
+            .sum::<usize>();
+        assert!(
+            groups * 4 < own_rows,
+            "river rank comparisons: {} grouped / {} uncompressed",
+            groups * width,
+            own_rows * width
+        );
+
+        let mut expected = Counts::<i8>::empty(width * width, true);
+        for board in &hands {
+            for (i, row) in expected.net[0].chunks_exact_mut(width).enumerate() {
+                let Some(a) = board.rank_if_valid(0, i) else {
+                    continue;
+                };
+                for (j, net) in row.iter_mut().enumerate() {
+                    if let Some(b) = board.rank_if_valid(1, j) {
+                        match a.cmp(&b) {
+                            Ordering::Less => *net -= 1,
+                            Ordering::Equal => expected.ties[i * width + j] += 1,
+                            Ordering::Greater => *net += 1,
+                        }
+                    }
+                }
+            }
+        }
+        for track_ties in [false, true] {
+            let mut grouped = Counts::<i8>::empty(width * width, track_ties);
+            count_turn(&mut grouped, &rivers, &hands, width);
+            assert_eq!(grouped.net[0], expected.net[0]);
+            if track_ties {
+                assert_eq!(grouped.ties, expected.ties);
+            }
+            grouped.finish(&hands[0], false);
+            for (i, &a) in support.combos[0].iter().enumerate() {
+                for (j, &b) in support.combos[1].iter().enumerate() {
+                    let cell = i * width + j;
+                    let net = if a.overlaps(b) {
+                        0
+                    } else {
+                        expected.net[0][cell]
+                    };
+                    assert_eq!(grouped.net[0][cell], net);
+                    if track_ties {
+                        let ties = if a.overlaps(b) {
+                            0
+                        } else {
+                            expected.ties[cell]
+                        };
+                        assert_eq!(grouped.ties[cell], ties);
+                    }
                 }
             }
         }

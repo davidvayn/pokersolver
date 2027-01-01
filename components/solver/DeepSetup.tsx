@@ -10,11 +10,9 @@ import { cardToStr, parseBoard } from '@/lib/cards';
 import {
   DEEP_BET_SIZES,
   DEEP_LINE_LABELS,
-  DEEP_SUPPORT_OPTIONS,
   type DeepSetupInput,
   type DeepSetupMetadata,
   type DeepSetupResult,
-  type DeepSupport,
 } from '@/lib/postflop/deep-setup-model';
 
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
@@ -44,8 +42,6 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   const [depth, setDepth] = useState<DeepSetupInput['depth']>(current?.depth ?? initial?.depth ?? 100);
   const [line, setLine] = useState<DeepSetupInput['line']>(current?.line ?? initial?.line ?? 'single');
   const [board, setBoard] = useState(current?.board.map(cardToStr).join(' ') ?? 'Ac Jd 7h');
-  const [support, setSupport] = useState<DeepSupport>(current?.support ?? 32);
-  const [seed, setSeed] = useState(String(current?.seed ?? 1));
   const [heroCards, setHeroCards] = useState(
     loaded?.hero ? cardsForCombo(loaded.hero.comboKey).map(cardToStr).join(' ') : '',
   );
@@ -55,6 +51,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   const opponentSeat = heroSeat === 0 ? 1 : 0;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rangesOpen, setRangesOpen] = useState(false);
   const [preview, setPreview] = useState<{ input: DeepSetupInput; result?: DeepSetupResult; error?: string }>();
   const request = useRef<AbortController | null>(null);
   const applyNote = useId();
@@ -65,16 +62,12 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   }, [disabled]);
 
   const prepared = useMemo(() => {
-    const seedText = support === 'full' ? '1' : seed.trim();
-    if (!/^\d+$/.test(seedText)) return { error: 'Enter a whole-number seed from 0 to 4294967295.' };
     try {
       const hero = heroCards.trim() ? { seat: heroSeat, cards: heroCards } : undefined;
       const input: DeepSetupInput = {
         depth,
         line,
         board,
-        support,
-        seed: Number(seedText),
         hero,
         opponent: opponentInput({ depth, line, seat: heroSeat === 0 ? 1 : 0 }, opponent),
       };
@@ -82,12 +75,12 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
     } catch (caught) {
       return { error: caught instanceof Error ? caught.message : String(caught) };
     }
-  }, [support, seed, depth, line, board, heroSeat, heroCards, opponent]);
+  }, [depth, line, board, heroSeat, heroCards, opponent]);
 
   const input = prepared.input;
   const currentPreview = input && preview?.input === input ? preview : undefined;
   useEffect(() => {
-    if (!inline || !input || disabled || pending || currentPreview) return;
+    if ((!inline && !rangesOpen) || !input || disabled || pending || currentPreview) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       build(input, controller.signal)
@@ -103,7 +96,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [inline, build, input, disabled, pending, currentPreview]);
+  }, [inline, rangesOpen, build, input, disabled, pending, currentPreview]);
 
   async function load(action: DeepSetupAction) {
     if (disabled || request.current || opponent.pending) return;
@@ -117,7 +110,10 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
     setPending(true);
     try {
       const result = currentPreview?.result ?? (await build(input, controller.signal));
-      if (!controller.signal.aborted) onLoad(result, heroSeat, action);
+      if (!controller.signal.aborted) {
+        setPreview({ input, result });
+        onLoad(result, heroSeat, action);
+      }
     } catch (caught) {
       if (!controller.signal.aborted) setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -179,55 +175,6 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
       </select>
     </label>
   );
-  const supportField = (
-    <label className={field}>
-      Combo support per seat
-      <select
-        className={control}
-        value={support}
-        onChange={(event) =>
-          setSupport(event.target.value === 'full' ? 'full' : (Number(event.target.value) as DeepSupport))
-        }
-      >
-        {DEEP_SUPPORT_OPTIONS.map((value) => (
-          <option key={value} value={value}>
-            {value === 'full' ? 'Full support' : `Up to ${value} combos`}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-  const optionalFields = (
-    <div className="grid gap-2 sm:grid-cols-2">
-      <label className={field}>
-        Sampling seed
-        <input
-          className={control}
-          inputMode="numeric"
-          value={seed}
-          disabled={support === 'full'}
-          onChange={(event) => {
-            setSeed(event.target.value);
-            setError(null);
-          }}
-        />
-      </label>
-      <label className={field}>
-        Exact hero combo (optional)
-        <input
-          className={`${control} font-mono`}
-          value={heroCards}
-          onChange={(event) => {
-            setHeroCards(event.target.value);
-            setError(null);
-          }}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder="As Kh"
-        />
-      </label>
-    </div>
-  );
   const opponentFields = (
     <OpponentRange
       inline={inline}
@@ -245,22 +192,31 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   );
   const options = (
     <details className="min-w-0">
-      <summary className={disclosure}>{inline ? 'Options' : 'Model details'}</summary>
+      <summary className={disclosure}>Options</summary>
       <div className="max-w-prose space-y-2 pb-1 text-xs text-muted">
-        {inline && optionalFields}
+        <label className={`${field} w-full max-w-56`}>
+          Exact hero combo (optional)
+          <input
+            className={`${control} font-mono`}
+            value={heroCards}
+            onChange={(event) => {
+              setHeroCards(event.target.value);
+              setError(null);
+            }}
+            spellCheck={false}
+            autoComplete="off"
+            placeholder="As Kh"
+          />
+        </label>
         <p>
-          These ranges use a simplified preflop model. Sampling approximates the weighted preflop ranges. Full support uses
-          every unblocked combo with positive weight and can exceed the memory budget.
+          The simplified preflop model keeps every unblocked combo with positive weight at its modeled frequency.
         </p>
         <p>
           Both seats can bet {DEEP_BET_SIZES.flop} on the flop, {DEEP_BET_SIZES.turn} on the turn and {DEEP_BET_SIZES.river}{' '}
           on the river, or open all-in when legal. The menu allows zero raises. NashConv covers this postflop tree and these
           ranges.
         </p>
-        <p>
-          Loading sets Standard (≤0.5% NashConv) or keeps a stricter target. The memory budget is at least 1 GiB, or 2 GiB
-          with 128+ combos or full support.
-        </p>
+        <p>Loading sets Standard (≤0.5% NashConv) or keeps a stricter target, with a memory budget of at least 2 GiB.</p>
       </div>
     </details>
   );
@@ -340,10 +296,9 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
             </div>
           </div>
           <div className="min-w-0 space-y-2">
-            <div className="grid grid-cols-2 items-start gap-2 xl:grid-cols-4">
+            <div className="grid grid-cols-2 items-start gap-2 lg:grid-cols-3">
               {lineField}
               {heroSeatField}
-              {supportField}
               {opponentFields}
             </div>
 
@@ -379,7 +334,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
         className="min-w-0 space-y-2 border-t border-border py-2"
       >
         <legend className="sr-only">Deep heads-up flop setup</legend>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
           <label className={field}>
             Starting depth
             <select className={control} value={depth} onChange={(event) => changeDepth(event.target.value)}>
@@ -405,17 +360,22 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
               placeholder="Ac Jd 7h"
             />
           </label>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {supportField}
           {heroSeatField}
         </div>
-        {optionalFields}
         {opponentFields}
-        {actions}
         <div className="flex flex-wrap items-center gap-x-3">
-          <p className="text-xs text-muted">Simplified preflop ranges · capped postflop betting</p>
+          {actions}
           {options}
+          <details className="min-w-0 open:basis-full" onToggle={(event) => setRangesOpen(event.currentTarget.open)}>
+            <summary className={disclosure}>Preview ranges</summary>
+            {rangesOpen && (
+              currentPreview?.result ? <RangePreview game={currentPreview.result.game} /> : (
+                <p role={prepared.error || currentPreview?.error ? 'alert' : 'status'} className="pb-2 text-xs text-muted">
+                  {prepared.error || currentPreview?.error || 'Preparing weighted flop ranges…'}
+                </p>
+              )
+            )}
+          </details>
         </div>
         {error && (
           <p role="alert" className="text-sm">
@@ -428,35 +388,11 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
 }
 
 export function DeepSetupSummary({ metadata, compact }: { metadata: DeepSetupMetadata; compact?: boolean }) {
-  const {
-    depth,
-    line,
-    board,
-    potBb,
-    stackBb,
-    support,
-    seed,
-    usedCombos,
-    availableCombos,
-    retainedWeightFraction,
-    adjustment,
-  } = metadata;
+  const { depth, line, board, potBb, stackBb, usedCombos, adjustment } = metadata;
   const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
-  const sampling = support !== 'full' && usedCombos.some((count, seat) => count < availableCombos[seat]);
   const details = (
     <>
-      <p className="text-muted">
-        {potBb} BB starting pot · {stackBb} BB behind per seat ·{' '}
-        {sampling ? `Stratified sample, seed ${seed}` : 'Full unblocked support'}
-      </p>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-muted" aria-label="Weighted combo coverage">
-        {(['OOP (BB)', 'IP (BTN)'] as const).map((seat, index) => (
-          <li key={seat}>
-            {seat} · {usedCombos[index]} / {availableCombos[index]} combos
-            {sampling && ` · ${percent.format(retainedWeightFraction[index])} of original weight in selected combos`}
-          </li>
-        ))}
-      </ul>
+      <p className="text-muted">Unblocked combos · BB {usedCombos[0]} · BTN {usedCombos[1]}</p>
       <AppliedOpponent metadata={metadata} />
       <p className="text-muted">
         NashConv applies to the loaded ranges and selected postflop betting tree. The preflop ranges use a simplified
@@ -488,6 +424,7 @@ export function DeepSetupSummary({ metadata, compact }: { metadata: DeepSetupMet
       <p className="font-semibold">
         {depth} BB heads-up · {DEEP_LINE_LABELS[line]} · {board.map(cardToStr).join(' ')}
       </p>
+      <p className="text-muted">Pot {potBb} BB · {stackBb} BB behind per seat</p>
       {details}
     </div>
   );
