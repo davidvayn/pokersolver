@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEEP_QUALITY_PRESETS, DEFAULT_STUDY_TARGET, nextDenseCheck, nextRunoutCheck, runoutChecks, runoutSchedule, shouldCheckPolicy, STUDY_QUALITY_PRESETS, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import { buildDeepSetup } from './deep-setup';
 import { benchmarkGame } from './fixtures';
+import { buildFullRangeExpansion } from './full-range-expansion';
 import { PostflopStudy } from './session';
 import type { PostflopGameSpec } from './types';
 
@@ -216,6 +218,7 @@ describe('interactive solve quality', () => {
   it.each([
     ['wide-flop-adaptive', 88, 100, 108],
     ['wide-flop-selective', 88, 98, 106],
+    ['wide-flop-cycle', 88, 98, 106],
   ] as const)('checks %s at the measured widths and bounds the delay after a miss', (schedule, lo, mid, hi) => {
     for (const [maximumPrivateRows, first] of [
       [257, lo], [512, lo], [513, mid], [1024, mid], [1025, hi], [1176, hi],
@@ -228,6 +231,44 @@ describe('interactive solve quality', () => {
       expect(next(0.01001)).toBe(first + 4);
       expect(next(1)).toBe(first + 96);
     }
+  });
+  it.each(['wide-flop-selective', 'wide-flop-cycle'] as const)(
+    'checks small short-stack chart games early under %s and retains the normal backstop', schedule => {
+      const input = { depth: 100, line: 'fiveBet', board: 'Ac Jd 7h' } as const;
+      const { game } = buildDeepSetup({ ...input, expanded: true });
+      const plan = { maximumPrivateRows: 130, comboActionCellsUpperBound: 9_952_556 };
+      const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, schedule, game);
+
+      expect(checks.first).toBe(32);
+      expect(checks.next(32, { nashConvBb: 0.601, requestedTargetBb: 0.6 })).toBe(36);
+      expect(checks.next(32, { nashConvBb: 12, requestedTargetBb: 0.6 })).toBe(88);
+      expect(checks.next(88, { nashConvBb: 12, requestedTargetBb: 0.6 })).toBe(184);
+
+      const { game: compact } = buildDeepSetup(input);
+      expect(runoutChecks(plan, DEFAULT_STUDY_TARGET, schedule, compact).first).toBe(88);
+      expect(runoutChecks(plan, 0.001, schedule, game).first).toBe(88);
+      expect(runoutChecks({ ...plan, comboActionCellsUpperBound: 10_000_001 }, DEFAULT_STUDY_TARGET, schedule, game).first).toBe(88);
+      expect(runoutChecks({ ...plan, maximumPrivateRows: 257 }, DEFAULT_STUDY_TARGET, schedule, game).first).toBe(88);
+    },
+  );
+  it.each([[100, 'fourBet'], [200, 'fiveBet']] as const)(
+    'skips the unsuccessful first check on the narrow %i BB %s chart', (depth, line) => {
+      const { game } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
+      const plan = { maximumPrivateRows: 144, comboActionCellsUpperBound: 48_000_000 };
+      const checks = runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-cycle', game);
+      expect(checks.first).toBe(104);
+      expect(checks.next(104, { nashConvBb: 1.01, requestedTargetBb: 1 })).toBe(108);
+      expect(runoutChecks(plan, 0.001, 'wide-flop-cycle', game).first).toBe(88);
+      expect(runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-selective', game).first).toBe(88);
+      expect(runoutChecks({ ...plan, maximumPrivateRows: 257 }, DEFAULT_STUDY_TARGET, 'wide-flop-cycle', game).first).toBe(88);
+    },
+  );
+  it('keeps the ordinary check for a wider 25 BB single-raised pot', () => {
+    const input = { depth: 100, line: 'single', board: 'Ac Jd 7h' } as const;
+    const { game: root } = buildDeepSetup(input);
+    const { game } = buildFullRangeExpansion({ ...root, stacks: [22_500, 22_500] });
+    const plan = { maximumPrivateRows: 948, comboActionCellsUpperBound: 200_000_000 };
+    expect(runoutChecks(plan, DEFAULT_STUDY_TARGET, 'wide-flop-cycle', game).first).toBe(98);
   });
   it('bounds the delay between expensive dense checks, including a near miss', () => {
     const next = (nashConvBb: number) => nextDenseCheck(128, { nashConvBb, requestedTargetBb: 0.01 });

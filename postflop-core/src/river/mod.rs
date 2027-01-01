@@ -41,6 +41,7 @@ pub const WIDE_FLOP_BATCHED_EXTENDED_ALGORITHM: &str =
 pub const WARM_ALGORITHM: &str = "exact-flop-turn-river-dcfr-warm-f32x4-f64-v1";
 pub const WIDE_FLOP_SEEDED_ALGORITHM: &str =
     "exact-flop-turn-river-weighted-dcfr-seeded-f32x4-f64-v1";
+pub const WIDE_FLOP_CYCLE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-cycle-v1";
 pub const WIDE_FLOP_SELECTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-selective-v1";
 pub const WIDE_FLOP_ADAPTIVE_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-adaptive-v1";
 pub const WIDE_FLOP_PRIORITY_ALGORITHM: &str = "exact-flop-turn-river-weighted-dcfr-priority-v1";
@@ -68,6 +69,7 @@ pub enum TrainingSchedule {
     WideFlopPriority,
     WideFlopAdaptive,
     WideFlopSelective,
+    WideFlopCycle,
     WideFlopExtended,
 }
 impl TrainingSchedule {
@@ -92,7 +94,8 @@ impl TrainingSchedule {
             | Self::WideFlopAccelerated
             | Self::WideFlopPriority
             | Self::WideFlopAdaptive
-            | Self::WideFlopSelective => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
+            | Self::WideFlopSelective
+            | Self::WideFlopCycle => kernel::MAX_FULL_BATCH_HANDS.min(runout::COMPACT_WIDTH),
             Self::WideFlopBatchedExtended | Self::WideFlopSeeded => kernel::MAX_BATCH_HANDS,
             _ => 0,
         }
@@ -106,17 +109,24 @@ impl TrainingSchedule {
                 | Self::WideFlopPriority
                 | Self::WideFlopAdaptive
                 | Self::WideFlopSelective
+                | Self::WideFlopCycle
         )
     }
 
     fn adaptive_openings(self) -> bool {
-        matches!(self, Self::WideFlopAdaptive | Self::WideFlopSelective)
+        matches!(
+            self,
+            Self::WideFlopAdaptive | Self::WideFlopSelective | Self::WideFlopCycle
+        )
     }
 
     fn prioritizes_rivers(self) -> bool {
         matches!(
             self,
-            Self::WideFlopPriority | Self::WideFlopAdaptive | Self::WideFlopSelective
+            Self::WideFlopPriority
+                | Self::WideFlopAdaptive
+                | Self::WideFlopSelective
+                | Self::WideFlopCycle
         )
     }
 
@@ -273,7 +283,12 @@ impl RiverSolve {
         let game = spec.validate()?;
         let census = crate::memory::estimate(&game);
         if schedule.is_compact() {
-            let estimate = layout::compact_peak(&game, &census, workers)?;
+            let estimate = layout::compact_peak(
+                &game,
+                &census,
+                workers,
+                schedule == TrainingSchedule::WideFlopCycle,
+            )?;
             return Ok((game, census, estimate));
         }
         let mut estimate = layout::peak(&game, &census, workers)?;
@@ -622,6 +637,7 @@ impl RiverSolve {
                     | TrainingSchedule::WideFlopPriority
                     | TrainingSchedule::WideFlopAdaptive
                     | TrainingSchedule::WideFlopSelective
+                    | TrainingSchedule::WideFlopCycle
                     | TrainingSchedule::WideFlopExtended
             ) {
                 let scaled = t / 16.0;
@@ -669,8 +685,11 @@ impl RiverSolve {
                         &mut scratch,
                         &mut self.parallel_scratch,
                         factors,
-                        (self.schedule == TrainingSchedule::WideFlopSelective)
-                            .then_some(self.iterations + 1),
+                        matches!(
+                            self.schedule,
+                            TrainingSchedule::WideFlopSelective | TrainingSchedule::WideFlopCycle
+                        )
+                        .then_some(self.iterations + 1),
                     );
                     continue;
                 }
@@ -753,10 +772,18 @@ impl RiverSolve {
     ) {
         let n = &self.nodes[id];
         if CERTIFYING && n.state.phase == Phase::Chance && n.offset == n.end_offset {
-            // A runout with no strategic rows has no way for the responder to
-            // change its payoff. One f64 chance walk supplies both vectors,
-            // with each card reduced in the same order as the profile.
-            self.evaluate_into::<false>(id, p, opponent, &mut [], value, scratch, parallel);
+            // On a forced flop runout the cycle layout already holds exact
+            // win/loss and (where needed) tie counts for all ordered deals.
+            // Reprice them in f64 against this particular opponent reach.
+            // There are no choices below this point for either player.
+            let priced = self.schedule == TrainingSchedule::WideFlopCycle
+                && n.state.board.len() == 3
+                && self.training_runouts.as_ref().is_some_and(|runouts| {
+                    runouts.values_at(id, p, opponent, value, self.kernel(n.context))
+                });
+            if !priced {
+                self.evaluate_into::<false>(id, p, opponent, &mut [], value, scratch, parallel);
+            }
             response.copy_from_slice(value);
             return;
         }
@@ -1075,6 +1102,7 @@ impl RiverSolve {
         let mut identity = (qualified || hash_unqualified).then(Sha256::new);
         let algorithm = match self.game.spec.board.len() {
             3 if self.warm_start.is_some() => WARM_ALGORITHM,
+            3 if self.schedule == TrainingSchedule::WideFlopCycle => WIDE_FLOP_CYCLE_ALGORITHM,
             3 if self.schedule == TrainingSchedule::WideFlopSelective => {
                 WIDE_FLOP_SELECTIVE_ALGORITHM
             }

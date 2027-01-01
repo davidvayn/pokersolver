@@ -21,6 +21,7 @@ pub(in crate::river) struct PackedTables {
     pub(in crate::river) average: Vec<u16>,
     pub(in crate::river) scales: Vec<[f64; 2]>,
     staging: Vec<Staging>,
+    turn_cycle: bool,
     accelerated: bool,
     adaptive: bool,
     #[cfg(feature = "parallel")]
@@ -43,6 +44,7 @@ fn finish_training_releases_staging_and_regrets_but_retains_the_average() {
             regrets: vec![0.0; 4],
             average: vec![0.0; 4],
         }],
+        turn_cycle: false,
         accelerated: true,
         adaptive: true,
         #[cfg(feature = "parallel")]
@@ -96,12 +98,26 @@ impl PackedTables {
                 if node.state.street_bets[0] == node.state.street_bets[1] {
                     scale[0] *= 2.0;
                 }
+                // A bet/raise/call can make the pot several times larger
+                // while the counterfactual reach falls. For deep games
+                // keep the opening prior anchored to the original pot.
+                // The common factor leaves every initial policy unchanged.
+                if schedule == TrainingSchedule::WideFlopCycle
+                    && node.state.board.len() > 3
+                    && game.spec.pot_before_street > 0
+                    && game.spec.stacks.iter().min().copied().unwrap()
+                        >= 10 * game.spec.pot_before_street
+                {
+                    scale[0] *=
+                        game.spec.pot_before_street as f64 / node.state.pot_before_street as f64;
+                }
             }
         }
         let size = game.spec.ranges.iter().map(Vec::len).max().unwrap()
             * layout::COMPACT_STAGING_CELLS_PER_HAND;
         Ok(Self {
             adaptive: schedule.adaptive_openings(),
+            turn_cycle: schedule == TrainingSchedule::WideFlopCycle,
             accelerated: schedule != TrainingSchedule::WideFlopCompact,
             #[cfg(feature = "parallel")]
             priority: (schedule.prioritizes_rivers() && workers > 0).then(priority::Order::default),
@@ -146,6 +162,7 @@ impl PackedTables {
     ) {
         let walk = Walk {
             selective_iteration,
+            turn_cycle: self.turn_cycle,
             accelerated: self.accelerated,
             adaptive: self.adaptive,
             game,
@@ -217,6 +234,7 @@ struct Tables<'a> {
 
 struct Walk<'a> {
     selective_iteration: Option<u32>,
+    turn_cycle: bool,
     accelerated: bool,
     adaptive: bool,
     game: &'a ValidatedGame,
@@ -340,7 +358,11 @@ impl Walk<'_> {
             }
             if n.offset == n.end_offset
                 && self.runouts.is_some_and(|runouts| {
-                    runouts.values_at(id, p, opponent, value, self.kernel(n))
+                    if self.turn_cycle && n.state.board.len() == 4 {
+                        runouts.values_cycle_at(id, p, opponent, value, self.kernel(n))
+                    } else {
+                        runouts.values_at(id, p, opponent, value, self.kernel(n))
+                    }
                 })
             {
                 return;

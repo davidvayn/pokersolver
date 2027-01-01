@@ -292,6 +292,25 @@ impl Runouts {
         true
     }
 
+    pub(super) fn values_cycle_at(
+        &self,
+        id: usize,
+        p: usize,
+        opponent: &[f64],
+        out: &mut [f64],
+        prefix: &Hands,
+    ) -> bool {
+        if let Matrices::Compact(matrices) = &self.matrices {
+            let index = self.nodes[id];
+            if index != NO_KERNEL
+                && matrices.sparse_turn_values(index as usize, p, opponent, out, prefix)
+            {
+                return true;
+            }
+        }
+        self.values_at(id, p, opponent, out, prefix)
+    }
+
     pub(super) fn values(&self, id: usize, p: usize, opponent: &[f64], out: &mut [f64]) -> bool {
         let index = self.nodes[id];
         if index == NO_KERNEL {
@@ -673,6 +692,76 @@ mod tests {
                                 );
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sparse_turn_runouts_preserve_the_original_reduction() {
+        for (symmetric, odd) in [(false, false), (true, false), (false, true)] {
+            let mut game = asymmetric_game([57, 67]);
+            game.pot_before_street = 2000 + u64::from(odd);
+            if symmetric {
+                game.ranges[1] = game.ranges[0].clone();
+            }
+            let solver = RiverSolve::new(game, SolveOptions::default()).unwrap();
+            let runouts = Runouts::compile_compact(
+                &solver.game,
+                &solver.nodes,
+                &solver.boards,
+                &solver.hands,
+                &solver.context_kernel,
+            )
+            .unwrap();
+            let (id, &matrix) = runouts
+                .nodes
+                .iter()
+                .enumerate()
+                .find(|&(id, &matrix)| {
+                    matrix != NO_KERNEL && solver.nodes[id].state.board.len() == 4
+                })
+                .unwrap();
+            let Matrices::Compact(matrices) = &runouts.matrices else {
+                unreachable!()
+            };
+            let prefix = solver.kernel(solver.nodes[id].context);
+            for p in 0..2 {
+                let width = solver.game.spec.ranges[1 - p].len();
+                for reach in [
+                    vec![0.0; width],
+                    (0..width)
+                        .map(|j| match j {
+                            0 => 0.7,
+                            1 => 1e-18,
+                            j if j >= width - 2 => (j + 1) as f64 * 0.003,
+                            _ => 0.0,
+                        })
+                        .collect(),
+                    vec![0.01; width],
+                ] {
+                    let mut previous = vec![0.0; solver.game.spec.ranges[p].len()];
+                    let mut sparse = previous.clone();
+                    assert!(runouts.values_at(id, p, &reach, &mut previous, prefix));
+                    let active = reach.iter().filter(|&&w| w != 0.0).count();
+                    assert_eq!(
+                        matrices.sparse_turn_values(
+                            matrix as usize,
+                            p,
+                            &reach,
+                            &mut sparse,
+                            prefix
+                        ),
+                        active == 0 || (!odd && active * 8 < width)
+                    );
+                    assert!(runouts.values_cycle_at(id, p, &reach, &mut sparse, prefix));
+                    for (&a, &b) in previous.iter().zip(&sparse) {
+                        assert_eq!(
+                            a.to_bits(),
+                            b.to_bits(),
+                            "symmetric={symmetric} odd={odd} p={p} active={active}"
+                        );
                     }
                 }
             }

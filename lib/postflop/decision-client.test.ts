@@ -16,10 +16,10 @@ function makePort() {
   };
 }
 
-function setup() {
-  const game = testGame();
+function setup(game = testGame(), algorithm?: string) {
   const baselineView = testView(game);
   const snapshot = testSnapshot(game);
+  if (algorithm) snapshot.algorithm = algorithm;
   const input: DecisionCheckInput = { game, snapshot, options: testOptions, retainedMemoryBytes: 65536,
     path: [], actor: 0, comboKey: game.ranges[0][0].comboKey, baselineView };
   const ports: ReturnType<typeof makePort>[] = [];
@@ -46,12 +46,11 @@ function setup() {
   return { client, input, start, send, events, ports, observations, maximumIterations };
 }
 
-function wideFlopInput(input: DecisionCheckInput): DecisionCheckInput {
+function wideFlopInput(input: DecisionCheckInput, algorithm = 'exact-flop-turn-river-weighted-dcfr-selective-v1'): DecisionCheckInput {
   const game = testGame([0, 5, 10]);
   game.ranges[1] = Array.from({ length: 512 }, (_, comboKey) => ({ comboKey, weight: 1 }));
   const options = { ...input.options, memoryBudgetBytes: 2 * 1024 ** 3 };
-  const snapshot = { ...testSnapshot(game, options), algorithm: 'exact-flop-turn-river-weighted-dcfr-selective-v1',
-    estimatedPeakBytes: 1_500_000_000 };
+  const snapshot = { ...testSnapshot(game, options), algorithm, estimatedPeakBytes: 1_500_000_000 };
   return { ...input, game, options, snapshot, retainedMemoryBytes: 1_400_000_000, baselineView: undefined, computeThreads: 10 };
 }
 
@@ -78,6 +77,16 @@ describe('decision check transport', () => {
     f.send({ kind: 'complete', observations: f.observations });
     expect(f.events.map(event => event.kind)).toEqual(['starting', 'cancelled', 'starting', 'cancelled']);
     for (const port of f.ports) expect(port.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a selective observation from a cycle replay even with matching strategy and game keys', () => {
+    const f = setup(testGame([0, 5, 10]), 'exact-flop-turn-river-weighted-dcfr-cycle-v1');
+    f.start();
+    const [first, second, third] = f.observations;
+    const legacy = { ...second, snapshot: { ...second.snapshot, algorithm: 'exact-flop-turn-river-weighted-dcfr-selective-v1' } };
+    f.send({ kind: 'complete', observations: [first, legacy, third] });
+    expect(f.events.at(-1)).toMatchObject({ kind: 'unavailable', reason: expect.stringContaining('observation identity') });
+    expect(f.ports[0].terminate).toHaveBeenCalledOnce();
   });
 
   it('releases the worker after a malformed result or expiry', () => {
@@ -118,8 +127,11 @@ describe('decision check transport', () => {
     }
   });
 
-  it('preflights the approved combined cap with the retained study and original quality target', () => {
-    const input = wideFlopInput(setup().input);
+  it.each([
+    ['wide-flop-selective', 'exact-flop-turn-river-weighted-dcfr-selective-v1'],
+    ['wide-flop-cycle', 'exact-flop-turn-river-weighted-dcfr-cycle-v1'],
+  ])('preflights %s replay with the approved cap and original quality target', (trainingSchedule, algorithm) => {
+    const input = wideFlopInput(setup().input, algorithm);
     const planner = { postflop_solver_plan: vi.fn((request: string) => {
       const { options } = JSON.parse(request);
       const estimatedPeakBytes = input.snapshot.estimatedPeakBytes;
@@ -132,7 +144,7 @@ describe('decision check transport', () => {
     expect(() => prepareDecisionReplay(input, planner)).toThrow('insufficient memory');
     const approved = { ...input, allowExtendedMemory: true as const };
     const result = prepareDecisionReplay(approved, planner);
-    expect(JSON.parse(result.encoded)).toEqual({ game: input.game, trainingSchedule: 'wide-flop-selective',
+    expect(JSON.parse(result.encoded)).toEqual({ game: input.game, trainingSchedule,
       options: { memoryBudgetBytes: 2_600_000_000, targetPotFraction: input.options.targetPotFraction } });
     const engine = { RiverSession, postflop_reset_allocation_peak: vi.fn(),
       postflop_allocation_stats: () => JSON.stringify({ enabled: true, peakBytes: 2_600_000_001 }) };

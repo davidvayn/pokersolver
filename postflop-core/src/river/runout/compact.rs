@@ -342,6 +342,83 @@ impl Compact {
             );
         }
     }
+
+    pub(super) fn sparse_turn_values(
+        &self,
+        index: usize,
+        p: usize,
+        opponent: &[f64],
+        out: &mut [f64],
+        prefix: &Hands,
+    ) -> bool {
+        let prices = &self.prices[index];
+        let price = &prices.players[p];
+        let Some(counts) = self.turns.get(prices.slot).and_then(Option::as_ref) else {
+            return false;
+        };
+        let mut live = [0; COMPACT_WIDTH / 8];
+        let limit = opponent.len().saturating_sub(1) / 8;
+        let mut active = 0;
+        for (j, &weight) in opponent.iter().enumerate() {
+            if weight != 0.0 {
+                if active == limit {
+                    return false;
+                }
+                live[active] = j;
+                active += 1;
+            }
+        }
+        if active == 0 {
+            out.fill(0.0);
+            return true;
+        }
+
+        // The other seat's contiguous row is the negated transpose of ours.
+        // Ties use a separate unsigned matrix and the ordinary pricing path.
+        let net = &counts.net[if self.symmetric_support { 0 } else { 1 - p }];
+        if !counts.ties.is_empty() || net.len() != opponent.len() * out.len() {
+            return false;
+        }
+        prefix.masses_into(p, opponent, out);
+        price_sparse_turn_rows(net, opponent, &live[..active], price, out);
+        true
+    }
+}
+
+fn price_sparse_turn_rows(
+    net: &[i8],
+    opponent: &[f64],
+    live: &[usize],
+    price: &Price,
+    out: &mut [f64],
+) {
+    const BLOCK: usize = 128;
+    let width = out.len();
+    let tail_start = opponent.len() - opponent.len() % 4;
+    let (bulk, tail) = live.split_at(live.partition_point(|&j| j < tail_start));
+    for (block, masses) in out.chunks_mut(BLOCK).enumerate() {
+        let start = block * BLOCK;
+        let mut sums = [[0.0; BLOCK]; 4];
+        // The four chains and the trailing additions match the ordinary dot
+        // product. Each inner loop has independent f64 lanes for vectorization.
+        for &j in bulk {
+            let row = j * width + start;
+            let weight = -opponent[j];
+            for (sum, &count) in sums[j % 4].iter_mut().zip(&net[row..row + masses.len()]) {
+                *sum += f64::from(count) * weight;
+            }
+        }
+        for (i, value) in masses.iter_mut().enumerate() {
+            if *value == 0.0 {
+                continue;
+            }
+            let dot = sums.each_ref().map(|lane| lane[i]).into_iter().sum::<f64>();
+            let dot = tail.iter().fold(dot, |sum, &j| {
+                sum + f64::from(net[j * width + start + i]) * -opponent[j]
+            });
+            *value = *value * price.baseline + dot * price.net + 0.0 * price.ties;
+        }
+    }
 }
 
 // A prepared flop matrix can price independent contiguous own-hand rows.

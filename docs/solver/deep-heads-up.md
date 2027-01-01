@@ -93,6 +93,12 @@ Choose a reached combo in Solver or a played decision in Live Review and run **C
 
 ## Adaptive full-range browser WASM measurements
 
+See the [current DCFR results and 25 BB comparison](dcfr-expanded-2026-12-31.md)
+for the same games using the new worker. The measurements below document
+the earlier selective schedule at `9d887e212`.
+
+### Original expanded games
+
 The first nine cases use A♣ J♦ 7♥ and the same chart inputs as the Compact measurements below. The final case uses 2♥ 2♦ 2♣ and a loose-aggressive button to exercise the smaller raise above 1,810 combos. Each case ran once in a foreground, cross-origin-isolated tab in headless Chrome 159 on an Apple M5 with 16 GiB. The cases ran serially with fresh setup and threaded WASM workers.
 
 The size column gives the **extra flop bet / regular raise** as percentages of pot and pot after calling. Solve time runs from starting the solver worker through planning, training, f64 qualification and the first usable root view. It excludes chart preparation, UI painting and optional replay. After check times a separate request for the IP view without further training. WASM memory excludes the browser's other allocations.
@@ -118,7 +124,7 @@ Only the 100 BB 5-bet case took under ten seconds. In the 200 BB baseline single
 
 ### Reproduction
 
-1. Run `npm run build` and serve it with `npm start`.
+1. To reproduce the original schedule, run `npm run build` at `9d887e212` and serve it with `npm start`.
 2. Run `node scripts/postflop/deep-benchmark-input.mjs --expanded`. Execute its output on that build's origin in an isolated foreground Chrome tab with cross-origin isolation. Avoid overlapping builds or benchmarks.
 3. Wait for `globalThis.deepReport.pending` to be false. Check the report and each row for errors. The [runner](../../scripts/postflop/deep-benchmark.js) records the game, worker options, timings, memory, qualification values and frozen views. To retain a run, gzip the JSON representation of the completed report.
 4. Run `npx vitest run lib/postflop/full-range-expansion.test.ts lib/postflop/full-range-expanded-verification.test.ts lib/postflop/expanded-full-range-benchmark.test.ts`. These check the [committed measurements](../../data/postflop/expanded-full-range-studies-2026-12-31.json.gz), including chart reconstruction, legal actions, best-response arithmetic and blocker-conditioned reach after both players' bets and raises. They do not repeat training.

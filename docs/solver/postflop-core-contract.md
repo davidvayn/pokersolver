@@ -519,6 +519,38 @@ retains the original f64 summation order within a row. The extra job
 records and buffers fit the existing 2 MiB allowance. A payoff needing
 the asymmetric odd-pot transpose still takes the original path.
 
+The flop-only `"wide-flop-cycle"` schedule uses
+`exact-flop-turn-river-weighted-dcfr-cycle-v1`. It extends the selective
+schedule for one-raise charts. On deep flops with both stacks at least ten
+times the starting pot, it multiplies later-street initial regret scales
+by the ratio of the starting pot to the pot entering that street. This
+reduces the influence of the strength prior after large bets. Initial
+action probabilities and zero initial average mass are unchanged.
+
+The threaded queue allows nine strategic flop histories and eleven
+cached forced runouts within an 8 MiB job allowance. It groups jobs by
+public turn card, then by node, and still sums the values in each history's
+original card order. It uses no sampled priority hint. Unsupported shapes
+fall through to the existing chance traversal before any table updates.
+Every private combo, strategic history and legal arrival remains in the
+game. An all-in on the turn with fewer than one in eight opposing rows
+nonzero can read the transposed counts for each nonzero row, retaining
+the four f64 reduction chains. The dense path handles ties requiring
+separate counts, unavailable transposes and broader reaches.
+
+Two more river shapes can train directly on packed rows. When only
+check and shove are available the solver still records each average
+every iteration. When a regular opening allows a raise to all-in,
+the ordinary bet has three distinct responses. Only the chips from
+the fold branch contribute to fold value. The solver includes both
+additional showdowns and the bettor's final fold/call decision. This
+shape uses the same rotating average weights as selective training.
+Regret updates still use fresh payoffs for both players on every pass.
+For certification, forced flop runouts may use the prepared integer
+win/loss and tie counts for all ordered deals with f64 weighting. A
+missing count table falls back to card-by-card f64 evaluation. Any
+subtree with strategic choices retains both complete best responses.
+
 In the frozen audit a forced chance subtree with no strategic rows
 produces the same profile and best-response values. Compute this
 vector once for that seat. Other subtrees retain the full response
@@ -583,7 +615,8 @@ their initial intervals of 88/100/108 and 100/108/116 respectively.
 These intervals are empirical. All three schedules use the same rule for
 subsequent checks as accelerated, compact and seeded solves.
 
-The browser also tries `"wide-flop-selective"` for the
+The browser normally tries `"wide-flop-cycle"` and then the original
+`"wide-flop-selective"` layout for the
 [one-raise chart tree](deep-heads-up.md#choosing-the-betting-menu) at a
 target of 0.5% or tighter. This path recognizes a fresh OOP flop with equal
 stacks, a 1 BB minimum bet, 33% among the flop openings, 50% turn and
@@ -594,6 +627,18 @@ This path permits uneven and narrow ranges, up to 1,176 live combos per
 seat, without a minimum stack-to-pot ratio. If serial f64 is over budget,
 the worker can also try serial packed training after the eligible threaded
 plans. Preview and start require an identical game and budget throughout.
+For charts that limit raises to the flop and have more than twenty pots
+behind, the worker keeps the original selective layout. The cycle schedule
+required more updates on the 200 BB single-raised benchmark. The cutoff
+is empirical and leaves the betting menu unchanged.
+On a Standard chart with at most half a pot behind, up to 256 combos per
+seat and up to ten million projected cells, the first exact check is at
+32 updates. After a miss, the measured gap schedules another check no
+later than the original first checkpoint. With one to two pots behind,
+up to 256 combos per seat and more than ten million projected cells, the
+cycle schedule starts full checks at 104 updates on Standard charts. In
+the two measured games the earlier check at 88 was unsuccessful. A miss
+never relaxes the target.
 The same full f64 response check covers all legal branches of the frozen
 game. This selection changes neither the core wire format nor the replay
 identity of existing schedules.

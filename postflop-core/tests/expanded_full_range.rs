@@ -16,6 +16,7 @@ use serde_json::json;
 const STANDARD: f64 = 0.005;
 const BUDGET: u64 = 768 * 1024 * 1024;
 const COMPACT: &str = "wide-flop-selective";
+const CYCLE: &str = "wide-flop-cycle";
 
 fn expanded_game() -> GameSpec {
     let to = |chips| Size::To { chips };
@@ -108,8 +109,16 @@ fn full_flop_ranges_and_raises_fit_the_compact_plan() {
     game.ranges = [full_range.clone(), full_range];
 
     let compact = RiverSolve::plan(&request(&game, COMPACT), 10).unwrap();
+    let cycle = RiverSolve::plan(&request(&game, CYCLE), 10).unwrap();
     let classic = RiverSolve::plan(&request(&game, "classic"), 10).unwrap();
     assert!(compact.fits);
+    assert!(cycle.fits);
+    assert_eq!(cycle.game_key, compact.game_key);
+    assert_eq!(cycle.maximum_private_rows, 1176);
+    assert_eq!(
+        cycle.combo_action_cells_upper_bound,
+        compact.combo_action_cells_upper_bound
+    );
     assert!(!classic.fits);
     assert_eq!(compact.maximum_private_rows, 1176);
     assert_eq!(compact.game_key, classic.game_key);
@@ -126,8 +135,17 @@ fn full_flop_ranges_and_raises_fit_the_compact_plan() {
 
 #[test]
 fn cold_expanded_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
+    verify_expanded_policy(COMPACT);
+}
+
+#[test]
+fn cycle_policy_matches_pairwise_best_responses_with_short_all_in_raises() {
+    verify_expanded_policy(CYCLE);
+}
+
+fn verify_expanded_policy(schedule: &str) {
     let game = expanded_game();
-    let encoded = request(&game, COMPACT);
+    let encoded = request(&game, schedule);
     let run = || {
         let mut solve = RiverSolve::from_json(&encoded).unwrap();
         solve.step(8).unwrap();
@@ -221,4 +239,50 @@ fn cold_expanded_policy_matches_pairwise_best_responses_with_short_all_in_raises
     ]);
     assert!(river.actions[2].all_in);
     assert_eq!(river.actions[2].id, "wager:1500");
+}
+
+#[test]
+#[cfg(feature = "parallel")]
+fn cycle_dispatches_nine_histories_without_changing_card_or_lane_reductions() {
+    // Check through, bet/call or bet/raise/call for two sizes from each
+    // position. Every history has all 49 public turns and all legal rivers.
+    let mut game = expanded_game();
+    game.pot_before_street = 5000;
+    game.stacks = [97500; 2];
+    game.street_bets = [0; 2];
+    game.acted = [false; 2];
+    game.last_full_raise = 1000;
+    game.betting.max_raises = Some(1);
+    let pot = |basis_points| Size::Pot { basis_points };
+    let jam = Size::To { chips: 97500 };
+    game.betting.streets[0] = StreetGrid {
+        bets: std::array::from_fn(|_| vec![pot(3300), pot(15000), jam.clone()]),
+        raises: std::array::from_fn(|_| vec![pot(5000), jam.clone()]),
+    };
+    game.betting.streets[2] = StreetGrid {
+        bets: std::array::from_fn(|_| vec![pot(7500), jam.clone()]),
+        raises: [vec![], vec![]],
+    };
+    let encoded = request(&game, CYCLE);
+    let calculate = |threads, split| {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap()
+            .install(|| {
+                let mut solve = RiverSolve::from_json(&encoded).unwrap();
+                if split {
+                    solve.step(1).unwrap();
+                    solve.step(2).unwrap();
+                } else {
+                    solve.step(3).unwrap();
+                }
+                solve.check().unwrap()
+            })
+    };
+    let serial = calculate(1, false);
+    let parallel = calculate(3, true);
+    assert_eq!(serial.game_key, parallel.game_key);
+    assert_eq!(serial.strategy_key, parallel.strategy_key);
+    assert_eq!(json!(serial.quality), json!(parallel.quality));
 }

@@ -8,7 +8,7 @@ import type { AdaptiveAudit, CoreReply, CoreRequest, ExpandedAudit, PostflopGame
 import { restoreStudyLine, reviewStudyLine } from './restore';
 import { FrozenViews } from './frozen-views';
 import { LivePlay } from './live-play';
-import { runoutChecks, runoutSchedule, shouldCheckPolicy, useCompactFlopSchedule, useSeededFlopSchedule, useWideFlopSchedule } from './quality';
+import { compactTrainingSchedules, runoutChecks, runoutSchedule, shouldCheckPolicy, useCompactFlopSchedule, useSeededFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PreviewRequest, PreviewReply } from './preview';
 
 // Each worker retains one study. The audit reference and any river trial use
@@ -149,7 +149,7 @@ function planAudit(game: PostflopGameSpec, options: RiverOptions, retainedBytes:
   const classic = preflight();
   const schedules: Array<TrainingSchedule | undefined> = [];
   if (lanes && useCompactFlopSchedule(game, classic.plan, options.targetPotFraction)) {
-    schedules.push('wide-flop-selective');
+    schedules.push(...compactTrainingSchedules(game));
   }
   if (useWideFlopSchedule(game)) {
     if (useSeededFlopSchedule(game, classic.plan, options.targetPotFraction)) schedules.push('wide-flop-seeded');
@@ -234,7 +234,7 @@ function startAudit(identity: AuditIdentity, adaptive: boolean) {
     const { encoded, plan, schedule, combinedEstimatedPeakBytes } = planResidentAudit(game, adaptive);
     const warmStart = adaptive && schedule === 'wide-flop-seeded' && session!.has_warm_regrets();
     if (plan.gameKey === identity.gameKey) throw new Error('Expanded audit did not add any wagers');
-    const checks = schedule && schedule !== 'wide-flop' ? runoutChecks(plan, baseOptions!.targetPotFraction, schedule) : null;
+    const checks = schedule && schedule !== 'wide-flop' ? runoutChecks(plan, baseOptions!.targetPotFraction, schedule, game) : null;
     engine.postflop_reset_allocation_peak();
     const expanded = new engine.RiverSession(encoded);
     const phases = { preparationMs: performance.now() - auditStarted, trainingMs: 0, qualificationMs: 0, comparisonMs: 0 };
@@ -607,7 +607,7 @@ self.onmessage = async (event: MessageEvent<RiverRequest | PreviewRequest>) => {
     largeTree = plan.comboActionCellsUpperBound >= 5_000_000;
     wideFlop = schedule !== undefined;
     if (schedule && schedule !== 'wide-flop') {
-      checks = runoutChecks(plan, request.options.targetPotFraction, schedule);
+      checks = runoutChecks(plan, request.options.targetPotFraction, schedule, request.game);
       nextCheck = checks.first;
     }
     phases.preparationMs += performance.now() - mark;

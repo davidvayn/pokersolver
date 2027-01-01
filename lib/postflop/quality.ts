@@ -128,17 +128,48 @@ export function useCompactFlopSchedule(
     && game.ranges.every(range => liveCombos(game, range, 64) >= 64);
 }
 
+/** Use the same packed layouts for a fresh game and a retained-policy audit.
+ * The caller checks eligibility and the budget for each available layout. */
+export function compactTrainingSchedules(game: PostflopGameSpec): TrainingSchedule[] {
+  // Without raises on later streets, the very deep chart needed more
+  // updates on cycle and could not use the raised river kernel.
+  const useCycle = game.betting.maxRaises === 1
+    && (game.betting.includeAllIn || game.stacks[0] <= 20 * game.potBeforeStreet);
+  return useCycle ? ['wide-flop-cycle', 'wide-flop-selective'] : ['wide-flop-selective'];
+}
+
 // Call only after the all-in tables fit at the chosen lane count. Keep
 // early checks for smaller plans and the more permissive study targets.
 export function runoutChecks(
   plan: Pick<SolverPlan, 'maximumPrivateRows' | 'comboActionCellsUpperBound'>,
   targetPotFraction: number,
   schedule?: TrainingSchedule,
+  game?: PostflopGameSpec,
 ) {
   // These are empirical first audit times for each version. A miss
   // always schedules another full evaluation.
-  if (schedule === 'wide-flop-selective') {
+  if (schedule === 'wide-flop-selective' || schedule === 'wide-flop-cycle') {
     const first = plan.maximumPrivateRows <= 512 ? 88 : plan.maximumPrivateRows <= 1024 ? 98 : 106;
+    // With one to two pots behind, both measured narrow raised games
+    // missed at 88. Avoid that walk and the subsequent long estimate.
+    if (schedule === 'wide-flop-cycle' && game && targetPotFraction === DEFAULT_STUDY_TARGET
+      && plan.maximumPrivateRows <= 256 && plan.comboActionCellsUpperBound > LARGE_FLOP_CELLS
+      && game.stacks[0] >= game.potBeforeStreet && game.stacks[0] <= 2 * game.potBeforeStreet
+      && isRaiseEnabledChartFlop(game)) {
+      return { first: 104, next: nextBatchedCheck };
+    }
+    // The measured 100 BB five-bet chart game finished at 88 updates with
+    // 0.0342% NashConv. Try an earlier full check on similarly short, cheap
+    // trees. Keep the ordinary first checkpoint as a backstop after a miss.
+    if (game && targetPotFraction === DEFAULT_STUDY_TARGET && plan.maximumPrivateRows <= 256
+      && plan.comboActionCellsUpperBound <= LARGE_FLOP_CELLS
+      && game.stacks[0] <= game.potBeforeStreet / 2 && isRaiseEnabledChartFlop(game)) {
+      const next: typeof nextBatchedCheck = (iteration, quality) => {
+        const estimated = nextBatchedCheck(iteration, quality);
+        return iteration < first ? Math.min(first, estimated) : estimated;
+      };
+      return { first: 32, next };
+    }
     return { first, next: nextBatchedCheck };
   }
   if (schedule === 'wide-flop-adaptive') {

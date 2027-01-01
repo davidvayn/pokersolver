@@ -75,7 +75,7 @@ calculations](dcfr-river-checks-2026-12-22.md). Both earlier batched
 schedules remain available for explicit replay with their original caps.
 A new solve can return different frequencies at the same quality target.
 
-The worker tries [selective river averaging](dcfr-selective-2026-12-29.md) on
+The worker uses [selective river averaging](dcfr-selective-2026-12-29.md) on
 the [compact DCFR layout](dcfr-compact-2026-12-27.md) for two classes of games.
 One is a Standard flop with more than 256 live combinations on either side,
 at least 64 per player, threads, stacks at least ten times the pot, ten
@@ -85,13 +85,23 @@ Standard or tighter quality. This tree can use the general packed traversal
 even at low stack-to-pot ratios and with uneven ranges. The worker checks the
 compact layout against the selected budget even when the dense layout
 would exceed it. Training keeps 16-bit regrets and average masses with
-separate scales. The worker orders turn jobs by estimates of the gain
-from deviating on the river. Eligible cached flop all-ins share that
-queue. Every iteration computes current payoffs and updates all regrets.
+separate scales. The original selective schedule prioritizes turn jobs by
+estimates of the gain from deviating on the river. Raised charts first try
+[the cycle schedule](postflop-core-contract.md), which groups up to nine
+strategic flop histories by turn card, with no private-row sampling.
+When raises are limited to the flop and more than 20 pots remain behind,
+the worker keeps the selective schedule. The new schedule needed more
+updates on the [deep single-raised control](dcfr-expanded-2026-12-31.md).
+Eligible cached flop all-ins share the same queue. The original packed
+schedule remains available when the larger queue cannot fit. Every
+iteration computes current payoffs and updates all regrets.
 During updates 2–43 the worker rotates new average contributions among
-three groups of river subtrees. The other two groups retain their accumulated
+three groups of eligible river subtrees. The other two groups retain their accumulated
 mass with its usual discount. The solver resumes full averaging at 44.
-The schedule retains the [adaptive opening rule](dcfr-adaptive-2026-12-28.md).
+The cycle schedule also accelerates rivers with an all-in raise or only a
+shove among legal bets. At deep stacks it scales the initial regrets on
+later streets relative to the starting pot. The schedules retain the
+[adaptive opening rule](dcfr-adaptive-2026-12-28.md) on eligible openings.
 The compact, [accelerated](dcfr-accelerated-2026-12-27.md),
 [priority](dcfr-priority-2026-12-28.md) and adaptive versions remain available for
 explicit replay. Full f64 qualification, hashing and navigation read

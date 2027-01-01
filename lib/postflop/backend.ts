@@ -1,4 +1,4 @@
-import { runoutSchedule, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
+import { compactTrainingSchedules, runoutSchedule, useSeededFlopSchedule, useCompactFlopSchedule, useWideFlopSchedule } from './quality';
 import type { PostflopGameSpec, RiverOptions, TrainingSchedule } from './types';
 
 /** Execution changes only: every backend solves the same exact f64 game. */
@@ -95,24 +95,25 @@ export function chooseWorkerPlan(
   }
   const boardCards = game.board.length;
   const { targetPotFraction } = options;
-  const compactSchedule = 'wide-flop-selective';
-  let compactRefusal: SolverPlan | undefined;
+  let compactRefusal: { plan: SolverPlan; schedule: TrainingSchedule } | undefined;
   if (useCompactFlopSchedule(game, serial, targetPotFraction)) {
     // Compact tables can fit within a budget that rules out serial f64.
     const candidates = threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency);
     if (game.betting.maxRaises === 1 && !serial.fits) candidates.push(0);
-    for (const lanes of candidates) {
-      const plan = checkedPlan(serial, planner(lanes, compactSchedule));
-      if (plan.fits) return { plan, schedule: compactSchedule };
-      if (!compactRefusal || plan.estimatedPeakBytes < compactRefusal.estimatedPeakBytes) {
-        compactRefusal = plan;
+    for (const schedule of compactTrainingSchedules(game)) {
+      for (const lanes of candidates) {
+        const plan = checkedPlan(serial, planner(lanes, schedule));
+        if (plan.fits) return { plan, schedule };
+        if (!compactRefusal || plan.estimatedPeakBytes < compactRefusal.plan.estimatedPeakBytes) {
+          compactRefusal = { plan, schedule };
+        }
       }
     }
   }
 
   const plan = chooseSolverPlan(lanes => lanes === 0 ? serial : planner(lanes), boardCards, sharedMemory, hardwareConcurrency);
-  if (!plan.fits && compactRefusal && compactRefusal.estimatedPeakBytes < plan.estimatedPeakBytes) {
-    return { plan: compactRefusal, schedule: compactSchedule };
+  if (!plan.fits && compactRefusal && compactRefusal.plan.estimatedPeakBytes < plan.estimatedPeakBytes) {
+    return compactRefusal;
   }
   const wideFlop = useWideFlopSchedule(game);
   const runout = wideFlop && plan.fits ? runoutSchedule(plan.maximumPrivateRows) : null;

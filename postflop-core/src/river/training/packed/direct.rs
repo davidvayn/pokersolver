@@ -1,10 +1,13 @@
-//! Five-outcome river updates read regret policy directly from packed rows.
+//! Batched river updates read regret policy directly from packed rows.
 //! Only the owning player's updated rows need staging, one decision at a time.
 use super::{scratch, Discount, Node, Staging, Tables, Walk};
 use crate::river::{
     compact::fast::{pack_average_with_max, pack_regret_with_max},
     kernel::{self, RiverBatch},
 };
+
+mod jam;
+mod raised;
 
 const REGRET_CODES: f64 = i16::MAX as f64;
 const AVERAGE_CODES_SQUARED: f64 = (u16::MAX as f64) * (u16::MAX as f64);
@@ -38,8 +41,13 @@ impl Walk<'_> {
         scratch: &mut [scratch::Frame],
     ) -> bool {
         let root = &self.nodes[id];
-        if !root.river_block || root.children.len() != 3 {
-            return false;
+        if !root.river_block {
+            return self.turn_cycle
+                && self.river_direct_raised(id, own, opponent, value, tables, stage, scratch);
+        }
+        if root.children.len() != 3 {
+            return self.turn_cycle
+                && self.river_direct_jam(id, own, opponent, value, tables, stage, scratch);
         }
         let checked = &self.nodes[root.children[0]];
         let kernel = self.kernel(root);

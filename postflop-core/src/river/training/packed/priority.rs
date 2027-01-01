@@ -14,6 +14,9 @@ const CAP: usize = TURNS * HISTORIES;
 const HANDS: usize = crate::river::kernel::MAX_FULL_BATCH_HANDS;
 const RUNOUTS: usize = 3;
 const RUNOUT_CHUNKS: usize = 4;
+// Check-through, four bet/call lines, and four bet/raise/call lines.
+const FULL_HISTORIES: usize = 9;
+const FULL_RUNOUTS: usize = 11;
 
 pub(super) struct Order {
     gains: Vec<f64>,
@@ -44,7 +47,7 @@ struct Job<'a> {
     opponent: &'a [f64],
     value: &'a mut [f64],
     tables: Tables<'a>,
-    gain: &'a mut f64,
+    gain: Option<&'a mut f64>,
 }
 
 struct RunoutJob<'a> {
@@ -59,14 +62,20 @@ enum Work<'job, 'data> {
     Runout(&'job mut RunoutJob<'data>),
 }
 
-const _: () = assert!(
-    HISTORIES * (size_of::<Branch>() + (2 + TURNS) * HANDS * 8)
-        + CAP * (size_of::<Job>() + 8)
-        + RUNOUTS * (size_of::<Branch>() + 2 * HANDS * 8)
-        + RUNOUTS * RUNOUT_CHUNKS * size_of::<RunoutJob>()
+const fn dispatch_bytes(histories: usize, runouts: usize) -> usize {
+    histories * (size_of::<Branch>() + (2 + TURNS) * HANDS * 8)
+        + histories * TURNS * size_of::<Job>()
+        + CAP * size_of::<f64>()
+        + runouts * (size_of::<Branch>() + 2 * HANDS * 8)
+        + runouts * RUNOUT_CHUNKS * size_of::<RunoutJob>()
         + size_of::<Order>()
         + 4096
-        <= layout::COMPACT_CHANCE_JOBS_BYTES as usize
+}
+
+const _: () =
+    assert!(dispatch_bytes(HISTORIES, RUNOUTS) <= layout::COMPACT_CHANCE_JOBS_BYTES as usize);
+const _: () = assert!(
+    dispatch_bytes(FULL_HISTORIES, FULL_RUNOUTS) <= layout::CYCLE_CHANCE_JOBS_BYTES as usize
 );
 
 impl Walk<'_> {
@@ -84,9 +93,15 @@ impl Walk<'_> {
         if workers.is_empty() || own.len().max(opponent.len()) > HANDS {
             return None;
         }
+        let limits = if self.turn_cycle {
+            (FULL_HISTORIES, FULL_RUNOUTS)
+        } else {
+            (HISTORIES, RUNOUTS)
+        };
+        let (histories, runouts) = limits;
         // No policy writes before the fallback decision. Keep all histories
         // even when the player's current reach happens to be zero.
-        let mut branches = Vec::with_capacity(HISTORIES + RUNOUTS);
+        let mut branches = Vec::with_capacity(histories + runouts);
         if !self.collect(
             0,
             self.nodes.len(),
@@ -96,13 +111,15 @@ impl Walk<'_> {
             stage,
             scratch,
             &mut branches,
+            limits,
         ) || branches.iter().filter(|b| b.own.is_some()).count() < 2
         {
             return None;
         }
-        let mut jobs = Vec::with_capacity(CAP);
-        let mut runout_jobs = Vec::with_capacity(RUNOUTS * RUNOUT_CHUNKS);
+        let mut jobs = Vec::with_capacity(histories * TURNS);
+        let mut runout_jobs = Vec::with_capacity(runouts * RUNOUT_CHUNKS);
         let mut gains = order.gains.iter_mut();
+        let sample = (!self.turn_cycle).then_some(order.first);
         let mut position = 0;
         let mut first = 0;
         let mut regrets = &mut *tables.regrets;
@@ -152,23 +169,34 @@ impl Walk<'_> {
                     own: own_reach,
                     opponent: &branch.opponent,
                     value,
-                    gain: gains.next().expect("bounded job count"),
+                    gain: sample.map(|_| gains.next().expect("bounded job count")),
                     tables: Tables {
                         regrets: r,
                         average: a,
                         scales: s,
                         base: n.offset,
                         first: child,
-                        sample: Some(order.first),
+                        sample,
                         gain: 0.0,
                     },
                 });
             }
         }
-        if self.p == 1 {
-            order.first = (order.first + 1) % 16;
+        if self.turn_cycle {
+            // Neighboring jobs for the same turn use the same river kernels.
+            jobs.sort_unstable_by_key(|job| (self.nodes[job.child].state.board[3], job.child));
+        } else {
+            if self.p == 1 {
+                order.first = (order.first + 1) % 16;
+            }
+            jobs.sort_unstable_by(|a, b| {
+                b.gain
+                    .as_deref()
+                    .unwrap()
+                    .total_cmp(a.gain.as_deref().unwrap())
+                    .then(a.child.cmp(&b.child))
+            });
         }
-        jobs.sort_unstable_by(|a, b| b.gain.total_cmp(a.gain).then(a.child.cmp(&b.child)));
         let count = workers.len();
         // Start the original leading wave of turn jobs first. Root payoffs
         // can then overlap the remaining turn work, in the same worker scope.
@@ -212,9 +240,10 @@ impl Walk<'_> {
                         &mut [],
                         &mut [],
                     );
-                    // Smooth the alternating seats' estimates. This is only a
-                    // scheduling hint, never a stopping or pruning criterion.
-                    *job.gain = 0.75 * *job.gain + 0.25 * job.tables.gain;
+                    if let Some(gain) = &mut job.gain {
+                        // Smooth the alternating seats' scheduling estimates.
+                        **gain = 0.75 * **gain + 0.25 * job.tables.gain;
+                    }
                 };
                 if i + 1 == count {
                     run()
@@ -239,13 +268,14 @@ impl Walk<'_> {
         stage: &mut Staging,
         scratch: &mut [scratch::Frame],
         branches: &mut Vec<Branch>,
+        limits: (usize, usize),
     ) -> bool {
         let n = &self.nodes[id];
         if n.state.phase == Phase::Chance {
             if n.offset != n.end_offset {
                 if n.state.board.len() != 3
                     || n.children.len() > TURNS
-                    || branches.iter().filter(|b| b.own.is_some()).count() == HISTORIES
+                    || branches.iter().filter(|b| b.own.is_some()).count() == limits.0
                 {
                     return false;
                 }
@@ -260,7 +290,7 @@ impl Walk<'_> {
             } else if self.adaptive
                 && n.state.board.len() == 3
                 && own.len() >= 256
-                && branches.iter().filter(|b| b.own.is_none()).count() < RUNOUTS
+                && branches.iter().filter(|b| b.own.is_none()).count() < limits.1
                 && self
                     .runouts
                     .and_then(|runouts| runouts.flop_rows(id, self.p))
@@ -306,7 +336,9 @@ impl Walk<'_> {
                 (own, reach)
             };
             let next = n.children.get(i + 1).copied().unwrap_or(end);
-            if !self.collect(child, next, mine, other, tables, stage, tail, branches) {
+            if !self.collect(
+                child, next, mine, other, tables, stage, tail, branches, limits,
+            ) {
                 return false;
             }
         }

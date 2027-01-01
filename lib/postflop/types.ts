@@ -53,7 +53,8 @@ export type CoreReply = { schemaVersion: 1; ok: true; result: CoreInspection }
 export interface RiverOptions { targetPotFraction: number; memoryBudgetBytes: number }
 export type TrainingSchedule = 'classic' | 'wide-flop' | 'wide-flop-runout' | 'wide-flop-dense'
   | 'wide-flop-extended' | 'wide-flop-batched' | 'wide-flop-batched-extended' | 'wide-flop-seeded'
-  | 'wide-flop-compact' | 'wide-flop-accelerated' | 'wide-flop-priority' | 'wide-flop-adaptive' | 'wide-flop-selective';
+  | 'wide-flop-compact' | 'wide-flop-accelerated' | 'wide-flop-priority' | 'wide-flop-adaptive' | 'wide-flop-selective'
+  | 'wide-flop-cycle';
 export interface AdaptiveAudit {
   screenedCandidates: number;
   legalCandidates: number;

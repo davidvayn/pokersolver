@@ -56,6 +56,20 @@ describe('full-range flop sizing', () => {
     expect(plan).toMatchObject({ fits: true, workerThreads: 10, maximumPrivateRows: Math.max(...counts) });
   });
 
+  it.each([
+    [100, 'single', 'wide-flop-cycle'],
+    [200, 'single', 'wide-flop-selective'],
+    [200, 'threeBet', 'wide-flop-cycle'],
+  ] as const)('uses the measured schedule at %i BB in a %s game', (depth, line, expected) => {
+    const { game, metadata } = buildDeepSetup({ depth, line, board: 'Ac Jd 7h', expanded: true });
+    const options = { targetPotFraction: 0.005, memoryBudgetBytes: deepStudyBudget(metadata) };
+    const { plan, schedule } = chooseWorkerPlan((lanes, trainingSchedule) =>
+      decodeSolverPlan(wasm.postflop_solver_plan(JSON.stringify({ game, options, trainingSchedule }), lanes), lanes),
+    game, options, true, 10);
+    expect(schedule).toBe(expected);
+    expect(plan.fits).toBe(true);
+  });
+
   it.each(deepSpots)('keeps every exact combo and the three original bet sizes in the $depth BB $line game', ({ depth, line }) => {
     const input = buildDeepSetup({ depth, line, board: 'Ac Jd 7h' }).game;
     const base = structuredClone(input);
