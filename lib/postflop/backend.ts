@@ -99,7 +99,9 @@ export function chooseWorkerPlan(
   let compactRefusal: SolverPlan | undefined;
   if (useCompactFlopSchedule(game, serial, targetPotFraction)) {
     // Compact tables can fit within a budget that rules out serial f64.
-    for (const lanes of threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency)) {
+    const candidates = threadedLanes(serial, boardCards, sharedMemory, hardwareConcurrency);
+    if (game.betting.maxRaises === 1 && !serial.fits) candidates.push(0);
+    for (const lanes of candidates) {
       const plan = checkedPlan(serial, planner(lanes, compactSchedule));
       if (plan.fits) return { plan, schedule: compactSchedule };
       if (!compactRefusal || plan.estimatedPeakBytes < compactRefusal.estimatedPeakBytes) {

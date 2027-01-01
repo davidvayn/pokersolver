@@ -6,7 +6,7 @@ import { PokerCard } from '@/components/cards/PokerCard';
 import { cardToStr } from '@/lib/cards';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import type { LiveSeat } from '@/lib/postflop/live-types';
-import type { PostflopStudy, StudyState } from '@/lib/postflop/session';
+import { usesExpandedChartTree, type PostflopStudy, type StudyState } from '@/lib/postflop/session';
 import { streetName } from '@/lib/postflop/study';
 import type { DecisionCheckSource } from './DecisionCheck';
 import { LiveReview } from './LiveReview';
@@ -62,7 +62,7 @@ export function LiveTrainer({ study, state, onReturn, onChangeSpot, decisionChec
           {live ? handOver ? 'Hand complete' : 'Live hand' : 'Play this spot'}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {streetName(board.length)} · {quality}% NashConv · target ≤{snapshot.quality.requestedPotFraction * 100}% of starting pot
+          {streetName(board.length)} · {quality}% {usesExpandedChartTree(state) ? 'expanded-tree NashConv' : 'NashConv'} · target ≤{snapshot.quality.requestedPotFraction * 100}% of starting pot
         </p>
         {adjustment && <p className="text-xs text-muted">{seatName(adjustment.seat)} uses the {adjustment.status === 'wider' ? 'widened' : 'baseline'} range.
           {hero === adjustment.seat && ' You are playing that seat.'}</p>}

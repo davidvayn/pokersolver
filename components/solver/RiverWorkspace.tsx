@@ -14,7 +14,7 @@ import { StrategyView, colorForActions } from '@/components/solver/SolverResults
 import { Select } from '@/components/ui/Select';
 import { BETTING_MENUS, prepareBettingMenu, RIVER_MENU_REASON, type BettingMenu } from '@/lib/postflop/menus';
 import { previewGame } from '@/lib/postflop/preview';
-import { PostflopStudy, studyBusy, studySolvePending } from '@/lib/postflop/session';
+import { EXPANDED_STUDY_BUDGET, PostflopStudy, studyBusy, studySolvePending, usesExpandedChartTree } from '@/lib/postflop/session';
 import { DEEP_QUALITY_PRESETS, STUDY_QUALITY_PRESETS } from '@/lib/postflop/quality';
 import { actionLabel, configuredStudyGame, fastFlopExample, flopExample, pathEventLabel, riverStrategy, streetCards, streetName, type RiverDraft, type StudyStreet } from '@/lib/postflop/study';
 import type { CoreSize, PostflopGameSpec, RiverOptions } from '@/lib/postflop/types';
@@ -40,7 +40,7 @@ function EffectiveMenus({ game }: { game: PostflopGameSpec }) {
         </p>)}
       </li>)}
     </ul>
-    <p className="text-muted">Minimum bet {betting.minBet / unitsPerBb}bb · {betting.maxRaises === null ? 'no configured raise limit' : `${betting.maxRaises} ${betting.maxRaises === 1 ? 'raise' : 'raises'} per street`} · effective all-in size {betting.includeAllIn ? 'included when legal' : 'not added'}. Wagers still follow minimums, reopening and effective caps.</p>
+    <p className="text-muted">Minimum bet {betting.minBet / unitsPerBb}bb · {betting.maxRaises === null ? 'no configured raise limit' : `${betting.maxRaises} ${betting.maxRaises === 1 ? 'raise' : 'raises'} per street`} · automatic all-ins {betting.includeAllIn ? 'included when legal' : 'off, fixed targets still cap at the effective stack'}. Wagers still follow minimums, reopening and effective caps.</p>
   </div>;
 }
 
@@ -138,7 +138,9 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
   const label = (action: (typeof actions)[number]) => actionLabel(action, 1000, view?.state);
   const colors = colorForActions(actions.map(label));
   const quality = snapshot?.quality;
-  const menuLabel = BETTING_MENUS.find(item => item.value === menu)?.label;
+  const expandedChart = usesExpandedChartTree(state);
+  const budgetLabel = options.memoryBudgetBytes === EXPANDED_STUDY_BUDGET ? '4 GB' : `${options.memoryBudgetBytes / 1048576} MiB`;
+  const menuLabel = expandedChart ? 'Adaptive + raises' : BETTING_MENUS.find(item => item.value === menu)?.label;
   const addedSizeLabel = appliedExpansions.length === 1 ? expansionSizeLabel(appliedExpansions[0]) : `${appliedExpansions.length} audited sizes`;
   const undoLabel = state.lastExpansionCount > 1 ? 'Undo last menu change' : 'Undo last size';
   const clientTiming = state.reusedPolicyRuntime ? 'to switch strategies and verify the line' : 'form submission to first usable result frame';
@@ -224,7 +226,7 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
           <div className="flex flex-wrap items-center gap-x-4">
             {configButton('sizing', `Bet sizes · ${menuLabel}`)}
             {configButton('wagers', 'Betting state')}
-            {configButton('limits', `NashConv ${options.targetPotFraction * 100}% · ${options.memoryBudgetBytes / 1048576} MiB`)}
+            {configButton('limits', `NashConv ${options.targetPotFraction * 100}% · ${budgetLabel}`)}
             {configButton('details', 'Game details')}
           </div>
           <div aria-label="Solve preview" role="status" aria-atomic="true" className="min-w-0 text-xs text-muted">
@@ -254,6 +256,7 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
           <fieldset className="grid gap-3 grid-cols-2 lg:grid-cols-4"><legend className="mb-2 text-sm font-medium">River sizes</legend>
             {(['oopBet', 'ipBet', 'oopRaise', 'ipRaise'] as const).map(key => field(key, `River ${key.startsWith('oop') ? 'OOP' : 'IP'} ${key.endsWith('Bet') ? 'bets' : 'raises'}`))}
           </fieldset>
+          {expandedChart && !draft.allIn && <p className="text-xs text-muted">The fixed {draft.oopStack}bb targets include all-in openings on every street and all-in raises on the flop. Enabling automatic all-ins also allows later all-in raises.</p>}
           <p className="text-xs text-muted">Up to three regular sizes per grid, e.g. 33%,75%,125% or 8bb. Fixed sizes are street-local wager-to targets; pot raises use the pot after calling.</p>
           <div className="grid gap-3 sm:grid-cols-3">{field('minBet', 'Minimum opening bet (bb)')}{field('maxRaises', 'Maximum raises after opening bet')}<label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={draft.allIn} onChange={e => change('allIn', e.target.checked)} />Include effective all-in</label></div>
           <p className="text-xs text-muted">Leave the raise limit blank for no configured limit. Empty size grids allow check/call/fold and the optional all-in; minimum-raise and effective-stack rules still apply.</p>
@@ -271,7 +274,7 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
         <div id="study-limits" hidden={panel !== 'limits'} className="space-y-2 border-y border-border py-2">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select label="Solve quality · NashConv target" value={String(state.options.targetPotFraction)} onChange={value => study.edit({}, street, { targetPotFraction: Number(value) })} options={state.deep ? DEEP_QUALITY_PRESETS : STUDY_QUALITY_PRESETS} />
-            <Select label="Explicit working-memory budget" value={String(state.options.memoryBudgetBytes)} onChange={value => study.edit({}, street, { memoryBudgetBytes: Number(value) })} options={[{ value: '268435456', label: '256 MiB' }, { value: '536870912', label: '512 MiB (default)' }, { value: '1073741824', label: '1 GiB' }, { value: '2147483648', label: '2 GiB · above the 2GB soft goal' }]} />
+            <Select label="Explicit working-memory budget" value={String(state.options.memoryBudgetBytes)} onChange={value => study.edit({}, street, { memoryBudgetBytes: Number(value) })} options={[{ value: '268435456', label: '256 MiB' }, { value: '536870912', label: '512 MiB (default)' }, { value: '1073741824', label: '1 GiB' }, { value: '2147483648', label: '2 GiB · above the 2GB soft goal' }, { value: String(EXPANDED_STUDY_BUDGET), label: '4 GB · large trees' }]} />
           </div>
           <p className="text-xs text-muted">The target applies to both ranges and all legal future cards in the configured betting tree.</p>
         </div>
@@ -314,10 +317,11 @@ export function RiverWorkspace({ modes }: { modes?: ReactNode } = {}) {
         </>}
         <details className="min-w-0 open:w-full">
           <summary className="cursor-pointer py-1.5 font-medium text-muted">
-            NashConv <span className="text-accent">{(quality.attainedPotFraction * 100).toFixed(3)}%</span>
+            {expandedChart ? 'Expanded-tree NashConv' : 'NashConv'} <span className="text-accent">{(quality.attainedPotFraction * 100).toFixed(3)}%</span>
           </summary>
           {state.deep && <DeepSetupSummary metadata={state.deep.metadata} />}
           <p>{menuLabel}{appliedExpansions.length > 0 && ` + ${addedSizeLabel}`} · target ≤{quality.requestedPotFraction * 100}% · rake-free · browser-local</p>
+          {expandedChart && <p>Both best responses cover every weighted combo, legal runout and selected bet and raise in this expanded game. A further audit tests additional sizes.</p>}
           <p>Qualified for this configured {street === 'river' ? 'river' : `${street}-through-river`} game · NashConv {quality.nashConvBb.toFixed(5)} BB · target ≤{quality.requestedTargetBb.toFixed(5)} BB</p>
           <p>Response gains OOP / IP: {quality.responseGainBb.map(v => v.toFixed(5)).join(' / ')}bb. Exploitability = NashConv / 2: {quality.exploitabilityBb.toFixed(5)}bb per configured spot, not full-game bb/hand.</p>
           <p>{iterations.toLocaleString()} updates · {runtime?.clientElapsedMs === undefined ? 'Waiting for the first usable result frame' : `${(runtime.clientElapsedMs / 1000).toFixed(2)}s ${clientTiming}`} · {((runtime?.elapsedMs ?? 0) / 1000).toFixed(2)}s {workerTiming}. Projection {(snapshot!.estimatedPeakBytes / 1048576).toFixed(1)} MiB · peak allocator requests {((runtime?.allocatorPeakBytes ?? 0) / 1048576).toFixed(1)} MiB · WASM linear memory {((runtime?.wasmMemoryBytes ?? 0) / 1048576).toFixed(1)} MiB. Memory figures cover the solver allocations.</p>

@@ -9,7 +9,7 @@ import { hasLegacyDeepSampling, type DeepSetupResult } from './deep-setup-model'
 
 type Transport = Pick<RiverClient, 'start' | 'live' | 'endLive' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
-  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat };
+  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat; editedBetting?: boolean };
   live: LiveFrame | null; livePending: boolean; liveError: string | null;
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
   phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'activating' | 'cancelled' | 'error';
@@ -32,6 +32,17 @@ const clearedAudit = {
   riverTrials: [] as RiverTrial[], replayedTrial: false,
   auditCancelling: false, recommendation: null, recommendationOpportunity: null, recommendationReason: null,
 };
+export const EXPANDED_STUDY_BUDGET = 4_000_000_000;
+export function deepStudyBudget(metadata: DeepSetupResult['metadata']): number {
+  return metadata.expanded && metadata.line === 'single' ? EXPANDED_STUDY_BUDGET : 2 * 1024 ** 3;
+}
+
+/** A custom edit or further audited expansion has its own game identity. */
+export function usesExpandedChartTree(state: StudyState): boolean {
+  return state.deep?.metadata.expanded === true && !state.deep.editedBetting &&
+    state.menu === 'original' && state.appliedExpansions.length === 0;
+}
+
 export const studyBusy = (s: StudyState) => s.livePending || s.live !== null || s.phase === 'solving' || s.phase === 'restoring' || s.phase === 'navigating' || s.phase === 'auditing' || s.phase === 'activating';
 export const studySolvePending = (s: StudyState) => s.phase === 'solving'
   || s.phase === 'restoring' && s.runtime !== null && s.runtime.clientElapsedMs === undefined;
@@ -92,7 +103,7 @@ export class PostflopStudy {
     const { options } = this.state;
     this.edit(draft, 'flop', {
       targetPotFraction: Math.min(options.targetPotFraction, DEFAULT_STUDY_TARGET),
-      memoryBudgetBytes: Math.max(options.memoryBudgetBytes, 2 * 1024 ** 3),
+      memoryBudgetBytes: deepStudyBudget(metadata),
     }, 'original');
     this.set({ deep: { metadata, hero, preferredSeat }, path: [], unapplied: [], notice: '' });
     return true;
@@ -133,7 +144,10 @@ export class PostflopStudy {
       (['board', 'oopRange', 'ipRange', 'pot', 'oopStack', 'ipStack'] as const)
         .some(key => draft[key] !== this.state.draft[key]);
     if (changedGame) this.comparisonAudit = null;
-    const deep = changedRangeSource ? undefined : this.state.deep;
+    const source = this.state.deep;
+    const changedBetting = source?.metadata.expanded &&
+      (Object.keys(patch) as (keyof RiverDraft)[]).some(key => draft[key] !== this.state.draft[key]);
+    const deep = changedRangeSource ? undefined : changedBetting ? { ...source, editedBetting: true } : source;
     const nextOptions = { ...this.state.options, ...options };
     if (deep) nextOptions.targetPotFraction = Math.min(nextOptions.targetPotFraction, DEFAULT_STUDY_TARGET);
     this.invalidate({ draft, street, menu, menuNotice, options: nextOptions, deep,

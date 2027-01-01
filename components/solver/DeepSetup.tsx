@@ -7,8 +7,8 @@ import { Select } from '@/components/ui/Select';
 import { AppliedOpponent, OpponentRange, opponentForm, opponentInput } from './OpponentRange';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import { cardToStr, parseBoard } from '@/lib/cards';
+import type { CoreSize, PostflopGameSpec } from '@/lib/postflop/types';
 import {
-  DEEP_BET_SIZES,
   DEEP_LINE_LABELS,
   type DeepSetupInput,
   type DeepSetupMetadata,
@@ -19,6 +19,7 @@ const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const control = `min-h-11 min-w-0 rounded border border-border bg-bg px-3 text-sm text-fg ${focus}`;
 const field = 'grid min-w-0 gap-1 text-xs text-muted';
 const disclosure = `flex min-h-9 cursor-pointer list-none items-center rounded text-xs text-muted underline underline-offset-4 ${focus}`;
+const setupGrid = 'grid grid-cols-2 items-start gap-2 min-[360px]:[&>div>label]:col-span-1';
 const depths = [100, 200].map((depth) => ({ value: String(depth), label: `${depth} BB` }));
 
 export type DeepSetupAction = 'load' | 'solve' | 'play';
@@ -41,6 +42,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   }
   const [depth, setDepth] = useState<DeepSetupInput['depth']>(current?.depth ?? initial?.depth ?? 100);
   const [line, setLine] = useState<DeepSetupInput['line']>(current?.line ?? initial?.line ?? 'single');
+  const [expanded, setExpanded] = useState(current ? current.expanded === true : true);
   const [board, setBoard] = useState(current?.board.map(cardToStr).join(' ') ?? 'Ac Jd 7h');
   const [heroCards, setHeroCards] = useState(
     loaded?.hero ? cardsForCombo(loaded.hero.comboKey).map(cardToStr).join(' ') : '',
@@ -52,6 +54,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rangesOpen, setRangesOpen] = useState(false);
+  const [bettingOpen, setBettingOpen] = useState(false);
   const [preview, setPreview] = useState<{ input: DeepSetupInput; result?: DeepSetupResult; error?: string }>();
   const request = useRef<AbortController | null>(null);
   const applyNote = useId();
@@ -70,17 +73,20 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
         board,
         hero,
         opponent: opponentInput({ depth, line, seat: heroSeat === 0 ? 1 : 0 }, opponent),
+        ...(expanded ? { expanded: true } : {}),
       };
       return { input };
     } catch (caught) {
       return { error: caught instanceof Error ? caught.message : String(caught) };
     }
-  }, [depth, line, board, heroSeat, heroCards, opponent]);
+  }, [depth, line, board, heroSeat, heroCards, opponent, expanded]);
 
   const input = prepared.input;
   const currentPreview = input && preview?.input === input ? preview : undefined;
+  const previewEnabled = inline || rangesOpen || bettingOpen;
+  const previewError = prepared.error || currentPreview?.error;
   useEffect(() => {
-    if ((!inline && !rangesOpen) || !input || disabled || pending || currentPreview) return;
+    if (!previewEnabled || !input || disabled || pending || currentPreview) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       build(input, controller.signal)
@@ -96,7 +102,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [inline, rangesOpen, build, input, disabled, pending, currentPreview]);
+  }, [previewEnabled, build, input, disabled, pending, currentPreview]);
 
   async function load(action: DeepSetupAction) {
     if (disabled || request.current || opponent.pending) return;
@@ -175,9 +181,25 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
       </select>
     </label>
   );
+  const bettingField = (
+    <label className={field}>
+      Betting menu
+      <select
+        className={control}
+        value={expanded ? 'adaptive' : 'compact'}
+        onChange={(event) => {
+          setExpanded(event.target.value === 'adaptive');
+          setError(null);
+        }}
+      >
+        <option value="adaptive">Adaptive + raises</option>
+        <option value="compact">Compact</option>
+      </select>
+    </label>
+  );
   const opponentFields = (
     <OpponentRange
-      inline={inline}
+      inline
       depth={depth}
       line={line}
       seat={opponentSeat}
@@ -208,15 +230,25 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
             placeholder="As Kh"
           />
         </label>
+      </div>
+    </details>
+  );
+  const bettingPreview = (
+    <details className="min-w-0 open:basis-full" onToggle={(event) => setBettingOpen(event.currentTarget.open)}>
+      <summary className={disclosure}>Betting tree</summary>
+      <div className="max-w-prose space-y-2 pb-2 text-xs text-muted">
         <p>
-          The simplified preflop model keeps every unblocked combo with positive weight at its modeled frequency.
+          {expanded
+            ? 'Flop sizes adapt to the pot and effective stack. Expanded solves can use up to 4 GB of working memory.'
+            : 'The compact tree uses one percentage-of-pot bet per street and allows no raises. It uses a working-memory budget of at least 2 GiB.'}
         </p>
         <p>
-          Both seats can bet {DEEP_BET_SIZES.flop} on the flop, {DEEP_BET_SIZES.turn} on the turn and {DEEP_BET_SIZES.river}{' '}
-          on the river, or open all-in when legal. The menu allows zero raises. NashConv covers this postflop tree and these
-          ranges.
+          Both menus keep every unblocked weighted combo. The NashConv target is ≤0.5% of the starting pot or your
+          stricter setting. The check covers the full {expanded ? 'expanded' : 'compact'} tree for the selected sizes.
         </p>
-        <p>Loading sets Standard (≤0.5% NashConv) or keeps a stricter target, with a memory budget of at least 2 GiB.</p>
+        {currentPreview?.result && <DeepBettingPreview game={currentPreview.result.game} />}
+        {bettingOpen && !currentPreview?.result && !previewError && <p role="status">Preparing betting sizes…</p>}
+        {bettingOpen && previewError && !inline && !rangesOpen && <p role="alert">{previewError}</p>}
       </div>
     </details>
   );
@@ -296,20 +328,22 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
             </div>
           </div>
           <div className="min-w-0 space-y-2">
-            <div className="grid grid-cols-2 items-start gap-2 lg:grid-cols-3">
+            <div className={`${setupGrid} xl:grid-cols-4`}>
               {lineField}
               {heroSeatField}
+              {bettingField}
               {opponentFields}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-3">
               {actions}
               {options}
+              {bettingPreview}
               {currentPreview?.result && <DeepSetupSummary compact metadata={currentPreview.result.metadata} />}
             </div>
-            {(error || currentPreview?.error) && (
+            {(error || currentPreview?.error || bettingOpen && prepared.error) && (
               <p role="alert" className="text-sm">
-                {error || currentPreview?.error}
+                {error || currentPreview?.error || prepared.error}
               </p>
             )}
           </div>
@@ -334,7 +368,7 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
         className="min-w-0 space-y-2 border-t border-border py-2"
       >
         <legend className="sr-only">Deep heads-up flop setup</legend>
-        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+        <div className={`${setupGrid} sm:grid-cols-4`}>
           <label className={field}>
             Starting depth
             <select className={control} value={depth} onChange={(event) => changeDepth(event.target.value)}>
@@ -362,10 +396,14 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
           </label>
           {heroSeatField}
         </div>
-        {opponentFields}
+        <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-4">
+          {bettingField}
+          {opponentFields}
+        </div>
         <div className="flex flex-wrap items-center gap-x-3">
           {actions}
           {options}
+          {bettingPreview}
           <details className="min-w-0 open:basis-full" onToggle={(event) => setRangesOpen(event.currentTarget.open)}>
             <summary className={disclosure}>Preview ranges</summary>
             {rangesOpen && (
@@ -384,6 +422,59 @@ export function DeepSetup({ build, onLoad, disabled, initial, loaded, inline }: 
         )}
       </fieldset>
     </details>
+  );
+}
+
+const streets = ['Flop', 'Turn', 'River'];
+const seats = ['OOP (BB)', 'IP (BTN)'];
+
+function bettingSizes(sizes: CoreSize[], unitsPerBb: number, effectiveStack: number) {
+  return sizes.map((size) => {
+    if (size.kind === 'pot') return `${size.basisPoints / 100}%`;
+    return size.chips >= effectiveStack ? 'All-in' : `to ${size.chips / unitsPerBb} BB`;
+  }).join(', ');
+}
+
+export function DeepBettingPreview({ game }: { game: PostflopGameSpec }) {
+  const { maxRaises, includeAllIn, streets: grids } = game.betting;
+  const canRaise = maxRaises !== 0;
+  const laterStreetsHaveSizedRaises = grids.slice(1).some((grid) => grid.raises.some((sizes) => sizes.length > 0));
+  const effectiveStack = Math.min(...game.stacks);
+  const sizes = (entries: CoreSize[]) => bettingSizes(entries, game.unitsPerBb, effectiveStack);
+  return (
+    <div className="space-y-2">
+      <table className="w-full max-w-sm text-left">
+        <caption className="sr-only">Configured bets and raises by street and seat</caption>
+        <thead>
+          <tr>
+            <th scope="col" className="pb-1 pr-2">Street</th>
+            {seats.map((seat) => <th key={seat} scope="col" className="pb-1 pr-2">{seat}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {grids.map(({ bets, raises }, street) => (
+            <tr key={streets[street]} className="border-t border-border align-top">
+              <th scope="row" className="py-1 pr-2">{streets[street]}</th>
+              {([0, 1] as const).map((seat) => (
+                <td key={seat} className="py-1 pr-2">
+                  <div>{bets[seat].length > 0 ? `Bet ${sizes(bets[seat])}` : 'No sized bets'}</div>
+                  {raises[seat].length > 0 && <div>Raise {sizes(raises[seat])}</div>}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p>
+        {maxRaises === null ? 'Unlimited raises where offered.' : maxRaises === 0 ? 'Zero raises.' :
+          `Up to ${maxRaises} ${maxRaises === 1 ? 'raise' : 'raises'} per street where offered.`}{' '}
+        {includeAllIn && (canRaise ? 'All-in bets and raises appear where legal.' : 'All-in bets appear where legal.')}{' '}
+        {canRaise && !laterStreetsHaveSizedRaises && (includeAllIn
+          ? 'Turn and river raises are all-in only.'
+          : 'Turn and river have no raises.')}{' '}
+        {canRaise && 'Raise percentages use the pot after calling.'}
+      </p>
+    </div>
   );
 }
 

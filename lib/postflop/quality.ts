@@ -1,5 +1,5 @@
 import type { SolverPlan } from './backend';
-import type { PostflopGameSpec, RiverSnapshot, TrainingSchedule } from './types';
+import type { CoreSize, CoreStreetGrid, PostflopGameSpec, RiverSnapshot, TrainingSchedule } from './types';
 
 /** A stopping tolerance, never a different betting tree or continuation model.
  * Chart imports keep the Standard ceiling even when changing study settings. */
@@ -94,12 +94,36 @@ export function useSeededFlopSchedule(
   return plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && widths.every(n => n >= 64 && n <= 256);
 }
 
+function isRaiseEnabledChartFlop(game: PostflopGameSpec): boolean {
+  const { betting, stacks, unitsPerBb } = game;
+  if (game.board.length !== 3 || game.toAct !== 0 || game.acted.some(Boolean)
+    || game.streetBets.some(Boolean) || game.raises !== 0 || betting.maxRaises !== 1
+    || betting.minBet !== unitsPerBb || stacks[0] !== stacks[1]) return false;
+
+  const [flop, turn, river] = betting.streets;
+  const hasPotBet = (sizes: CoreSize[], basisPoints: number) => sizes.some(size =>
+    size.kind === 'pot' && size.basisPoints === basisPoints);
+  const hasShove = (sizes: CoreSize[]) => sizes.some(size => size.kind === 'to' && size.chips === stacks[0]);
+  const continuation = (grid: CoreStreetGrid, basisPoints: number) =>
+    grid.raises.every(sizes => sizes.length === 0) && grid.bets.every(sizes => hasPotBet(sizes, basisPoints)
+      && (betting.includeAllIn ? sizes.length === 1 : sizes.length === 2 && hasShove(sizes)));
+  return flop.bets.every(sizes => hasPotBet(sizes, 3300))
+    && (betting.includeAllIn || (game.potBeforeStreet === 5 * unitsPerBb
+      && flop.bets.every(hasShove) && flop.raises.every(hasShove)))
+    && continuation(turn, 5000) && continuation(river, 7500);
+}
+
 export function useCompactFlopSchedule(
   game: PostflopGameSpec,
   plan: Pick<SolverPlan, 'comboActionCellsUpperBound' | 'maximumPrivateRows'>,
   targetPotFraction: number,
 ): boolean {
-  return plan.maximumPrivateRows > 256 && plan.maximumPrivateRows <= 1176
+  if (plan.maximumPrivateRows > 1176) return false;
+  // Raised chart trees can be large even at low SPR and with narrow or
+  // uneven ranges. The general packed walk covers raises when a specialized
+  // betting shape does not apply. The same full-tree check qualifies it.
+  if (targetPotFraction <= DEFAULT_STUDY_TARGET && isRaiseEnabledChartFlop(game)) return true;
+  return plan.maximumPrivateRows > 256
     && plan.comboActionCellsUpperBound >= LARGE_FLOP_CELLS && eligibleSeededGame(game, targetPotFraction)
     && game.ranges.every(range => liveCombos(game, range, 64) >= 64);
 }

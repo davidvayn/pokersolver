@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PostflopStudy, studySolvePending } from './session';
+import { PostflopStudy, studySolvePending, usesExpandedChartTree } from './session';
 import type { RiverUpdate } from './client';
 import { applyExpansionBatch, buildAdaptiveGame, buildExpandedGame, expansionShortlist } from './expansion';
+import { buildDeepSetup } from './deep-setup';
 import { applyBettingMenu } from './menus';
 import { fastFlopExample, riverGame } from './study';
 import { testExpandedAudit, testKey, testRuntime, testSnapshot, testStrategyKey, testView } from './test-support';
@@ -455,6 +456,33 @@ describe('qualified decision replays and new preflop roots', () => {
     f.study.solve(); f.complete(); f.view(['check']);
     expect(f.study.decisionSource(f.state())!.retainedMemoryBytes).toBe(source.retainedMemoryBytes);
   });
+  it.each(['single', 'threeBet', 'fourBet', 'fiveBet'] as const)('loads the expanded %s chart directly and invalidates its label on manual edits', line => {
+    const f = setup();
+    const input = { depth: 200, board: 'Ac Jd 7h', line } as const;
+    const result = buildDeepSetup({ ...input, expanded: true });
+    f.study.edit({}, 'flop', { targetPotFraction: .02 });
+    expect(f.study.loadDeepSpot(result)).toBe(true);
+    expect(usesExpandedChartTree(f.state())).toBe(true);
+    expect(f.state().options).toEqual({
+      targetPotFraction: .005, memoryBudgetBytes: line === 'single' ? 4_000_000_000 : 2 * 1024 ** 3,
+    });
+    f.study.solve();
+    expect(f.game()).toEqual(result.game);
+    f.complete();
+    expect(f.study.decisionSource(f.state())?.game).toEqual(result.game);
+    f.study.edit({}, 'flop', { targetPotFraction: .001 });
+    expect(usesExpandedChartTree(f.state())).toBe(true);
+    f.study.setMenu('wide');
+    expect(usesExpandedChartTree(f.state())).toBe(false);
+    f.study.setMenu('original');
+    expect(usesExpandedChartTree(f.state())).toBe(true);
+    f.study.edit({ flopIpRaise: '' });
+    expect(usesExpandedChartTree(f.state())).toBe(false);
+    expect(f.study.loadDeepSpot(buildDeepSetup(input))).toBe(true);
+    expect(usesExpandedChartTree(f.state())).toBe(false);
+    expect(f.state().options).toEqual({ targetPotFraction: .001, memoryBudgetBytes: 2 * 1024 ** 3 });
+  });
+
   it('imports a weighted draft from the root, discards the previous path and clears metadata on custom inputs', () => {
     const f = setup();
     const draft = fastFlopExample();

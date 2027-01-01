@@ -106,6 +106,35 @@ describe('worker training layout selection', () => {
     expect(planner.mock.calls).toEqual([[0], [10, 'wide-flop-selective'], [8, 'wide-flop-selective']]);
   });
 
+  it('selects compact storage for a low-SPR chart raise tree with asymmetric support', () => {
+    const raised = benchmarkGame('flop-stress-deep-full');
+    raised.ranges = [raised.ranges[0].slice(0, 130), raised.ranges[1].slice(0, 18)];
+    raised.potBeforeStreet = 120_000;
+    raised.stacks = [40_000, 40_000];
+    raised.betting.maxRaises = 1;
+    raised.betting.includeAllIn = true;
+    const pot = (basisPoints: number) => ({ kind: 'pot', basisPoints } as const);
+    raised.betting.streets = [
+      { bets: [[pot(1000), pot(3300)], [pot(1000), pot(3300)]], raises: [[pot(1000)], [pot(1000)]] },
+      { bets: [[bet], [bet]], raises: [[], []] },
+      { bets: [[pot(7500)], [pot(7500)]], raises: [[], []] },
+    ];
+    const raisedLayout = (lanes: ComputeLanes, schedule?: TrainingSchedule) => ({
+      ...layout(lanes, schedule === 'wide-flop-selective' && lanes <= 8 ? 520_000_000 : 600_000_000, 130),
+      comboActionCellsUpperBound: 9_952_556,
+    });
+    const planner = vi.fn(raisedLayout);
+    expect(chooseWorkerPlan(planner, raised, options, true, 10)).toEqual({
+      plan: raisedLayout(8, 'wide-flop-selective'), schedule: 'wide-flop-selective',
+    });
+    expect(planner.mock.calls).toEqual([[0], [10, 'wide-flop-selective'], [8, 'wide-flop-selective']]);
+    planner.mockClear();
+    expect(chooseWorkerPlan(planner, raised, options, false, 10)).toEqual({
+      plan: raisedLayout(0, 'wide-flop-selective'), schedule: 'wide-flop-selective',
+    });
+    expect(planner.mock.calls).toEqual([[0], [0, 'wide-flop-selective']]);
+  });
+
   it('reports the lowest available memory rejection for preview and start', () => {
     const planner = (lanes: ComputeLanes, schedule?: TrainingSchedule) =>
       layout(lanes, schedule === 'wide-flop-selective' ? 700_000_000 + lanes * 1_000_000 : 1_000_000_000);

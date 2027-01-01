@@ -1,9 +1,8 @@
 import { comboKey, parseBoard, type Range } from '@/lib/cards';
 import { adaptedDeepFlop } from '@/lib/preflop/adaptive-deep';
 import { deepFlop } from '@/lib/preflop/deep';
-import { assertFullDeepSetup, DEEP_BET_SIZES, exactDeepRangeText, type DeepSetupInput, type DeepSetupResult } from './deep-setup-model';
+import { assertFullDeepSetup, exactDeepRangeText, prepareDeepDraftGame, type DeepSetupInput, type DeepSetupResult } from './deep-setup-model';
 import { cardsForCombo } from './live-ranges';
-import { initialRiverDraft, riverGame, type RiverDraft } from './study';
 
 export type { DeepSetupInput, DeepSetupMetadata, DeepSetupResult } from './deep-setup-model';
 
@@ -20,7 +19,7 @@ function hasCompatibleCombo(range: Range, cards: number[]): boolean {
 
 export function buildDeepSetup(input: DeepSetupInput): DeepSetupResult {
   assertFullDeepSetup(input);
-  const { depth, line, opponent } = input;
+  const { depth, line, opponent, expanded } = input;
   if (opponent && input.hero && input.hero.seat === opponent.seat) throw new Error('The opponent and exact hero combo must use different seats.');
   const board = exactCards(input.board, 3, 'the flop');
   const adapted = opponent && adaptedDeepFlop(depth, line, opponent.seat, opponent.evidence);
@@ -45,15 +44,10 @@ export function buildDeepSetup(input: DeepSetupInput): DeepSetupResult {
     throw new Error('The preflop ranges have no compatible private deal on this flop.');
   }
 
-  const draft: RiverDraft = {
-    ...initialRiverDraft, board, pot: String(potBb), oopStack: String(stackBb), ipStack: String(stackBb),
+  const { draft, game } = prepareDeepDraftGame({
+    board, pot: String(potBb), oopStack: String(stackBb), ipStack: String(stackBb),
     oopRange: exactDeepRangeText(available[0]), ipRange: exactDeepRangeText(available[1]),
-    flopOopBet: DEEP_BET_SIZES.flop, flopIpBet: DEEP_BET_SIZES.flop, flopOopRaise: '', flopIpRaise: '',
-    turnOopBet: DEEP_BET_SIZES.turn, turnIpBet: DEEP_BET_SIZES.turn, turnOopRaise: '', turnIpRaise: '',
-    oopBet: DEEP_BET_SIZES.river, ipBet: DEEP_BET_SIZES.river, oopRaise: '', ipRaise: '',
-    maxRaises: '0', allIn: true,
-  };
-  const game = riverGame(draft);
+  }, expanded);
   for (const [seat, range] of game.ranges.entries()) {
     if (range.length !== available[seat].size || range.some(({ comboKey, weight }) => available[seat].get(comboKey) !== weight)) {
       throw new Error('The prepared game must preserve every available combo and its original weight.');
@@ -66,6 +60,7 @@ export function buildDeepSetup(input: DeepSetupInput): DeepSetupResult {
       depth, line, board, potBb, stackBb,
       availableCombos: [available[0].size, available[1].size],
       usedCombos: [game.ranges[0].length, game.ranges[1].length],
+      ...(expanded === true ? { expanded: true } : {}),
       ...(opponent && adapted ? { adjustment: { ...adapted.adjustment, seat: opponent.seat, evidence: opponent.evidence } } : {}),
     },
     ...(hero ? { hero } : {}),

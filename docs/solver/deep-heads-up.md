@@ -7,7 +7,19 @@
 - **Practice → Live solver → Deep heads-up flop setup** uses the same builder. Choose **Load deep flop**, then solve the spot. Editing the imported ranges, stacks, pot or board switches to a custom game.
 - Each preview cell shows the sum of its weights divided by the number of unblocked combos in the class. A thin fill indicates a rare hand. The strategy grid scales the action colors together by the acting player's relative range weight. The split between colors gives the conditional strategy. The inspector gives the actual share of range and the action frequencies.
 
-The starting pot and stacks reflect matched commitments. Both players have a 33% pot opening bet on the flop, 50% on the turn and 75% on the river, plus legal opening all-ins and zero raises. The worker checks the memory plan for the actual game. A chart import sets a minimum budget of 2 GiB. A device that cannot run the full game may refuse it. The solver never removes hands to make a game fit.
+The starting pot and stacks reflect matched commitments. **Betting menu** changes the available actions while keeping the exact same private hands and weights. Open **Betting tree** to inspect the selected sizes before solving.
+
+### Choosing the betting menu
+
+**Compact** gives each seat a 33% pot opening bet on the flop, 50% on the turn and 75% on the river, plus legal opening all-ins and zero raises. **Adaptive + raises** is the default for new chart setups in both tabs. It keeps those openings, adds a second flop size and allows one raise over a flop bet. Calling a raise can still lead to another street.
+
+The [size selector](../../lib/postflop/adaptive-sizing.ts) screens 29 percentages from 5% to 400% for each seat's bet and raise. It scores gaps between existing bets, the effective stack, the cost of calling and the number of new legal actions. It favors an overbet when stacks allow one. The [expanded game](../../lib/postflop/full-range-expansion.ts) takes one new opening and one regular raise size per seat where legal. A raise percentage applies to the pot **after** calling and is added to the outstanding bet. Targets are rounded to 0.001 BB, capped at the effective stack and deduplicated. A regular raise has to meet the minimum increment.
+
+- In a 5 BB single-raised pot both seats can open for 1.65 BB, 7.5 BB or all-in. Normally, the 50% raise gives a raise to 5.8 BB or 17.5 BB respectively. A shove is also available. Turns and rivers retain the Compact actions, including opening shoves.
+- Above 1,810 combined positive-weight combos in single-raised pots, the setup chooses a 33.33% raise to stay within the browser memory plan. That gives a raise to 4.416 BB over 1.65 BB. Over 7.5 BB only the shove is large enough. This choice is made before training.
+- In 3-bet, 4-bet and 5-bet pots, a legal shove raise is also available on the turn and river. Regular raises are limited to the flop. For example, at 100 BB in a 5-bet pot, 10% of the 120 BB pot is 12 BB. The 10% raise over it goes to 26.4 BB. The original bettor may then fold or call.
+
+Chart imports set a working budget of 4 GB (4,000,000,000 bytes) for expanded single-raised pots and 2 GiB otherwise. The worker checks the actual game against the budget. A device that cannot allocate the full game may refuse it. It never removes hands or silently changes the requested tree. A second worker for an optional decision check may exceed the combined 4 GB limit even if the study fits on its own.
 
 ### What the numbers cover
 
@@ -24,7 +36,9 @@ Each chart uses 2,400 preflop DCFR iterations. For each split the generator uses
 
 The browser multiplies each seat's preflop action frequencies along the line and keeps every unblocked combo with positive reach. It round-trips weights through the editable range fields. A fixed hero hand must already be reachable and compatible with at least one opposing hand. Pinning it leaves the public solve unchanged. The two priors are conditioned on disjoint private cards, and actions and new cards update the posterior reaches.
 
-**Standard** requires the sum of both players' best-response gains (NashConv) to be at most 0.5% of the starting pot. A tighter target is preserved. The browser checks the actual frozen policy over the complete weighted ranges and every legal future card in the configured betting tree. The compact trainer can quantize regrets and average masses. Both best responses use double precision. Additional bet sizes need a separate expanded-tree audit. A qualified global result can still have unstable EVs for rare actions or hands.
+**Standard** requires the sum of both players' best-response gains (NashConv) to be at most 0.5% of the starting pot. A tighter target is preserved. The browser checks the actual frozen policy over the complete weighted ranges and every legal future card in the configured betting tree. The trainer can quantize regrets and average masses. Both best responses use double precision. A qualified global result can still have unstable EVs for rare actions or hands.
+
+**Expanded-tree NashConv** measures the strategy trained directly with the selected extra actions, including responses to them. The worker needs only one resident game. The number does not measure the cost of playing the Compact strategy against those actions. It also gives no bound on sizes the selector screened out, further raises or unrestricted no-limit play. The separate audit tools can test additional actions when memory permits.
 
 ## Opponent reads
 
@@ -77,7 +91,40 @@ Choose a reached combo in Solver or a played decision in Live Review and run **C
 - A chance-adjusted public path below 0.01%, zero reach, missing combo or missing EV prevents a reassuring verdict. Three qualified checkpoints are needed to report stability.
 - A replay must fit beside the active worker and its view allowance. Small checks have a 30-second deadline. Large flop checks can take up to five minutes. If required, the button asks for up to 4 GB of combined working memory for this replay. A memory refusal, the 4,096-update ceiling, missing warm-start provenance or changed strategy can make the check unavailable. Cancelling a replay leaves the study intact.
 
-## Full-range browser WASM measurements
+## Adaptive full-range browser WASM measurements
+
+The first nine cases use A♣ J♦ 7♥ and the same chart inputs as the Compact measurements below. The final case uses 2♥ 2♦ 2♣ and a loose-aggressive button to exercise the smaller raise above 1,810 combos. Each case ran once in a foreground, cross-origin-isolated tab in headless Chrome 159 on an Apple M5 with 16 GiB. The cases ran serially with fresh setup and threaded WASM workers.
+
+The size column gives the **extra flop bet / regular raise** as percentages of pot and pot after calling. Solve time runs from starting the solver worker through planning, training, f64 qualification and the first usable root view. It excludes chart preparation, UI painting and optional replay. After check times a separate request for the IP view without further training. WASM memory excludes the browser's other allocations.
+
+| BB | Pot | Read | OOP / IP combos | Bet / raise | Solve (s) | Updates | NashConv | After check (ms) | WASM MiB |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | Single-raised | Baseline | 621 / 948 | 150% / 50% | 89.64 | 122 | 0.4702% | 1.9 | 2795 |
+| 200 | Single-raised | Baseline | 778 / 993 | 150% / 50% | 162.25 | 170 | 0.4819% | 1.9 | 3353 |
+| 100 | 3-bet | Baseline | 324 / 320 | 150% / 37.5% | 70.89 | 128 | 0.4412% | 0.6 | 1069 |
+| 200 | 3-bet | Baseline | 284 / 354 | 150% / 50% | 109.64 | 152 | 0.4596% | 0.8 | 1376 |
+| 100 | 4-bet | Baseline | 144 / 141 | 12.5% / 50% | 22.89 | 116 | 0.4298% | 0.5 | 325 |
+| 200 | 4-bet | Baseline | 131 / 156 | 150% / 37.5% | 30.82 | 120 | 0.4286% | 0.8 | 392 |
+| 100 | 5-bet | Baseline | 130 / 18 | 10% / 10% | 2.59 | 88 | 0.0342% | 0.2 | 82 |
+| 200 | 5-bet | Baseline | 95 / 120 | 12.5% / 25% | 16.83 | 116 | 0.3870% | 0.4 | 259 |
+| 200 | 3-bet | LAG BB | 304 / 354 | 150% / 50% | 112.94 | 144 | 0.4716% | 0.8 | 1416 |
+| 200 | Single-raised | LAG BTN | 831 / 1149 | 150% / 33.33% | 155.56 | 182 | 0.4923% | 2.0 | 2979 |
+
+All ten games met 0.5% expanded-tree NashConv with ten compute lanes. Chart preparation took 9.7–31.5 ms. A separate navigation pass recorded the first check, both seats' responses to every non-all-in bet and the original bettors' responses to every legal non-all-in raise. Those requests together took 0.09–3.25 seconds per game, including the first check. The 96 recorded views include the ten roots. Latency on a new board or device can differ.
+
+The extra actions affected play. In the 100 BB 3-bet pot, OOP opened to 30 BB on 25.94% of weighted deals. After OOP checked, IP bet 30 BB on another 1.11% of all deals. A regular flop raise by either player occurred on 9.71% of deals across both opening sizes. These are sums of public path probabilities from the frozen strategy. They do not estimate a win rate or the cost of omitting a size.
+
+Only the 100 BB 5-bet case took under ten seconds. In the 200 BB baseline single-raised case, training accounted for 153.42 seconds and qualification for 6.73 seconds. The expanded game used 3,353 MiB of WASM linear memory and took 162.25 seconds, compared with the earlier 40.05-second Compact measurement. Both runs used all 778 OOP and 993 IP combos. They solve different betting games, so the percentages alone cannot rank their strategies against a common opponent.
+
+### Reproduction
+
+1. Run `npm run build` and serve it with `npm start`.
+2. Run `node scripts/postflop/deep-benchmark-input.mjs --expanded`. Execute its output on that build's origin in an isolated foreground Chrome tab with cross-origin isolation. Avoid overlapping builds or benchmarks.
+3. Wait for `globalThis.deepReport.pending` to be false. Check the report and each row for errors. The [runner](../../scripts/postflop/deep-benchmark.js) records the game, worker options, timings, memory, qualification values and frozen views. To retain a run, gzip the JSON representation of the completed report.
+4. Run `npx vitest run lib/postflop/full-range-expansion.test.ts lib/postflop/full-range-expanded-verification.test.ts lib/postflop/expanded-full-range-benchmark.test.ts`. These check the [committed measurements](../../data/postflop/expanded-full-range-studies-2026-12-31.json.gz), including chart reconstruction, legal actions, best-response arithmetic and blocker-conditioned reach after both players' bets and raises. They do not repeat training.
+5. Run `cargo test --release --locked --manifest-path postflop-core/Cargo.toml --features allocation-tracking,parallel --test expanded_full_range` for an independent pairwise response calculation on a smaller weighted flop, short all-ins and replay identity. The separate 1,176-by-1,176 test in that file checks an allocation plan only.
+
+## Compact full-range browser WASM measurements
 
 One production run per case used Ac Jd 7h in a foreground, cross-origin-isolated tab in headless Chrome 159 on an Apple M5 with 16 GiB and ten compute lanes. The cases ran serially. Each started a fresh range worker, then a fresh threaded WASM solver with a 2 GiB limit. Setup measures chart expansion and its reply. Solve includes worker startup, planning, training, complete qualification and delivery of the root view. After check measures navigation to IP on that same frozen policy. These are worker round trips. UI painting, optional replay and expanded-tree audits are outside the timings.
 

@@ -1,6 +1,6 @@
 import { comboKey, parseBoard } from '@/lib/cards';
 import type { DeepOpponentRead } from '@/lib/preflop/adaptive-deep-model';
-import { assertFullDeepSetup, exactDeepRangeText, hasLegacyDeepSampling, type DeepSetupInput, type DeepSetupResult } from './deep-setup-model';
+import { assertFullDeepSetup, exactDeepRangeText, hasLegacyDeepSampling, prepareDeepDraftGame, type DeepSetupInput, type DeepSetupResult } from './deep-setup-model';
 import { cardsForCombo } from './live-ranges';
 
 export type DeepSetupReply =
@@ -33,7 +33,8 @@ function matchesRange(
 
 function matchesSetup(result: DeepSetupResult | undefined, input: DeepSetupInput): boolean {
   const metadata = result?.metadata;
-  if (!metadata || metadata.depth !== input.depth || metadata.line !== input.line || hasLegacyDeepSampling(metadata) ||
+  if (typeof metadata !== 'object' || metadata === null || metadata.depth !== input.depth || metadata.line !== input.line ||
+      (input.expanded === true ? metadata.expanded !== true : Object.hasOwn(metadata, 'expanded')) || hasLegacyDeepSampling(metadata) ||
       'retainedWeightFraction' in metadata || !result?.draft || !result.game) return false;
 
   const { opponent } = input;
@@ -53,6 +54,13 @@ function matchesSetup(result: DeepSetupResult | undefined, input: DeepSetupInput
         !Array.isArray(usedCombos) || usedCombos.length !== 2 ||
         !matchesRange(ranges[0], board, result.draft.oopRange, availableCombos[0], usedCombos[0]) ||
         !matchesRange(ranges[1], board, result.draft.ipRange, availableCombos[1], usedCombos[1])) return false;
+    const { potBb, stackBb } = metadata;
+    if (typeof potBb !== 'number' || typeof stackBb !== 'number' || potBb <= 0 || stackBb <= 0 || potBb / 2 + stackBb !== input.depth) return false;
+    const expected = prepareDeepDraftGame({
+      board, pot: String(potBb), oopStack: String(stackBb), ipStack: String(stackBb),
+      oopRange: result.draft.oopRange, ipRange: result.draft.ipRange,
+    }, input.expanded);
+    if (JSON.stringify(expected.game) !== JSON.stringify(result.game) || JSON.stringify(expected.draft) !== JSON.stringify(result.draft)) return false;
     if (!input.hero) return result.hero === undefined;
 
     const { seat, cards } = input.hero;
@@ -89,9 +97,9 @@ export async function buildDeepSetupAsync(input: DeepSetupInput, signal: AbortSi
       };
       worker.onmessageerror = () => reject(new Error('Unreadable range preparation result'));
       worker.onmessage = ({ data }: MessageEvent<DeepSetupReply>) => {
-        if (data?.ok === false) return reject(new Error(data.message));
+        if (data?.ok === false && typeof data.message === 'string') return reject(new Error(data.message));
         if (data?.ok !== true || !matchesSetup(data.result, input)) {
-          return reject(new Error('The prepared ranges did not match this setup.'));
+          return reject(new Error('The prepared game did not match this setup.'));
         }
         resolve(data.result);
       };

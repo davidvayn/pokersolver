@@ -583,6 +583,21 @@ their initial intervals of 88/100/108 and 100/108/116 respectively.
 These intervals are empirical. All three schedules use the same rule for
 subsequent checks as accelerated, compact and seeded solves.
 
+The browser also tries `"wide-flop-selective"` for the
+[one-raise chart tree](deep-heads-up.md#choosing-the-betting-menu) at a
+target of 0.5% or tighter. This path recognizes a fresh OOP flop with equal
+stacks, a 1 BB minimum bet, 33% among the flop openings, 50% turn and
+75% river grids with no explicit later raises. Effective shoves use either
+the global flag or, for a 5 BB pot, explicit root-stack targets for openings
+and flop raises. The latter targets clip to the remaining effective stack.
+This path permits uneven and narrow ranges, up to 1,176 live combos per
+seat, without a minimum stack-to-pot ratio. If serial f64 is over budget,
+the worker can also try serial packed training after the eligible threaded
+plans. Preview and start require an identical game and budget throughout.
+The same full f64 response check covers all legal branches of the frozen
+game. This selection changes neither the core wire format nor the replay
+identity of existing schedules.
+
 Before the runout, dense or extended option the worker tries `"wide-flop-seeded"`
 for threaded Standard solves with 64–256 live combos per seat, at least ten
 million projected cells, no raises and one configured ordinary river bet

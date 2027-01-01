@@ -75,12 +75,14 @@ calculations](dcfr-river-checks-2026-12-22.md). Both earlier batched
 schedules remain available for explicit replay with their original caps.
 A new solve can return different frequencies at the same quality target.
 
-For Standard flops with more than 256 live combinations on either side,
-the worker tries [selective river averaging](dcfr-selective-2026-12-29.md) on
-the [compact DCFR layout](dcfr-compact-2026-12-27.md). This
-requires threads, at least 64 live combinations per player, stacks at
-least ten times the pot, ten million projected cells, all-ins enabled,
-no raises and one ordinary river bet per player. The worker checks the
+The worker tries [selective river averaging](dcfr-selective-2026-12-29.md) on
+the [compact DCFR layout](dcfr-compact-2026-12-27.md) for two classes of games.
+One is a Standard flop with more than 256 live combinations on either side,
+at least 64 per player, threads, stacks at least ten times the pot, ten
+million projected cells, all-ins enabled, no raises and one ordinary river
+bet per player. The other is the one-raise chart tree described below at
+Standard or tighter quality. This tree can use the general packed traversal
+even at low stack-to-pot ratios and with uneven ranges. The worker checks the
 compact layout against the selected budget even when the dense layout
 would exceed it. Training keeps 16-bit regrets and average masses with
 separate scales. The worker orders turn jobs by estimates of the gain
@@ -190,7 +192,16 @@ not activate a general 100bb full-hand model.
 ## Live postflop hands
 
 [Deep heads-up setups](deep-heads-up.md) provide 100 and 200 BB weighted
-starting ranges for the postflop worker. Both seats keep every positive-weight
+starting ranges for the postflop worker. Solver and Live Practice default to
+**Adaptive + raises**. The setup worker selects a second opening bet and
+a regular raise size per seat for the flop. It preserves Compact's 33%, 50%
+and 75% openings and opening shoves. The single-raised tree limits shove
+raises to the flop and uses a 4 GB budget. Other expanded pots also allow
+shove raises on later streets and start with 2 GiB. The worker directly solves
+and checks the selected expanded game. Auditing deviations beyond that menu
+is a separate operation. **Compact** and existing setup requests without
+`expanded: true` retain the original raise-free game.
+Both seats keep every positive-weight
 combination after board removal. The range editor groups complete classes
 only when every surviving weight agrees. River evaluation can reuse a score
 for equal ranks and identical flush possibilities, and it computes compact

@@ -36,7 +36,7 @@ export type DecisionReplayResponse = ReplayIdentity & (
 const MAX_ITERATIONS = 4096;
 const LATER_CHECKS = 4;
 const MIN_MEMORY_BYTES = 16 * 1024 * 1024;
-const MAX_COMBINED_MEMORY_BYTES = 4_000_000_000;
+export const MAX_COMBINED_MEMORY_BYTES = 4_000_000_000;
 const FLOP_ALGORITHM = 'exact-flop-turn-river';
 const SCHEDULES: ReadonlyMap<string, TrainingSchedule> = new Map([
   ['exact-river-dcfr-1.5-0-2-f64-v1', 'classic'],

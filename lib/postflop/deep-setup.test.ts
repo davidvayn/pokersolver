@@ -43,12 +43,57 @@ describe('deep heads-up flop setup', () => {
       return { bets: [[size], [size]], raises: [[], []] };
     }));
     expect(metadata).toMatchObject({ depth, line, potBb: pot, stackBb: stack });
+    expect(metadata).not.toHaveProperty('expanded');
 
     const expected = deepFlop(depth, line).ranges.map(range => exactUnblocked(range, game.board));
     expect(sortedRanges(game)).toEqual(expected);
     const counts = expected.map(range => range.length);
     expect(metadata.availableCombos).toEqual(counts);
     expect(metadata.usedCombos).toEqual(counts);
+  });
+
+  it.each([
+    [100, 'single'], [100, 'threeBet'], [100, 'fourBet'], [100, 'fiveBet'],
+    [200, 'single'], [200, 'threeBet'], [200, 'fourBet'], [200, 'fiveBet'],
+  ] as const)('round-trips the expanded %s BB %s game with every original weight', (depth, line) => {
+    const request = { ...input, depth, line };
+    const narrow = buildDeepSetup(request);
+    const expanded = buildDeepSetup({ ...request, expanded: true });
+    expect(expanded.metadata).toEqual({ ...narrow.metadata, expanded: true });
+    expect(expanded.game).toEqual(riverGame(expanded.draft));
+    expect(expanded.draft.maxRaises).toBe('1');
+    expect(expanded.game.betting.maxRaises).toBe(1);
+    expect({ ...expanded.game, betting: narrow.game.betting }).toEqual(narrow.game);
+    if (line === 'single') {
+      const shove = `${narrow.metadata.stackBb}bb`;
+      expect(expanded.draft.allIn).toBe(false);
+      for (const key of ['flopOopBet', 'flopIpBet', 'flopOopRaise', 'flopIpRaise', 'turnOopBet', 'turnIpBet', 'oopBet', 'ipBet'] as const) {
+        expect(expanded.draft[key].split(',')).toContain(shove);
+      }
+    }
+  });
+
+  it('retains the narrow v2 setup when expansion is explicitly disabled', () => {
+    expect(buildDeepSetup({ ...input, expanded: false })).toEqual(buildDeepSetup(input));
+  });
+
+  it('preserves the opponent-adjusted ranges and pinned combo in the expanded game', () => {
+    const request = {
+      ...input,
+      opponent: { seat: 0, evidence: { profile: 'loosePassive' } },
+      hero: { seat: 1, cards: 'As Kd' },
+    } as const;
+    const narrow = buildDeepSetup(request);
+    const expanded = buildDeepSetup({ ...request, expanded: true });
+    expect(expanded.metadata.adjustment?.status).toBe('wider');
+    expect(expanded.metadata).toEqual({ ...narrow.metadata, expanded: true });
+    expect(expanded.hero).toEqual(narrow.hero);
+    expect(expanded.game.ranges).toEqual(narrow.game.ranges);
+    expect(expanded.game).toEqual(riverGame(expanded.draft));
+  });
+
+  it('rejects a malformed betting mode', () => {
+    expect(() => buildDeepSetup({ ...input, expanded: 'true' } as unknown as DeepSetupInput)).toThrow(/Invalid preflop betting mode/);
   });
 
   it('keeps the exact board-legal weights when the flop changes', () => {

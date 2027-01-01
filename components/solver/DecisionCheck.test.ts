@@ -22,6 +22,17 @@ describe('Decision check display', () => {
     expect(render({ view: { ...view, strategyKey: 'e'.repeat(64) } })).toBe('');
   });
 
+  it('keeps the study available without offering a replay that cannot fit', () => {
+    const game = testGame([0, 5, 10]);
+    const view = testView(game);
+    const options = { ...testOptions, memoryBudgetBytes: 4_000_000_000 };
+    const snapshot = { ...testSnapshot(game, options), estimatedPeakBytes: 3_600_000_000 };
+    const source = { game, snapshot, options, retainedMemoryBytes: 3_000_000_000 };
+    const html = renderToStaticMarkup(React.createElement(SolverComboDecisionCheck, { source, view, comboKey: view.rows[0].comboKey }));
+    expect(html).toContain('Local convergence is unverified');
+    expect(html).not.toContain('<button');
+  });
+
   it('asks for replay-only memory approval when the wide flop will exceed the study budget', () => {
     const game = testGame([0, 5, 10]);
     game.ranges[1] = Array.from({ length: 512 }, (_, comboKey) => ({ comboKey, weight: 1 }));

@@ -3,10 +3,13 @@ import { comboKey, parseBoard } from '@/lib/cards';
 import { buildDeepSetupAsync } from './deep-client';
 import { buildDeepSetup } from './deep-setup';
 import { exactDeepRangeText, type DeepSetupInput } from './deep-setup-model';
+import { riverGame } from './study';
 
 const input = { depth: 100, line: 'single', board: 'Ah7d2s' } as const;
 const board = parseBoard(input.board);
 const result = buildDeepSetup(input);
+const expandedInput = { ...input, expanded: true };
+const expandedResult = buildDeepSetup(expandedInput);
 const manual = { depth: 100, decision: 'vsOpen', action: 'call', taken: 70, opportunities: 100 } as const;
 const preset = { profile: 'loosePassive' } as const;
 
@@ -31,6 +34,39 @@ describe('preflop range preparation worker', () => {
     worker.onmessage({ data: { ok: true, result } });
     await expect(pending).resolves.toEqual(result);
     expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+  it('delivers the matching expanded game and its editable draft', async () => {
+    const { worker, pending } = setup(expandedInput);
+    expect(worker.postMessage).toHaveBeenCalledWith(expandedInput);
+    worker.onmessage({ data: { ok: true, result: expandedResult } });
+    await expect(pending).resolves.toEqual(expandedResult);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+  it.each([
+    [expandedInput, result],
+    [input, expandedResult],
+    [{ ...input, expanded: false }, expandedResult],
+    [input, { ...result, metadata: { ...result.metadata, expanded: false } }],
+    [expandedInput, { ...result, metadata: { ...result.metadata, expanded: true } }],
+    [expandedInput, { ...expandedResult, metadata: { ...expandedResult.metadata, expanded: 'true' } }],
+  ] as const)('rejects a stale or malformed betting mode reply %#', async (request, changed) => {
+    const { worker, pending } = setup(request);
+    worker.onmessage({ data: { ok: true, result: changed } });
+    await expect(pending).rejects.toThrow(/did not match/);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+  it('rejects a different expanded grid even when its game and draft agree', async () => {
+    const draft = { ...expandedResult.draft, flopOopRaise: '66%' };
+    const { worker, pending } = setup(expandedInput);
+    worker.onmessage({ data: { ok: true, result: { ...expandedResult, draft, game: riverGame(draft) } } });
+    await expect(pending).rejects.toThrow(/did not match/);
+  });
+  it('rejects a malformed mode before creating a worker', async () => {
+    const worker = vi.fn();
+    vi.stubGlobal('Worker', worker);
+    const request = { ...input, expanded: 1 } as unknown as DeepSetupInput;
+    await expect(buildDeepSetupAsync(request, new AbortController().signal)).rejects.toThrow(/Invalid preflop betting mode/);
+    expect(worker).not.toHaveBeenCalled();
   });
   it('rejects stale sampled requests before creating a worker', async () => {
     const worker = vi.fn();

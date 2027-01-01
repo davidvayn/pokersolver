@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { cardToStr } from '@/lib/cards';
 import { DECISION_EV_TOLERANCE_BB, DECISION_FREQUENCY_TOLERANCE, type DecisionCheck as CheckResult, type DecisionCheckReason } from '@/lib/postflop/decision-check';
 import { DecisionCheckClient, type DecisionCheckInput, type DecisionCheckUpdate } from '@/lib/postflop/decision-client';
-import { usesExtendedDecisionReplay } from '@/lib/postflop/decision-worker-core';
+import { MAX_COMBINED_MEMORY_BYTES, usesExtendedDecisionReplay } from '@/lib/postflop/decision-worker-core';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import { actionLabel } from '@/lib/postflop/study';
 import type { CoreAction, RiverView } from '@/lib/postflop/types';
@@ -144,11 +144,18 @@ function DecisionCheckPanel({ source, path, actor, comboKey, actions, chosenActi
   const client = useRef<DecisionCheckClient | null>(null);
   const active = useRef<symbol | null>(null);
   const extended = usesExtendedDecisionReplay(source.game);
-  const needsApproval = extended && source.retainedMemoryBytes + source.snapshot.estimatedPeakBytes > source.options.memoryBudgetBytes;
+  const combinedBytes = source.retainedMemoryBytes + source.snapshot.estimatedPeakBytes;
+  const needsApproval = extended && combinedBytes > source.options.memoryBudgetBytes;
   useEffect(() => () => {
     active.current = null;
     client.current?.cancel();
   }, []);
+
+  if (combinedBytes > MAX_COMBINED_MEMORY_BYTES) {
+    return <p className="mt-3 text-xs text-muted" data-decision-check>
+      This decision needs more than 4 GB to replay alongside the frozen study. Local convergence is unverified.
+    </p>;
+  }
 
   function start() {
     if (active.current) return;

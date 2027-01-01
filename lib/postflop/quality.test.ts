@@ -149,6 +149,51 @@ describe('interactive solve quality', () => {
     expect(select(1176, 1176, 0.001)).toBe(false);
     expect(select(1176, 1176, 0.005, 9_999_999)).toBe(false);
   });
+  it('admits raised chart flops with uneven ranges, low SPR and tighter targets', () => {
+    const game = benchmarkGame('flop-rainbow');
+    game.board = [48, 37, 22];
+    game.stacks = [40_000, 40_000];
+    game.potBeforeStreet = 120_000;
+    game.betting.maxRaises = 1;
+    game.betting.includeAllIn = true;
+    const pot = (basisPoints: number) => ({ kind: 'pot', basisPoints } as const);
+    game.betting.streets = [
+      { bets: [[pot(1000), pot(3300)], [pot(1000), pot(3300)]], raises: [[pot(1000)], [pot(1000)]] },
+      { bets: [[pot(5000)], [pot(5000)]], raises: [[], []] },
+      { bets: [[pot(7500)], [pot(7500)]], raises: [[], []] },
+    ];
+    const hands = Array.from({ length: 130 }, (_, comboKey) => ({ comboKey, weight: 1 }));
+    game.ranges = [hands, hands.slice(0, 18)];
+    const select = (target = 0.005) => useCompactFlopSchedule(game,
+      { maximumPrivateRows: 130, comboActionCellsUpperBound: 9_952_556 }, target);
+
+    expect(select()).toBe(true);
+    expect(select(0.001)).toBe(true);
+    expect(select(0.01)).toBe(false);
+    game.betting.streets[1].raises[0].push(pot(5000));
+    expect(select()).toBe(false);
+  });
+  it('admits the chart single-raised pot with an explicit shove and raise-free continuation', () => {
+    const game = benchmarkGame('flop-rainbow');
+    game.stacks = [197_500, 197_500];
+    game.potBeforeStreet = 5000;
+    game.betting.maxRaises = 1;
+    game.betting.includeAllIn = false;
+    const pot = (basisPoints: number) => ({ kind: 'pot', basisPoints } as const);
+    const shove = { kind: 'to', chips: 197_500 } as const;
+    game.betting.streets = [
+      { bets: [[pot(3300), pot(15_000), shove], [pot(3300), pot(15_000), shove]],
+        raises: [[pot(3333), shove], [pot(3333), shove]] },
+      { bets: [[pot(5000), shove], [pot(5000), shove]], raises: [[], []] },
+      { bets: [[pot(7500), shove], [pot(7500), shove]], raises: [[], []] },
+    ];
+    const select = () => useCompactFlopSchedule(game,
+      { maximumPrivateRows: 993, comboActionCellsUpperBound: 823_000_000 }, 0.005);
+
+    expect(select()).toBe(true);
+    game.betting.streets[2].bets[0].pop();
+    expect(select()).toBe(false);
+  });
   it.each(['wide-flop-seeded', 'wide-flop-compact', 'wide-flop-accelerated'] as const)('starts %s checks early and bounds the next check after a miss', schedule => {
     const checks = runoutChecks({ maximumPrivateRows: 128, comboActionCellsUpperBound: 38_198_272 }, 0.005, schedule);
     const next = (at: number, nashConvBb: number) => checks.next(at, { nashConvBb, requestedTargetBb: 0.01 });

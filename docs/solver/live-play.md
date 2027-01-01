@@ -2,10 +2,10 @@
 
 ## Start a hand
 
-Use [From preflop](deep-heads-up.md) to generate a weighted 100 or 200 BB spot with an optional opponent read. The same guide covers exact-combo checks in the Solver and live review.
+Use [From preflop](deep-heads-up.md) to generate a weighted 100 or 200 BB spot with an optional opponent read. Both tabs default to **Adaptive + raises** for these spots. Open **Betting tree** to see the sizes or choose **Compact** for the original raise-free menu. Both keep every unblocked combo with positive chart weight. The solver checks both players' best responses against all selected actions, including the extra flop bets and legal raises in the expanded game.
 
 - In **Practice → Live solver**, choose a flop, turn or river. **Customize spot** lets you edit the board, starting pot, stacks and weighted ranges. Choose a solve quality and press **Solve spot**. The default is Standard, with a 0.5% NashConv target and a 1 GiB working-memory budget.
-- In **Solver → Postflop study**, use **Solve and play** for a new game or **Play this spot** at any reachable decision. The latter uses the active strategy, including an activated adaptive menu, and conditions the deal on the line so far. The study's quality setting carries through. Solver starts at Standard (0.5%). Both tabs use at least a 2 GiB working budget for imported weighted charts and keep a tighter target if selected.
+- In **Solver → Postflop study**, use **Solve and play** for a new game or **Play this spot** at any reachable decision. The latter uses the active strategy, including an activated adaptive menu, and conditions the deal on the line so far. The study's quality setting carries through. Solver starts at Standard (0.5%). Both tabs keep a tighter target if selected. Imports use 4 GB for expanded single-raised games and 2 GiB for the other chart games. A large study can leave insufficient memory for the optional decision replay.
 - Choose OOP or IP. If you act first, you can pick a specific combo with positive support or have the worker deal from the current range. When the opponent acts first, a supported exact hand from the deep setup can still be pinned. Otherwise the worker draws both hands. **Next hand** reuses the solve and your seat and card settings.
 - In Solver, **Back to study** returns to the starting decision. **Review played line in Solver** opens the exact completed action and card history for further inspection. Either choice keeps the qualified strategy and retains any available menu undo.
 

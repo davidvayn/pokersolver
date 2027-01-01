@@ -1,7 +1,7 @@
 import { buildDeepSetup, type DeepSetupInput } from './deep-setup';
 import type { DeepSetupReply } from './deep-client';
 
-// Expand and validate the imported weighted ranges off the UI thread.
+// Prepare the weighted ranges and requested betting tree off the UI thread.
 self.onmessage = ({ data }: MessageEvent<DeepSetupInput>) => {
   let reply: DeepSetupReply;
   try {
