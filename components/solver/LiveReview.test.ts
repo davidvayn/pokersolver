@@ -3,7 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { comboKey, parseBoard, parseCard } from '@/lib/cards';
 import type { LiveFeedback, LiveFrame } from '@/lib/postflop/live-types';
+import { testGame, testOptions, testSnapshot } from '@/lib/postflop/test-support';
 import type { CoreAction } from '@/lib/postflop/types';
+import type { DecisionCheckSource } from './DecisionCheck';
 import { LiveReview } from './LiveReview';
 
 (globalThis as typeof globalThis & { React: typeof React }).React = React;
@@ -16,7 +18,7 @@ function key(first: string, second: string): number {
   return comboKey(parseCard(first), parseCard(second));
 }
 
-function render(patch: Partial<LiveFrame> = {}) {
+function render(patch: Partial<LiveFrame> = {}, decisionCheckSource?: DecisionCheckSource) {
   const frame: LiveFrame = {
     hero: 0,
     heroKey: key('As', 'Kh'),
@@ -42,7 +44,7 @@ function render(patch: Partial<LiveFrame> = {}) {
     settlement: null,
     ...patch,
   };
-  return renderToStaticMarkup(React.createElement(LiveReview, { frame, unitsPerBb: 1000 }));
+  return renderToStaticMarkup(React.createElement(LiveReview, { frame, unitsPerBb: 1000, decisionCheckSource }));
 }
 
 const missed: LiveFeedback = {
@@ -110,5 +112,15 @@ describe('LiveReview', () => {
     expect(html).not.toContain('2.85 bb');
     expect(html).toContain('No combos have positive reach on this line.');
     expect(html).not.toContain('Exact combos sorted by normalized weight');
+  });
+
+  it('offers an opt-in check only for a played hero decision', () => {
+    const game = testGame(board);
+    const source = { game, snapshot: testSnapshot(game), options: testOptions, retainedMemoryBytes: 1024 };
+    expect(render({}, source)).not.toContain('Check decision convergence');
+    const html = render({ feedback: [missed] }, source);
+    expect(html).toContain('Decision check · As Kh');
+    expect(html).toContain('Check decision convergence');
+    expect(html).not.toContain('Preparing the decision check');
   });
 });

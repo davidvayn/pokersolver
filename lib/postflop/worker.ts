@@ -196,7 +196,7 @@ function failAudit(identity: AuditIdentity, error: unknown) {
   } catch {
     reason += '. Expanded session cleanup failed.';
   }
-  send({ ...identity, kind: 'audit-unverified', reason });
+  send({ ...identity, kind: 'audit-unverified', reason, runtime: runtime(started) });
 }
 
 function releaseAlternatePolicy() {

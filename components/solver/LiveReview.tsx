@@ -7,6 +7,7 @@ import { SUIT_COLORS, SUIT_NAMES, SUIT_SYMBOLS } from '@/lib/combo-breakdown';
 import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import type { LiveFrame, LiveSeat } from '@/lib/postflop/live-types';
 import { actionLabel, streetName } from '@/lib/postflop/study';
+import { DecisionCheck, type DecisionCheckSource } from './DecisionCheck';
 
 const panel = 'min-w-0 rounded-lg border border-border bg-surface p-3 sm:p-4';
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
@@ -50,10 +51,12 @@ function CardNames({ cards }: { cards: readonly number[] }) {
   </span>;
 }
 
-function DecisionReview({ feedback, unitsPerBb }: {
-  feedback: LiveFrame['feedback'];
+function DecisionReview({ frame, unitsPerBb, decisionCheckSource }: {
+  frame: LiveFrame;
   unitsPerBb: number;
+  decisionCheckSource?: DecisionCheckSource;
 }) {
+  const { feedback, hero, heroKey } = frame;
   const titleId = useId();
   const [selection, setSelection] = useState<{ index: number; count: number } | null>(null);
   const index = selection?.count === feedback.length ? selection.index : feedback.length - 1;
@@ -128,6 +131,8 @@ function DecisionReview({ feedback, unitsPerBb }: {
       <p className="mt-2 border-t border-border pt-2.5 text-xs leading-relaxed text-muted">
         EV is final stack minus stack behind at the study root. Later decisions follow the frozen strategy.
       </p>
+      {decisionCheckSource && <DecisionCheck source={decisionCheckSource} path={decision.path}
+        actor={hero} comboKey={heroKey} actions={decision.actions.map(row => row.action)} chosenActionId={decision.choice} />}
     </>}
   </section>;
 }
@@ -215,9 +220,13 @@ function CurrentRanges({ frame }: { frame: LiveFrame }) {
   </section>;
 }
 
-export function LiveReview({ frame, unitsPerBb }: { frame: LiveFrame; unitsPerBb: number }) {
+export function LiveReview({ frame, unitsPerBb, decisionCheckSource }: {
+  frame: LiveFrame;
+  unitsPerBb: number;
+  decisionCheckSource?: DecisionCheckSource;
+}) {
   return <aside id="live-review" aria-label="Live hand review" data-live-review className="min-w-0 scroll-mt-20 space-y-3 text-fg">
-    <DecisionReview feedback={frame.feedback} unitsPerBb={unitsPerBb} />
+    <DecisionReview frame={frame} unitsPerBb={unitsPerBb} decisionCheckSource={decisionCheckSource} />
     <CurrentRanges frame={frame} />
   </aside>;
 }

@@ -189,6 +189,13 @@ not activate a general 100bb full-hand model.
 
 ## Live postflop hands
 
+[Deep heads-up setups](deep-heads-up.md) provide 100 and 200 BB weighted
+starting ranges for the postflop worker. A separate local worker can process
+public action histories for one opponent. The general Solver and Live Practice
+can also replay a frozen policy to measure one decision across qualified
+checkpoints. The 20 BB native runtime and accepted studies retain their own
+identities.
+
 The [live trainer](live-play.md) runs on a qualified `PostflopStudy`.
 The same worker handles `live` requests alongside study navigation. Its
 `LivePlay` controller holds the private deal and a separate cursor into

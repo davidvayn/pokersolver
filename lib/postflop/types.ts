@@ -138,7 +138,7 @@ export type RiverResponse =
   | { schemaVersion: 1; kind: 'view'; jobId: number; gameKey: string; requestId: number; view: RiverView; review?: RiverView }
   | (AuditRequestIdentity & { kind: 'audit-progress'; expandedGameKey: string; iterations: number; checkpoint: RiverCheckpoint | null })
   | (AuditRequestIdentity & { kind: 'audit'; adaptive?: AdaptiveAudit; expandedSnapshot: RiverSnapshot; audit: ExpandedAudit; runtime: RiverRuntime; combinedEstimatedPeakBytes: number; riverTrials?: RiverTrial[]; retainedPolicy?: RetainedPolicy })
-  | (AuditRequestIdentity & { kind: 'audit-unverified'; reason: string })
+  | (AuditRequestIdentity & { kind: 'audit-unverified'; reason: string; runtime?: RiverRuntime })
   | (AuditRequestIdentity & { kind: 'policy-activated'; snapshot: RiverSnapshot; view: RiverView; review?: RiverView; runtime: RiverRuntime })
   | (AuditRequestIdentity & { kind: 'policy-unavailable'; reason: string })
   | (AuditRequestIdentity & { kind: 'live'; frame: LiveFrame })

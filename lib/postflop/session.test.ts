@@ -425,3 +425,61 @@ describe('live play on a qualified study', () => {
     expect(f.state()).toMatchObject({ liveError: null, live: null, livePending: false, snapshot: null, phase: 'dirty' });
   });
 });
+
+describe('qualified decision replays and new preflop roots', () => {
+  it('only exposes the active qualified game and accounts for retained WASM across navigation', () => {
+    const f = setup();
+    expect(f.study.decisionSource(f.state())).toBeUndefined();
+    f.study.solve(); f.complete();
+    const ready = f.state();
+    const source = f.study.decisionSource(ready)!;
+    expect(source.game).toBe(f.game());
+    expect(source.snapshot).toBe(ready.snapshot);
+    expect(source.retainedMemoryBytes).toBe(testRuntime.wasmMemoryBytes + 8 * 1024 * 1024);
+    f.study.act('check');
+    expect(f.study.decisionSource(ready)).toBeUndefined();
+    expect(f.study.decisionSource(f.state())).toBeUndefined();
+    f.view(['check']);
+    expect(f.study.decisionSource(f.state())?.game).toBe(source.game);
+    f.study.audit();
+    expect(f.study.decisionSource(f.state())).toBeUndefined();
+    f.emit({ schemaVersion: 1, kind: 'audit-unverified', gameKey: testKey, jobId: 1, requestId: 1,
+      strategyKey: testStrategyKey, reason: 'Audit cancelled', runtime: { ...testRuntime, wasmMemoryBytes: 2 ** 24 } });
+    expect(f.study.decisionSource(f.state())!.retainedMemoryBytes).toBe(2 ** 24 + 8 * 1024 * 1024);
+    f.study.audit();
+    f.emit({ schemaVersion: 1, kind: 'audit-unverified', gameKey: testKey, jobId: 1, requestId: 2,
+      strategyKey: testStrategyKey, reason: 'Audit cancelled' });
+    expect(f.study.decisionSource(f.state())!.retainedMemoryBytes).toBeGreaterThanOrEqual(ready.options.memoryBudgetBytes);
+    f.study.edit({ pot: '5' });
+    expect(f.study.decisionSource(f.state())).toBeUndefined();
+    f.study.solve(); f.complete(); f.view(['check']);
+    expect(f.study.decisionSource(f.state())!.retainedMemoryBytes).toBe(source.retainedMemoryBytes);
+  });
+  it('imports a weighted draft from the root, discards the previous path and clears metadata on custom inputs', () => {
+    const f = setup();
+    const draft = fastFlopExample();
+    const result = {
+      draft, game: riverGame(draft), hero: { seat: 0 as const, comboKey: 42 },
+      metadata: { depth: 200 as const, line: 'single' as const, support: 32 as const, seed: 3, board: draft.board,
+        potBb: 6, stackBb: 13, usedCombos: [3,3], availableCombos: [4,5], retainedWeightFraction: [.5,.6] },
+    } satisfies import('./deep-setup').DeepSetupResult;
+    f.study.solve(); f.complete(); f.study.act('check');
+    expect(f.study.loadDeepSpot(result)).toBe(false);
+    f.view(['check']);
+    expect(f.study.loadDeepSpot(result)).toBe(true);
+    expect(f.state()).toMatchObject({ path: [], unapplied: [], street: 'flop', menu: 'original',
+      options: { memoryBudgetBytes: 1024 ** 3, targetPotFraction: .005 },
+      deep: { hero: result.hero, metadata: result.metadata } });
+    f.study.solve(); f.complete();
+    expect(f.game()).toEqual(result.game);
+    expect(f.transport.view).toHaveBeenCalledTimes(1);
+    f.study.edit({ ipBet: '10%' }, 'flop', { targetPotFraction: .001 });
+    expect(f.state().deep?.hero).toEqual(result.hero);
+    f.study.loadDeepSpot({ ...result, metadata: { ...result.metadata, support: 128 } });
+    expect(f.state().options).toEqual({ targetPotFraction: .001, memoryBudgetBytes: 2 * 1024 ** 3 });
+    f.study.loadDeepSpot({ ...result, metadata: { ...result.metadata, support: 'full' } });
+    expect(f.state().options).toEqual({ targetPotFraction: .001, memoryBudgetBytes: 2 * 1024 ** 3 });
+    f.study.edit({ ipRange: 'KK' });
+    expect(f.state().deep).toBeUndefined();
+  });
+});

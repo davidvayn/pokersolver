@@ -32,8 +32,9 @@ function ExpansionSizes({ additions }: { additions: ExpansionSize[] }) {
   </ul>;
 }
 
-export function ExpandedTreeAudit({ state, disabled, onRun, onRunAdaptive, onCancel, onApply, onChooseReference }: {
+export function ExpandedTreeAudit({ state, compact, disabled, onRun, onRunAdaptive, onCancel, onApply, onChooseReference }: {
   state: AuditState;
+  compact?: boolean;
   disabled: boolean;
   onRun: () => void;
   onRunAdaptive?: () => void;
@@ -55,21 +56,22 @@ export function ExpandedTreeAudit({ state, disabled, onRun, onRunAdaptive, onCan
   const withinLimit = addedGainLimit !== undefined && addedFraction <= target;
   const revisedNashConv = referenceOffer?.audit?.expandedNashConvBb ?? referenceOffer?.snapshot.quality.nashConvBb;
 
-  return <section data-river-audit aria-labelledby="study-audit-heading" className="space-y-3 border-t border-border pt-3">
+  const brief = compact && !audit && !pending && !auditUnverified;
+  return <section data-river-audit aria-labelledby="study-audit-heading" className={brief ? '' : 'w-full space-y-3 border-t border-border pt-3'}>
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="space-y-1">
+      <div className={brief ? 'sr-only' : 'space-y-1'}>
         <h2 className="text-sm font-semibold" id="study-audit-heading">Expanded-tree audit</h2>
         {!audit && !pending && <p className="text-muted">Gains from omitted sizes are unmeasured. Audit additional {street} bets and raises against this strategy.</p>}
         {pending && <p className="text-muted">Evaluating a reference strategy with extra {street} sizes. Cancellation takes effect after the current calculation.</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {(!audit || pending || repeatRiverAudit || (adaptiveAudit && !reusedOffer)) && <button type="button" className={button} disabled={pending ? auditCancelling : disabled} onClick={pending ? onCancel : onRun}>
+        {(!audit || pending || repeatRiverAudit || (adaptiveAudit && !reusedOffer)) && <button type="button" className={brief ? 'min-h-10 text-sm font-medium text-accent hover:underline disabled:opacity-40' : button} disabled={pending ? auditCancelling : disabled} onClick={pending ? onCancel : onRun}>
           {auditCancelling ? 'Cancelling audit…' : actionLabel}
         </button>}
-        {offerAdaptive && <button type="button" className={button} disabled={disabled} aria-describedby="study-adaptive-audit-scope" onClick={onRunAdaptive}>Run adaptive audit</button>}
+        {offerAdaptive && <button type="button" className={brief ? 'min-h-10 pl-2 text-sm font-medium text-accent hover:underline disabled:opacity-40' : button} disabled={disabled} aria-describedby="study-adaptive-audit-scope" onClick={onRunAdaptive}>Run adaptive audit</button>}
       </div>
     </div>
-    {offerAdaptive && <p id="study-adaptive-audit-scope" className="text-muted">Selects omitted flop sizes using the pot, stacks and configured wagers. The 0.5% NashConv target covers only the resulting menu.</p>}
+    {offerAdaptive && <p id="study-adaptive-audit-scope" className={brief ? 'sr-only' : 'text-muted'}>Selects omitted flop sizes using the pot, stacks and configured wagers. The 0.5% NashConv target covers only the resulting menu.</p>}
     {auditUnverified && !pending && <p className="break-words text-muted">{auditUnverified}</p>}
     {audit && <>
       {adaptiveAudit && <div className="space-y-1 text-muted">

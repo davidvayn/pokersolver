@@ -2,9 +2,11 @@
 
 ## Start a hand
 
+Use [From preflop](deep-heads-up.md) to generate a weighted 100 or 200 BB spot with an optional opponent read. The same guide covers exact-combo checks in the Solver and live review.
+
 - In **Practice → Live solver**, choose a flop, turn or river. **Customize spot** lets you edit the board, starting pot, stacks and weighted ranges. Choose a solve quality and press **Solve spot**. The default is Standard, with a 0.5% NashConv target and a 1 GiB working-memory budget.
-- In **Solver → General postflop solver**, use **Solve and play** for a new game or **Play this spot** at any reachable decision. The latter uses the active strategy, including an activated adaptive menu, and conditions the deal on the line so far. The study's quality setting carries through. Solver starts at Quick (2%). Choose Standard before solving to target 0.5%.
-- Choose OOP or IP. If you act first, you can pick a specific combo with positive support or have the worker deal from the current range. Otherwise both hands are drawn and the opponent acts first. **Next hand** reuses the solve and your seat and card settings.
+- In **Solver → Postflop study**, use **Solve and play** for a new game or **Play this spot** at any reachable decision. The latter uses the active strategy, including an activated adaptive menu, and conditions the deal on the line so far. The study's quality setting carries through. Solver starts at Quick (2%). Choose Standard before solving to target 0.5%.
+- Choose OOP or IP. If you act first, you can pick a specific combo with positive support or have the worker deal from the current range. When the opponent acts first, a supported exact hand from the deep setup can still be pinned. Otherwise the worker draws both hands. **Next hand** reuses the solve and your seat and card settings.
 - In Solver, **Back to study** returns to the starting decision. **Review played line in Solver** opens the exact completed action and card history for further inspection. Either choice keeps the qualified strategy and retains any available menu undo.
 
 Only modeled actions are available. At a zero-reach study node there is no conditional public deal to sample. Return to a reachable decision to start a hand. Choose a new configuration in Solver to study other bet sizes. Each spot is a conditional heads-up postflop game without rake. Live hands stay in memory and do not enter full-hand Practice history or Stats.

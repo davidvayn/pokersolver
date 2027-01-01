@@ -7,7 +7,9 @@ import {
   StrategySegment,
 } from '@/components/hand-matrix/HandMatrix';
 import { ComboInspector } from '@/components/solver/ComboInspector';
+import { SolverComboDecisionCheck, type DecisionCheckSource } from '@/components/solver/DecisionCheck';
 import { handClassLabel, type Card } from '@/lib/cards';
+import type { RiverView } from '@/lib/postflop/types';
 import { compactStrategy } from '@/lib/solver/strategy-display';
 import type {
   ActionStrategy,
@@ -148,6 +150,8 @@ export function StrategyView({
   completed = false,
   compactActions = false,
   fitViewport = false,
+  decisionCheckSource,
+  decisionView,
 }: {
   node: NodeStrategy;
   board?: Card[];
@@ -159,6 +163,8 @@ export function StrategyView({
   completed?: boolean;
   compactActions?: boolean;
   fitViewport?: boolean;
+  decisionCheckSource?: DecisionCheckSource;
+  decisionView?: RiverView;
 }) {
   const node = useMemo(
     () => (compactActions ? compactStrategy(sourceNode) : sourceNode),
@@ -177,6 +183,7 @@ export function StrategyView({
     selection.completed === completed ? selection.preview : null;
   const lastInspectedHand = useRef<string | undefined>(undefined);
   const [showMetrics, setShowMetrics] = useState(false);
+  const [comboSelection, setComboSelection] = useState<{ view: RiverView; hand: string; key: number } | null>(null);
   const colors = useMemo(() => colorForActions(node.actions), [node.actions]);
   const strategy = useMemo(() => toStrategy(node, colors), [node, colors]);
   const rowsByClass = useMemo(
@@ -204,6 +211,13 @@ export function StrategyView({
         : firstHand
       : undefined);
   const selectedRow = activeHand ? rowsByClass.get(activeHand) : undefined;
+  const inspectedRow = inspectedHand ? rowsByClass.get(inspectedHand) : undefined;
+  const checkable = !pending && !completed && decisionCheckSource && decisionView?.state.phase === 'decision' &&
+    !decisionView.zeroReach && decisionView.gameKey === decisionCheckSource.snapshot.gameKey &&
+    decisionView.strategyKey === decisionCheckSource.snapshot.strategyKey &&
+    inspectedRow?.combos_data?.some(combo => combo.weight > 0);
+  const selectedComboKey = comboSelection && comboSelection.view === decisionView && comboSelection.hand === inspectedHand
+    ? comboSelection.key : undefined;
   const hiddenSizes =
     compactActions && sourceNode.actions.length > node.actions.length;
   const metricsActive = showMetrics && (!completed || Boolean(activeHand));
@@ -310,6 +324,7 @@ export function StrategyView({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelection((current) => ({ ...current, hand: null, preview: null }));
+        setComboSelection(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -383,6 +398,7 @@ export function StrategyView({
                 pending
                   ? undefined
                   : (label) => {
+                      setComboSelection(null);
                       setSelection((current) => ({
                         completed,
                         preview: label,
@@ -428,13 +444,21 @@ export function StrategyView({
           <ComboInspector
             key={inspectedHand}
             label={inspectedHand}
-            row={rowsByClass.get(inspectedHand)}
+            row={inspectedRow}
             board={board}
             colors={colors}
             showMetrics={metricsActive}
             deselected={completed && !activeHand}
             className="solver-strategy-combos"
-          />
+            selectedComboKey={checkable ? selectedComboKey : undefined}
+            onSelectCombo={checkable ? key => {
+              setComboSelection(key === selectedComboKey ? null : { key, view: decisionView, hand: inspectedHand });
+              setSelection({ completed, hand: inspectedHand, preview: null });
+            } : undefined}
+          >
+            {checkable && selectedComboKey !== undefined &&
+              <SolverComboDecisionCheck source={decisionCheckSource} view={decisionView} comboKey={selectedComboKey} />}
+          </ComboInspector>
         ) : completed && !pending ? (
           <aside
             data-solver-combo-inspector

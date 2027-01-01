@@ -5,9 +5,11 @@ import { addStudySize, configuredStudyGame, initialRiverDraft, streetCards, stre
 import type { AdaptiveAudit, ExpandedAudit, PostflopGameSpec, RetainedPolicy, RiverOptions, RiverRuntime, RiverSnapshot, RiverTrial, RiverView } from './types';
 import type { LiveFrame, LiveCommand, LiveSeat } from './live-types';
 import { DEFAULT_STUDY_TARGET } from './quality';
+import type { DeepSetupResult } from './deep-setup';
 
 type Transport = Pick<RiverClient, 'start' | 'live' | 'endLive' | 'view' | 'audit' | 'cancelAudit' | 'activatePolicy' | 'cancel' | 'dispose'>;
 export interface StudyState {
+  deep?: Pick<DeepSetupResult, 'metadata' | 'hero'> & { preferredSeat?: LiveSeat };
   live: LiveFrame | null; livePending: boolean; liveError: string | null;
   draft: RiverDraft; street: StudyStreet; menu: BettingMenu; menuNotice: string; options: RiverOptions;
   phase: 'idle' | 'dirty' | 'solving' | 'restoring' | 'ready' | 'navigating' | 'auditing' | 'activating' | 'cancelled' | 'error';
@@ -62,12 +64,37 @@ export class PostflopStudy {
   private restoring = false;
   private comparisonAudit: ExpandedAudit | null = null;
   private activeGame: PostflopGameSpec | null = null;
+  // A retained alternate strategy shares the base worker's growing WASM memory.
+  private wasmWatermark = 0;
   private pendingActivation: { next: SavedPolicy; undo: SavedPolicy | null } | null = null;
   private cachedUndo: SavedPolicy | null = null;
   private started = 0;
   private restoreWarning: ReturnType<typeof setTimeout> | null = null;
   constructor(private transport: Transport = new RiverClient(), private now: () => number = () => performance.now()) {}
   getSnapshot = () => this.state;
+  /** Replays need the actual solved tree, including activated audit sizes.
+   * A previously rendered decision cannot start a new job after a state change. */
+  decisionSource(state: StudyState) {
+    const { snapshot, runtime, options } = state;
+    if (state !== this.state || state.phase !== 'ready' || !snapshot?.quality.qualified ||
+        !runtime || !this.activeGame) return undefined;
+    const viewQuota = Math.min(8 * 1024 * 1024, Math.floor(options.memoryBudgetBytes / 64));
+    return {
+      game: this.activeGame, snapshot, options, computeThreads: runtime.computeThreads,
+      retainedMemoryBytes: this.wasmWatermark + viewQuota,
+    };
+  }
+  /** A chart import starts a new hand, unlike editing the menu of a played line. */
+  loadDeepSpot({ draft, metadata, hero }: DeepSetupResult, preferredSeat?: LiveSeat) {
+    if (studyBusy(this.state)) return false;
+    const { options } = this.state;
+    this.edit(draft, 'flop', {
+      targetPotFraction: Math.min(options.targetPotFraction, 0.005),
+      memoryBudgetBytes: Math.max(options.memoryBudgetBytes, (metadata.support === 'full' || metadata.support >= 128 ? 2 : 1) * 1024 ** 3),
+    }, 'original');
+    this.set({ deep: { metadata, hero, preferredSeat }, path: [], unapplied: [], notice: '' });
+    return true;
+  }
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private set(patch: Partial<StudyState>) { this.state = { ...this.state, ...patch }; this.listeners.forEach(l => l()); }
   private clearRestoreWarning() {
@@ -78,6 +105,7 @@ export class PostflopStudy {
     this.revision++;
     this.clearRestoreWarning();
     this.activeGame = null;
+    this.wasmWatermark = 0;
     this.pendingActivation = null;
     this.cachedUndo = null;
     this.transport.cancel();
@@ -99,15 +127,20 @@ export class PostflopStudy {
       menuNotice = '';
     }
     const changedGame = draft !== this.state.draft || street !== this.state.street || menu !== this.state.menu;
+    const changedRangeSource = street !== this.state.street ||
+      (['board', 'oopRange', 'ipRange', 'pot', 'oopStack', 'ipStack'] as const)
+        .some(key => draft[key] !== this.state.draft[key]);
     if (changedGame) this.comparisonAudit = null;
     this.invalidate({ draft, street, menu, menuNotice, options: { ...this.state.options, ...options },
+      deep: changedRangeSource ? undefined : this.state.deep,
       appliedExpansions: changedGame ? [] : this.state.appliedExpansions,
       expansionBatchSizes: changedGame ? [] : this.state.expansionBatchSizes,
       adaptiveExpansionBatch: changedGame ? null : this.state.adaptiveExpansionBatch,
       lastExpansionCount: changedGame ? 0 : this.state.lastExpansionCount,
       notice: changedGame && this.state.appliedExpansions.length > 0
         ? 'Game inputs changed. The audited sizes were removed and your line is retained.'
-        : 'The previous strategy is invalidated. Your line is kept and will be checked after solving.' });
+        : this.state.path.length || this.state.unapplied.length
+          ? 'The previous strategy is invalidated. Your line is kept and will be checked after solving.' : '' });
   }
   private invalidate(patch: Partial<StudyState>) {
     this.stop();
@@ -168,6 +201,13 @@ export class PostflopStudy {
   }
   private update(event: RiverUpdate, game: PostflopGameSpec, trial?: ExpandedAudit) {
     if (event.kind === 'starting') return;
+    if ('runtime' in event && event.runtime) {
+      this.wasmWatermark = Math.max(this.wasmWatermark, event.runtime.wasmMemoryBytes, event.runtime.allocatorPeakBytes);
+    } else if (event.kind === 'audit-unverified') {
+      // If an interrupted audit has no allocation report, avoid racing a
+      // second solver against unmeasured growth until the next fresh solve.
+      this.wasmWatermark = Math.max(this.wasmWatermark, this.state.options.memoryBudgetBytes);
+    }
     if (event.kind === 'live' || event.kind === 'live-unavailable') {
       if (!this.state.livePending || this.state.snapshot?.strategyKey !== event.strategyKey ||
           this.state.snapshot.gameKey !== event.gameKey) return;

@@ -5,6 +5,9 @@ import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { CardSlots } from '@/components/board/CardPicker';
 import { PokerCard } from '@/components/cards/PokerCard';
+import { StudyPreflop } from '@/components/solver/StudyPreflop';
+import { DeepSetupSummary } from '@/components/solver/DeepSetup';
+import type { DeepSetupInput } from '@/lib/postflop/deep-setup-model';
 import { LiveTrainer } from '@/components/solver/LiveTrainer';
 import { Select } from '@/components/ui/Select';
 import {
@@ -32,7 +35,7 @@ function loadExample(study: PostflopStudy, example: Example, targetPotFraction =
   }, example.menu);
 }
 
-export function LivePractice() {
+export function LivePractice({ initial }: { initial?: Pick<DeepSetupInput, 'depth' | 'line'> } = {}) {
   const [study] = useState(() => {
     const workspace = new PostflopStudy();
     loadExample(workspace, defaultExample);
@@ -92,7 +95,8 @@ export function LivePractice() {
   }
 
   if (qualified) {
-    return <LiveTrainer key={state.snapshot?.strategyKey} study={study} state={state} onChangeSpot={changeSpot} />;
+    return <LiveTrainer key={state.snapshot?.strategyKey} study={study} state={state} onChangeSpot={changeSpot}
+      initialHero={state.deep?.hero} decisionCheckSource={study.decisionSource(state)} />;
   }
 
   return (
@@ -105,6 +109,11 @@ export function LivePractice() {
           Solve the spot in your browser, then play against its strategy. Live hands stay in this session.
         </p>
       </div>
+      <StudyPreflop study={study} state={state} initial={initial} onLoad={() => {
+        setExampleId(null);
+        setCustomizing(false);
+      }} />
+      {state.deep && <DeepSetupSummary metadata={state.deep.metadata} />}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <fieldset disabled={busy} className="min-w-0 rounded-lg border border-border bg-surface p-4">
           <legend className="px-1 text-sm font-semibold">Example spots</legend>
@@ -129,7 +138,7 @@ export function LivePractice() {
         </fieldset>
         <section className="min-w-0 rounded-lg border border-border bg-surface p-4" aria-labelledby="live-practice-board">
           <h3 id="live-practice-board" className="mb-2 text-sm font-semibold">Starting board</h3>
-          {customizing && !busy ? (
+          {customizing && !busy && !state.deep ? (
             <CardSlots
               count={streetCards[street]}
               cards={draft.board}
@@ -150,8 +159,8 @@ export function LivePractice() {
             <div><dt className="text-muted">IP stack</dt><dd className="font-semibold">{draft.ipStack || '—'} BB</dd></div>
           </dl>
           <dl className="mt-3 grid gap-2 border-t border-border pt-3 text-xs">
-            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">OOP range</dt><dd className="min-w-0 break-all font-mono">{draft.oopRange || '—'}</dd></div>
-            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">IP range</dt><dd className="min-w-0 break-all font-mono">{draft.ipRange || '—'}</dd></div>
+            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">OOP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.oopRange || '—'}</dd></div>
+            <div className="flex flex-wrap items-baseline gap-x-2"><dt className="text-muted">IP range</dt><dd className="max-h-16 min-w-0 overflow-auto break-all font-mono">{draft.ipRange || '—'}</dd></div>
           </dl>
         </section>
       </div>
@@ -168,7 +177,7 @@ export function LivePractice() {
           <ChevronDown aria-hidden="true" className={`h-4 w-4 ${customizing ? 'rotate-180' : ''}`} />
         </button>
         <fieldset id="live-practice-customize" hidden={!customizing} disabled={busy} className="min-w-0 space-y-3 border-t border-border py-3">
-          <p className="text-xs text-muted">Select a board card above to replace it. Ranges accept hand classes and exact combos with optional weights, such as AA or AsKh:0.5.</p>
+          <p className="text-xs text-muted">{state.deep ? 'Apply the preflop setup again for a different flop. Editing a range, pot or stack turns the spot into a custom game.' : 'Select a board card above to replace it.'} Ranges accept hand classes and exact combos with optional weights, such as AA or AsKh:0.5.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1 text-xs text-muted">
               OOP weighted range

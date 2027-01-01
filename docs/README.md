@@ -13,6 +13,7 @@
   [build/parity checks](../postflop-core/README.md). Views from all three streets
   are served only after requested NashConv qualification; no old model is substituted.
 - **What runs today:** [architecture and runtime](solver/architecture.md).
+- [Weighted heads-up ranges, opponent reads and decision checks](solver/deep-heads-up.md)
 - [Live solver practice, automatic ranges and EV feedback](solver/live-play.md)
 - **Domain vocabulary:** [CONTEXT.md](../CONTEXT.md).
 - **Working conventions and verification:** [AGENTS.md](../AGENTS.md).

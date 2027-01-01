@@ -123,14 +123,14 @@ export class RiverClient {
               pending.iterations = message.iterations;
             } else {
               this.pending = null;
+              if (message.kind === 'audit' || message.runtime !== undefined) validateRuntime(message.runtime);
               if (pending.cancelling) {
                 update({ schemaVersion: 1, kind: 'audit-unverified', jobId: job, gameKey: message.gameKey,
-                  strategyKey: message.strategyKey, requestId: message.requestId, reason: auditCancelled });
+                  strategyKey: message.strategyKey, requestId: message.requestId, reason: auditCancelled, runtime: message.runtime });
                 return;
               }
               if (message.kind === 'audit') {
                 validateSnapshot(message.expandedSnapshot, activeGame, options, true);
-                validateRuntime(message.runtime);
                 requireData(Number.isSafeInteger(message.combinedEstimatedPeakBytes) &&
                   message.combinedEstimatedPeakBytes >= message.expandedSnapshot.estimatedPeakBytes &&
                   message.combinedEstimatedPeakBytes <= options.memoryBudgetBytes &&

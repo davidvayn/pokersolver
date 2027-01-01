@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import { LinkedPractice } from '@/components/practice/LinkedPractice';
 import { PageHeading } from '@/components/design/DesignShell';
 import { LivePractice } from '@/components/practice/LivePractice';
 
@@ -8,7 +10,9 @@ export default function LivePracticePage() {
       <PageHeading title="Live solver" meta="Postflop practice">
         <Link href="/practice" className="study-button-secondary">Back to Practice</Link>
       </PageHeading>
-      <LivePractice />
+      <Suspense fallback={<LivePractice />}>
+        <LinkedPractice />
+      </Suspense>
     </div>
   );
 }

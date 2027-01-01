@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   buildHandClassBreakdown,
   type FormattedCombo,
@@ -8,7 +9,7 @@ import {
   SUIT_NAMES,
   SUIT_SYMBOLS,
 } from '@/lib/combo-breakdown';
-import type { Card } from '@/lib/cards';
+import { comboKey, type Card } from '@/lib/cards';
 import type { ClassRow } from '@/lib/solver/strategy';
 
 export interface ComboInspectorProps {
@@ -19,6 +20,9 @@ export interface ComboInspectorProps {
   showMetrics?: boolean;
   className?: string;
   deselected?: boolean;
+  onSelectCombo?: (key: number) => void;
+  selectedComboKey?: number;
+  children?: ReactNode;
 }
 
 function formatPercent(fraction: number): string {
@@ -63,6 +67,9 @@ export function ComboInspector({
   showMetrics = false,
   className = '',
   deselected = false,
+  onSelectCombo,
+  selectedComboKey,
+  children,
 }: ComboInspectorProps) {
   const breakdown = useMemo(
     () => buildHandClassBreakdown(label, row, board),
@@ -121,25 +128,32 @@ export function ComboInspector({
           ))}
         </div>
       </div>
+      {onSelectCombo && <p className="pb-2 text-xs text-muted">Select an exact combo for a decision check.</p>}
       <div
         className={`grid gap-1 ${breakdown.category === 'suited' ? 'grid-cols-2 lg:grid-cols-4' : breakdown.category === 'offsuit' ? 'grid-cols-3 xl:grid-cols-4' : 'grid-cols-3'}`}
         role="list"
         aria-label="Combinations"
       >
-        {filteredCombos.map((combo) => (
-          <ComboSquare
+        {filteredCombos.map((combo) => {
+          const key = comboKey(combo.card0, combo.card1);
+          const select = !deselected && onSelectCombo && combo.hasData && !combo.isBlocked && combo.weight > 0
+            ? () => onSelectCombo(key) : undefined;
+          return <ComboSquare
             key={combo.key}
             combo={combo}
             colors={colors}
             showMetrics={showMetrics}
-          />
-        ))}
+            onSelect={select}
+            selected={key === selectedComboKey}
+          />;
+        })}
       </div>
       {filteredCombos.length === 0 && (
         <p className="py-4 text-xs text-muted">
           No combinations match this suit.
         </p>
       )}
+      {children}
     </aside>
   );
 }
@@ -148,10 +162,14 @@ function ComboSquare({
   combo,
   colors,
   showMetrics,
+  onSelect,
+  selected,
 }: {
   combo: FormattedCombo;
   colors: Record<string, string>;
   showMetrics: boolean;
+  onSelect?: () => void;
+  selected?: boolean;
 }) {
   const inactive = combo.isBlocked || combo.weight <= 0;
   const status = combo.isBlocked
@@ -166,19 +184,11 @@ function ComboSquare({
     ? `EV ${ev}, equity ${combo.equity === null ? 'unavailable' : formatPercent(combo.equity)}, relative weight ${formatPercent(combo.weight)}`
     : 'Class average';
   const description = `${combo.card0Rank} of ${SUIT_NAMES[combo.card0Suit]}, ${combo.card1Rank} of ${SUIT_NAMES[combo.card1Suit]}: ${status ?? `${combo.actions.map((a) => `${a.action} ${formatPercent(a.freq)}`).join(', ')}; ${metrics}`}`;
+  const squareClass = 'relative flex aspect-square min-w-0 w-full flex-col bg-surface-2 text-left focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
-  return (
-    <div
-      role="listitem"
-      tabIndex={0}
-      aria-label={description}
-      title={description}
-      data-solver-combo-row
-      data-combo-key={combo.key}
-      className={`relative flex aspect-square min-w-0 flex-col bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${inactive ? 'opacity-60' : ''}`}
-    >
+  const content = <>
       {!inactive && (
-        <div
+        <span
           className="pointer-events-none absolute inset-0 flex"
           aria-hidden="true"
         >
@@ -191,10 +201,10 @@ function ComboSquare({
               }}
             />
           ))}
-        </div>
+        </span>
       )}
-      <div className="relative flex flex-1 flex-col p-1.5 sm:p-2">
-        <div className="flex w-fit flex-wrap items-center gap-1.5 text-xl leading-tight sm:text-2xl">
+      <span className="relative flex flex-1 flex-col p-1.5 sm:p-2">
+        <span className="flex w-fit flex-wrap items-center gap-1.5 text-xl leading-tight sm:text-2xl">
           <ComboCard
             rank={combo.card0Rank}
             suit={combo.card0Suit}
@@ -205,23 +215,23 @@ function ComboSquare({
             suit={combo.card1Suit}
             inactive={inactive}
           />
-        </div>
+        </span>
         {status ? (
           <span className="mt-auto text-[11px] text-muted">{status}</span>
         ) : (
-          <div className="mt-auto py-0.5 text-[11px] font-medium leading-snug text-black/90 sm:text-sm">
+          <span className="mt-auto py-0.5 text-[11px] font-medium leading-snug text-black/90 sm:text-sm">
             {combo.actions.map((action) => (
-              <div key={action.action} className="flex justify-between gap-1">
+              <span key={action.action} className="flex justify-between gap-1">
                 <span className="truncate">
                   {action.action.replaceAll('%', '')}
                 </span>
                 <span className="tabular-nums">
                   {formatPercent(action.freq).replace('%', '')}
                 </span>
-              </div>
+              </span>
             ))}
             {showMetrics && (
-              <div className="mt-1 border-t border-black/20 pt-1 text-black/70">
+              <span className="mt-1 block border-t border-black/20 pt-1 text-black/70">
                 {combo.hasData ? (
                   <>
                     <span className="block">EV {ev}</span>
@@ -233,11 +243,17 @@ function ComboSquare({
                 ) : (
                   'Class average'
                 )}
-              </div>
+              </span>
             )}
-          </div>
+          </span>
         )}
-      </div>
-    </div>
-  );
+      </span>
+  </>;
+
+  return <div role="listitem" data-solver-combo-row data-combo-key={combo.key} title={description}
+    tabIndex={onSelect ? undefined : 0} aria-label={onSelect ? undefined : description}
+    className={onSelect ? 'min-w-0' : `${squareClass} ${inactive ? 'opacity-60' : ''}`}>
+    {onSelect ? <button type="button" aria-label={`Select ${description}`} aria-pressed={selected} onClick={onSelect}
+      className={`${squareClass} aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-accent`}>{content}</button> : content}
+  </div>;
 }

@@ -8,6 +8,7 @@ import { cardsForCombo } from '@/lib/postflop/live-ranges';
 import type { LiveSeat } from '@/lib/postflop/live-types';
 import type { PostflopStudy, StudyState } from '@/lib/postflop/session';
 import { streetName } from '@/lib/postflop/study';
+import type { DecisionCheckSource } from './DecisionCheck';
 import { LiveReview } from './LiveReview';
 import { LiveTable } from './LiveTable';
 
@@ -21,13 +22,17 @@ interface Props {
   /** Only Solver can open the played line directly in its strategy explorer. */
   onReturn?: (playedLine?: string[]) => void;
   onChangeSpot?: () => void;
+  decisionCheckSource?: DecisionCheckSource;
+  initialHero?: { seat: LiveSeat; comboKey: number };
 }
 
 /** A second cursor on the same qualified worker. No separate solve or chart. */
-export function LiveTrainer({ study, state, onReturn, onChangeSpot }: Props) {
+export function LiveTrainer({ study, state, onReturn, onChangeSpot, decisionCheckSource, initialHero }: Props) {
   const { live, livePending, liveError, view, snapshot } = state;
-  const [hero, setHero] = useState<LiveSeat>(view?.state.toAct ?? 0);
-  const [key, setKey] = useState('');
+  const adjustment = state.deep?.metadata.adjustment;
+  const defaultSeat = adjustment ? (adjustment.seat === 0 ? 1 : 0) : view?.state.toAct;
+  const [hero, setHero] = useState<LiveSeat>(initialHero?.seat ?? state.deep?.preferredSeat ?? defaultSeat ?? 0);
+  const [key, setKey] = useState(initialHero ? String(initialHero.comboKey) : '');
   const [handNumber, setHandNumber] = useState(0);
   const status = useRef<HTMLHeadingElement>(null);
   // Every game produced by the public study editor uses milli-BB.
@@ -41,6 +46,9 @@ export function LiveTrainer({ study, state, onReturn, onChangeSpot }: Props) {
 
   const { board, streetBets, potBeforeStreet, stacks, toAct } = view.state;
   const seatName = (seat: LiveSeat) => seat === 0 ? 'OOP' : 'IP';
+  const fixedCombo = initialHero?.seat === hero ? initialHero.comboKey : undefined;
+  const comboOptions = hero === toAct ? view.rows.filter(row => row.posteriorWeight > 0).map(row => row.comboKey)
+    : fixedCombo === undefined ? [] : [fixedCombo];
   const deal = () => {
     if (study.dealLive(hero, key ? Number(key) : undefined)) setHandNumber(n => n + 1);
   };
@@ -56,6 +64,8 @@ export function LiveTrainer({ study, state, onReturn, onChangeSpot }: Props) {
         <p className="mt-1 text-sm text-muted">
           {streetName(board.length)} · {quality}% NashConv · target ≤{snapshot.quality.requestedPotFraction * 100}% of starting pot
         </p>
+        {adjustment && <p className="text-xs text-muted">{seatName(adjustment.seat)} uses the {adjustment.status === 'wider' ? 'widened' : 'baseline'} range.
+          {hero === adjustment.seat && ' You are playing that seat.'}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
         {onChangeSpot && <button type="button" className={secondary} onClick={onChangeSpot}>Change spot</button>}
@@ -77,7 +87,7 @@ export function LiveTrainer({ study, state, onReturn, onChangeSpot }: Props) {
           {onReturn && live.settlement && <button type="button" className={secondary} disabled={livePending}
             onClick={() => onReturn(live.path)}>Review played line in Solver</button>}
         </div>
-        <LiveReview key={handNumber} frame={live} unitsPerBb={units} />
+        <LiveReview key={handNumber} frame={live} unitsPerBb={units} decisionCheckSource={decisionCheckSource} />
       </div> : <div className="rounded-lg border border-border bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex gap-1" aria-label="Board at deal">
@@ -93,24 +103,29 @@ export function LiveTrainer({ study, state, onReturn, onChangeSpot }: Props) {
           <legend className="mb-2 text-sm font-medium">Your seat</legend>
           <div className="flex gap-1">
             {([0, 1] as const).map(seat => <button type="button" key={seat} aria-pressed={hero === seat}
-              onClick={() => { setHero(seat); setKey(''); }}
+              onClick={() => {
+                if (hero === seat) return;
+                setHero(seat);
+                setKey(seat === initialHero?.seat ? String(initialHero.comboKey) : '');
+              }}
               className={`min-h-11 rounded border border-border px-5 text-sm font-semibold aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent ${focus}`}>
               {seatName(seat)}
             </button>)}
           </div>
         </fieldset>
-        {hero === toAct && <label className="grid min-w-0 gap-2 text-sm font-medium">Your cards
+        {comboOptions.length > 0 && <label className="grid min-w-0 gap-2 text-sm font-medium">Your cards
           <select disabled={livePending} value={key} onChange={e => setKey(e.target.value)}
             className={`min-h-11 max-w-full rounded border border-border bg-bg px-3 text-fg ${focus}`}>
             <option value="">Deal from range</option>
-            {view.rows.filter(row => row.posteriorWeight > 0).map(row =>
-              <option key={row.comboKey} value={row.comboKey}>{cardsForCombo(row.comboKey).map(cardToStr).join(' ')}</option>)}
+            {comboOptions.map(comboKey =>
+              <option key={comboKey} value={comboKey}>{cardsForCombo(comboKey).map(cardToStr).join(' ')}</option>)}
           </select>
         </label>}
         <button type="button" className={primary} disabled={livePending} onClick={deal}>{livePending ? 'Dealing…' : 'Deal hand'}</button>
       </div>
       <p className="text-sm leading-relaxed text-muted">
-        {hero !== toAct && 'Both hands are dealt from the current ranges. The solver acts first. '}
+        {hero !== toAct && (key ? 'The opponent is dealt from their range, conditioned on your cards. The solver acts first. '
+          : 'Both hands are dealt from the current ranges. The solver acts first. ')}
         Each choice updates both ranges and shows your EV against the solved strategy. The quality check covers this spot’s configured actions.
         {onReturn && ' You can return to this decision after playing.'}
       </p>

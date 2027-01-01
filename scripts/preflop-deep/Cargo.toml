@@ -1,0 +1,12 @@
+[package]
+name = "generate-deep-preflop"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+postflop-core = { path = "../../postflop-core" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[profile.release]
+lto = "thin"

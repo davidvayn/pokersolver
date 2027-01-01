@@ -2,6 +2,8 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { StrategyView } from '@/components/solver/SolverResults';
+import { riverStrategy } from '@/lib/postflop/study';
+import { testGame, testSnapshot, testOptions, testView } from '@/lib/postflop/test-support';
 import type { NodeStrategy } from '@/lib/solver/strategy';
 
 describe('StrategyView hand inspection', () => {
@@ -168,5 +170,18 @@ describe('StrategyView hand inspection', () => {
     expect(html).toContain('Offsuit');
     expect(html).toContain('+3.10bb');
     expect(html).toContain('72%');
+  });
+
+  it('makes supported exact postflop combos selectable for an on-demand check', () => {
+    const game = testGame();
+    const view = testView(game);
+    const source = { game, snapshot: testSnapshot(game), options: testOptions, retainedMemoryBytes: 1024 };
+    const props = { node: riverStrategy(view), decisionCheckSource: source, decisionView: view };
+    const html = renderToStaticMarkup(React.createElement(StrategyView, props));
+    expect(html).toContain('Select an exact combo for a decision check');
+    expect(html.match(/<button[^>]+aria-label="Select A of /g)).toHaveLength(1);
+    expect(html).not.toContain('Check decision convergence');
+    const pending = renderToStaticMarkup(React.createElement(StrategyView, { ...props, pending: true }));
+    expect(pending).not.toContain('Select an exact combo for a decision check');
   });
 });
